@@ -2204,6 +2204,7 @@ test('entry points check for an unfinished backlog queue once, read-only, and ne
   assert.match(template, /each time a result is reused, run \*\*Check Overlap\*\* again on the current scope, because discovery can grow the scope and queued groups start or change files during a run/);
   assert.match(template, /including when the earlier choice was \*\*Run directly\*\*/);
   assert.match(template, /`architecture-guard backlog show <id>\.\.\.` when the CLI is installed, otherwise the items with those ids in `\.architecture-guard\/backlog\.yml`/);
+  assert.match(template, /run the command from the workspace root/);
   assert.match(template, /a queue group id is a kebab-case name and may not exist in the source/);
   assert.match(template, /those its approved plan and tasks name when the group has them \(they stay its approved scope until Gate Q reconciles a source change\)/);
   assert.match(orchestrationPrompt('workflow.md'), /its Phase 3 stops after the User Stories are approved: take that approval for the specification's `## Stories` and continue with the registered `ag-governed-delivery` capability/);
