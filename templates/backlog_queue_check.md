@@ -37,6 +37,7 @@ Offer three choices, with a recommendation and its reason, as the Ponytail Core 
 | An unfinished group needs what the new work delivers | **Add to queue**, without a `depends_on` from the new items to that group (it would reverse the order); propose adding the new item to that group's `depends_on` in the source, for the user to approve, which reopens the group at Gate Q |
 | Scope Assessment route is the backlog route (a large class with more than one group, or one group with a spike or stakeholder approval) | **Add to queue** |
 | Unblocks a parked group | **Run directly**, then **resume the backlog** |
+| Queued group has unknown scope (for example after a deleted source item or unreadable source) | **Resume backlog first**; `ag-governed-backlog` reconciles the queue and resolves the deleted or missing items at Gate Q before starting new work |
 | Small, no overlap, no dependency | **Run directly** |
 
 1. **Add to queue**: hand the Discovery Summary Draft to `ag-governed-delivery-team` to approve and save the items to the queue's recorded `source`, then stop after its Phase 3. Propose the items as a new group; never add them to an existing group unless the user chooses it, because that reopens the group at Gate Q. The next `ag-governed-backlog` run picks the items up through its intake diff and shows them at Gate Q. When the recorded source is one `ag-governed-delivery-team` cannot write (for example Beads), list the items for the user to add and do not claim they are queued.
@@ -50,7 +51,7 @@ Offer three choices, with a recommendation and its reason, as the Ponytail Core 
 ```markdown
 ## Backlog Queue
 - **Status**: [No active queue / Active: one-line summary]
-- **Overlap**: [group: overlapping files or boundaries / dependency / unblocks reason, or None]
+- **Overlap**: [group: overlapping files or boundaries / group: unknown scope (deleted source item) / dependency / unblocks reason, or None]
 - **Choice**: [Add to queue / Run directly / Resume backlog first] ([recommended / user override, with the reason when given]), or Not applicable
 - **Warning**: [the overlapping group and files, and the user's confirmation, or None]
 ```
