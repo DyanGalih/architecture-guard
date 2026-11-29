@@ -4795,6 +4795,31 @@ test("Init with explicit team activation updates config even when no new host ro
   assert.equal(config.agent_teams.activation, "manual");
 });
 
+test("Init configures autopilot approval with defaults, explicit flags, and preserves existing values", () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "ag-autopilot-test-"));
+  const configPath = path.join(cwd, ".architecture-guard/config.yml");
+
+  // 1. Default non-interactive init sets autopilot to false
+  runArgs(["init", "--yes", "--agent", "codex", "--framework", "openspec", "--commands", "init"], cwd);
+  let config = require("yaml").parse(fs.readFileSync(configPath, "utf8"));
+  assert.equal(config.approvals?.autopilot, false);
+
+  // 2. Re-run init with explicit --autopilot enables it
+  runArgs(["init", "--yes", "--agent", "codex", "--framework", "openspec", "--commands", "init", "--autopilot"], cwd);
+  config = require("yaml").parse(fs.readFileSync(configPath, "utf8"));
+  assert.equal(config.approvals?.autopilot, true);
+
+  // 3. Re-run without flag preserves existing true value
+  runArgs(["init", "--yes", "--agent", "codex", "--framework", "openspec", "--commands", "init"], cwd);
+  config = require("yaml").parse(fs.readFileSync(configPath, "utf8"));
+  assert.equal(config.approvals?.autopilot, true);
+
+  // 4. Explicit --no-autopilot disables it
+  runArgs(["init", "--yes", "--agent", "codex", "--framework", "openspec", "--commands", "init", "--no-autopilot"], cwd);
+  config = require("yaml").parse(fs.readFileSync(configPath, "utf8"));
+  assert.equal(config.approvals?.autopilot, false);
+});
+
 function requiredValue<T>(value: T | null | undefined): T {
   assert.ok(value !== null && value !== undefined, 'expected fixture value to be present');
   return value;

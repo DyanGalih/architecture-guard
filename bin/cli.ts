@@ -46,6 +46,8 @@ program
   .option('--claude-teams', 'Alias for --claude-agent-teams')
   .option('--team-activation <mode>', 'auto | ask | manual (default: auto when team roles selected)')
   .option('--team-isolation <mode>', 'auto | worktree | shared (default: auto)')
+  .option('--autopilot', 'Enable autopilot approval for workflow runs up to PR creation')
+  .option('--no-autopilot', 'Disable autopilot approval for workflow runs (default)')
   .action(async (target, options) => {
     try {
       if (options.claudeTeams) {

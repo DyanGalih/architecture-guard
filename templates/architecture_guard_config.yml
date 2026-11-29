@@ -88,3 +88,11 @@ context:
 #     - claude
 #   activation: auto       # auto | ask | manual
 #   isolation: auto        # auto | worktree | shared
+
+# Optional autopilot approval for governed workflows (templates/autopilot.md). When true, intermediate human
+# gates auto-select the agent's recommended option up to a local feature-branch commit, stopping strictly
+# before Git push and PR creation. Always halts on P0 findings, degraded security, architecture-performance
+# conflicts, low-confidence recommendations, and stakeholder approval gates. Config alone does not approve;
+# requires run-start in-conversation confirmation.
+# approvals:
+#   autopilot: false
