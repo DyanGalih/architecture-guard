@@ -59,4 +59,4 @@ Offer three choices, with a recommendation and its reason, as the Ponytail Core 
 ## Graceful Degradation
 
 - When `queue.yml` cannot be parsed, report `Unavailable: unreadable queue.yml` and ask the user whether a backlog run is in progress, instead of assuming there is none.
-- When git is unavailable, the directory is not a git checkout, or git cannot resolve the main worktree (for example a linked worktree whose git directory was made separate with `--separate-git-dir`), the result is `Unavailable: main worktree not found`; ask the user for the main checkout and read `queue.yml` there, instead of reporting **No active queue**.
+- When git is unavailable, the directory is not a git checkout, or git cannot resolve the main worktree (for example a linked worktree of a bare-backed repository or one whose git directory was made separate with `--separate-git-dir`), the result is `Unavailable: main worktree not found`; ask the user for the main checkout and read `queue.yml` there, instead of reporting **No active queue**.

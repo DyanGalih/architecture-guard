@@ -157,6 +157,28 @@ test('queue root refuses to guess from a linked worktree when the git directory 
   }
 });
 
+test('queue root refuses to guess from a linked worktree when the repository is bare-backed', () => {
+  const bare = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ag-queue-bare-')));
+  git(bare, 'init', '--bare', '-b', 'main');
+  const main = `${bare}-main`;
+  git(bare, 'worktree', 'add', '-b', 'main', main);
+  git(main, 'config', 'user.email', 'test@example.com');
+  git(main, 'config', 'user.name', 'Test');
+  fs.mkdirSync(path.join(main, '.architecture-guard'));
+  fs.writeFileSync(path.join(main, '.architecture-guard', 'config.yml'), 'schema_version: "1.0"\n');
+  git(main, 'add', '.');
+  git(main, 'commit', '-m', 'init');
+  fs.writeFileSync(path.join(main, '.architecture-guard', 'queue.yml'), 'groups: []\n');
+  const linked = `${bare}-wt`;
+  git(bare, 'worktree', 'add', '-b', 'feat/x', linked, 'main');
+  try {
+    assert.throws(() => queueRoot(linked), /Cannot find the main worktree/);
+    assert.strictEqual(queueRoot(main), main);
+  } finally {
+    for (const dir of [linked, main, bare]) fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('queue root refuses to guess when git is unavailable in a linked worktree', () => {
   const main = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ag-queue-nogit-')));
   git(main, 'init', '-b', 'main');

@@ -45,10 +45,13 @@ export function queueRoot(cwd: string): string {
   try {
     commonDir = path.resolve(run(cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir'));
     if (commonDir === path.resolve(run(cwd, 'rev-parse', '--path-format=absolute', '--git-dir'))) return workspace;
-    // The first entry of the worktree list is the main worktree; a bare main repository has no checkout for queue.yml
+    // The first entry of the worktree list is the main worktree; a bare repository has no main checkout
     const [main = ''] = run(cwd, 'worktree', 'list', '--porcelain').split(/\n\n/);
-    if (/^bare$/m.test(main)) return workspace;
-    mainTop = /^worktree (.+)$/m.exec(main)?.[1];
+    if (!/^bare$/m.test(main)) {
+      mainTop = /^worktree (.+)$/m.exec(main)?.[1];
+    } else if (fs.existsSync(queuePath(workspace))) {
+      return workspace;
+    }
   } catch (error) {
     const gitMarker = findGitMarker(cwd);
     if (gitMarker?.isFile || ((error as NodeJS.ErrnoException).code === 'ENOENT' && gitMarker)) {
