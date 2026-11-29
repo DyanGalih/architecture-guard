@@ -1,3 +1,15 @@
+## 3.12.0
+
+- **Autopilot Approval Governance & Run-Scoped Automation**:
+  - Interactive CLI init prompt asking whether to activate autopilot approval, defaulting strictly to `No` / `false`, and persisting under `approvals.autopilot` in `.architecture-guard/config.yml`.
+  - Non-interactive CLI flags `--autopilot` and `--no-autopilot` under `--yes` mode, with full backward compatibility (missing keys evaluate as `false` and re-running `init` preserves existing choices).
+  - Standalone shared contract `templates/autopilot.md` resolvable via `architecture-guard resolve template autopilot`.
+  - Updated Ponytail Core Untrusted Content rules permitting a single affirmative in-conversation run-start confirmation to cover routine intermediate gates.
+  - End-to-end workflow gate orchestration across `ag-workflow` (Gates 0, 1, 2, 3), `ag-governed-delivery`, `ag-governed-spec`, `ag-governed-plan`, `ag-governed-tasks`, `ag-governed-implement`, and `ag-governed-backlog` (Gates Q, S, I).
+  - Mandatory always-stop triggers on blocking findings (P0s), degraded security reviews, architecture ↔ performance conflicts, exhausted convergence loops, low-confidence recommendations, destructive/protected operations, external sync, and stakeholder sign-offs.
+  - Strict pre-PR hard stop boundaries: Backlog Gate P and `ag-governed-archive` push/PR actions unconditionally halt for explicit human approval.
+  - Structured audit trail logging (`### Autopilot Audit Trail`) recorded in delivery summaries and PR descriptions.
+
 ## 3.11.0
 
 - **Scope-Aware Discovery Routing**: New `templates/scope_assessment.md` sizes work as small or large, reusing the `backlog_item` sizes and lanes. `ag-governed-discover` adds a Scope Assessment step and section and recommends `ag-workflow` for small work and `ag-governed-delivery-team` then `ag-governed-backlog` for large work; `ag-workflow` accepts a supplied Discovery Summary Draft without rerunning discovery. Large work whose breakdown forms a single group still runs as one flow, since the backlog run would deliver it as one change. Thresholds are configurable under `routing.scope` (boundaries default to 3).
