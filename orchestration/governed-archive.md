@@ -25,6 +25,10 @@ Architecture Guard engine resources are standalone package resources. Never sear
 
 Before continuing, you **MUST** resolve and apply the `ponytail_core` template with `architecture-guard resolve template ponytail_core` as the authoritative shared contract. Phase instructions may narrow but not weaken its safety or verification floor.
 
+## Autopilot Approval
+
+Resolve and apply the `autopilot` template with `architecture-guard resolve template autopilot`. Autopilot permits auto-selection of local feature-branch commits during Step 4 ("Commit locally"). However, any remote action — including option 2 ("Commit & Push") and option 3 ("Commit, Push, and Create PR"), as well as memory extraction, changelog modification, or branch deletion — MUST unconditionally halt and obtain explicit human approval.
+
 ## Run Context Reuse
 
 Resolve and apply `budgeted_context_sdd` with `architecture-guard resolve template budgeted_context_sdd`. Its run-local reuse and invalidation rules apply to all context loading below.
