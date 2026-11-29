@@ -21,6 +21,10 @@ Architecture Guard engine resources are standalone package resources. Never sear
 
 Before continuing, resolve and apply the `ponytail_core` template with `architecture-guard resolve template ponytail_core` as the authoritative shared contract. Phase instructions may narrow but not weaken its safety or verification floor.
 
+## Autopilot Approval
+
+Resolve and apply the `autopilot` template with `architecture-guard resolve template autopilot`. When `approvals.autopilot: true` is configured in `.architecture-guard/config.yml` (and not overridden by command argument `autopilot=off`), prompt once at run start: *"Autopilot is enabled for this project. Run this flow on autopilot until the PR step? (y/N)"*. When confirmed, auto-select the agent's recommended option at Human Gates 0, 1, 2, and 3 without pausing, unless an always-stop trigger occurs (P0 findings, degraded security, architecture-performance conflicts, exhausted convergence loops, low-confidence recommendations, destructive/protected operations, external sync, or stakeholder sign-off). Record every auto-approved gate in an `### Autopilot Audit Trail` block in the run output and PR summary.
+
 ## Run Context Reuse
 
 Resolve and apply `budgeted_context_sdd` with `architecture-guard resolve template budgeted_context_sdd`. Its run-local reuse and invalidation rules apply to all context loading below.
@@ -58,7 +62,7 @@ Use the shared `agent_execution` contract for sequential, read-only subagents, a
 
 ### Human Gate 0 - Approve Specification
 
-After specification (and discovery, when it ran) in Step 1 succeeds, present the specification and any clarification outcomes. Obtain explicit user approval before delivery starts. Skip this gate only when the user supplied an already-approved active specification and asked to resume from it.
+After specification (and discovery, when it ran) in Step 1 succeeds, present the specification and any clarification outcomes. Obtain explicit user approval before delivery starts (or auto-approve the recommended option when running under confirmed autopilot without always-stop triggers). Skip this gate only when the user supplied an already-approved active specification and asked to resume from it.
 
 ### Step 2 - Governed Planning, Tasks, and Artifact Review Loop
 
@@ -68,7 +72,7 @@ After specification (and discovery, when it ran) in Step 1 succeeds, present the
 
 ### Human Gate 1 - Approve Plan and Tasks
 
-Present the resolved plan and task artifacts, the **Artifact Review** status (Clean, Not converged, Blocked, or Unavailable, with qualifiers), and any blocking or open findings. Obtain explicit user approval before starting implementation. Approval of artifacts does not approve unrelated writes or Git operations.
+Present the resolved plan and task artifacts, the **Artifact Review** status (Clean, Not converged, Blocked, or Unavailable, with qualifiers), and any blocking or open findings. Obtain explicit user approval before starting implementation (or auto-approve the recommended option when running under confirmed autopilot without always-stop triggers). Approval of artifacts does not approve unrelated writes or Git operations.
 
 ### Step 3 - Governed Implementation and Implementation Review Loop
 
@@ -76,7 +80,7 @@ Run the registered `ag-governed-implement` capability. It owns the Implementatio
 
 ### Human Gate 2 - Review Implementation
 
-Present modified files, completed tasks, the **Implementation Review** status, test results, and the verification result. Obtain explicit user approval before the final review.
+Present modified files, completed tasks, the **Implementation Review** status, test results, and the verification result. Obtain explicit user approval before the final review (or auto-approve the recommended option when running under confirmed autopilot without always-stop triggers).
 
 ### Step 4 - Final Review Against the Destination Branch
 
@@ -89,7 +93,7 @@ Present modified files, completed tasks, the **Implementation Review** status, t
 
 ### Human Gate 3 - Approve Final Review
 
-Present the final review result, the destination branch, and any accepted or advisory findings. Obtain explicit user approval before the archival handoff.
+Present the final review result, the destination branch, and any accepted or advisory findings. Obtain explicit user approval before the archival handoff (or auto-approve the recommended option when running under confirmed autopilot without always-stop triggers).
 
 ### Step 5 - Optional Archival Handoff
 

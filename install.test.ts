@@ -69,6 +69,52 @@ test('source provenance reaches all lifecycle consumers without replacing Jira d
   assert.match(backlog, /does not add GitHub queue intake/);
 });
 
+test('autopilot contract and orchestration prompts enforce run-start confirmation, always-stop triggers, and pre-PR hard stop', () => {
+  const templatePath = path.join(__dirname, '..', 'templates', 'autopilot.md');
+  const contract = fs.readFileSync(templatePath, 'utf8');
+
+  // Contract structure and scenarios
+  assert.match(contract, /# Autopilot Approval Governance Contract/);
+  assert.match(contract, /Config Alone Cannot Grant Approval/);
+  assert.match(contract, /Run-Start Confirmation Protocol/);
+  assert.match(contract, /Default Off/);
+  assert.match(contract, /Eligible Intermediate Gates/);
+  assert.match(contract, /Mandatory Always-Stop Triggers/);
+  assert.match(contract, /Pre-PR Hard Stop Boundary/);
+  assert.match(contract, /Audit Logging/);
+
+  // Ponytail core alignment
+  const ponytailPath = path.join(__dirname, '..', 'templates', 'ponytail_core.md');
+  const ponytail = fs.readFileSync(ponytailPath, 'utf8');
+  assert.match(ponytail, /architecture-guard resolve template autopilot/);
+
+  // Orchestration prompt integrations
+  const root = path.join(__dirname, '..');
+  const workflowPrompts = [
+    'workflow',
+    'governed-delivery',
+    'governed-spec',
+    'governed-plan',
+    'governed-tasks',
+    'governed-implement',
+    'governed-backlog',
+    'governed-archive',
+  ];
+
+  for (const name of workflowPrompts) {
+    const prompt = fs.readFileSync(path.join(root, 'orchestration', `${name}.md`), 'utf8');
+    assert.match(prompt, /architecture-guard resolve template autopilot/, `Missing autopilot resolution in ${name}.md`);
+  }
+
+  // Pre-PR hard stop assertions in backlog and archive
+  const backlogPrompt = fs.readFileSync(path.join(root, 'orchestration', 'governed-backlog.md'), 'utf8');
+  assert.match(backlogPrompt, /Human Gate P/);
+  assert.match(backlogPrompt, /Autopilot MUST unconditionally halt at (?:Human )?Gate P/);
+
+  const archivePrompt = fs.readFileSync(path.join(root, 'orchestration', 'governed-archive.md'), 'utf8');
+  assert.match(archivePrompt, /Commit & Push.*unconditionally halt/s);
+});
+
 test('source provenance installs in lean and vendor modes across adapters and hosts', () => {
   const commands = ['governed-discover', 'governed-spec', 'governed-delivery-team', 'governed-backlog', 'review-artifacts', 'verify', 'review-pr', 'review-implementation', 'pr-feedback'];
   for (const adapter of ['openspec', 'spec-kit', 'none']) {
