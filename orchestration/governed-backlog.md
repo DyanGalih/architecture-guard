@@ -21,6 +21,11 @@ Architecture Guard engine resources are standalone package resources. Never sear
 
 Before continuing, resolve and apply the `ponytail_core` template with `architecture-guard resolve template ponytail_core` as the authoritative shared contract. Phase instructions may narrow but not weaken its safety or verification floor.
 
+## Autopilot Approval
+
+Resolve and apply the `autopilot` template with `architecture-guard resolve template autopilot`. When `approvals.autopilot: true` is configured in `.architecture-guard/config.yml` (and not overridden by command argument `autopilot=off`), prompt once at run start: *"Autopilot is enabled for this project. Run this flow on autopilot until the PR step? (y/N)"*. When confirmed, auto-select the agent's recommended option at Human Gate Q, Human Gate S, and Human Gate I without pausing, provided no mandatory always-stop trigger applies (P0 findings, degraded security, architecture conflicts, low confidence, destructive/protected operations, external sync, or stakeholder sign-off).
+CRITICAL: Autopilot MUST unconditionally halt at Human Gate P (Approve Publishing). Remote Git push and PR creation cannot be auto-approved. Record all auto-approved decisions in an `### Autopilot Audit Trail` block in the run report and pull request description.
+
 ## Capability Composition
 
 Resolve and apply the `capability_composition` template with `architecture-guard resolve template capability_composition` before delegating to another Architecture Guard capability. Resolve and read the installed sibling skill or command file directly; do not treat a capability name or Markdown path as an invocation.
@@ -131,7 +136,7 @@ For each item with no acceptance criteria in a fix-lane or light-lane group, pro
 
 Ask the user to approve the queue, or to trim, reorder, split, merge, rename, change a lane, or enable stacking for a waiting group. When the source is Beads, also ask whether to enable Beads write-back and show the exact `bd` commands it will run. Write-back is off unless the user enables it.
 
-Stop and wait for user approval. Start no group before this approval. It approves, for the groups shown: their change names, branches, and worktrees, and the specification, plan, and task artifact writes their lanes make at the paths shown. It does not approve code or test writes; Gate I does.
+Stop and wait for user approval (or auto-approve recommended options when running under confirmed autopilot without always-stop triggers). Start no group before this approval. It approves, for the groups shown: their change names, branches, and worktrees, and the specification, plan, and task artifact writes their lanes make at the paths shown. It does not approve code or test writes; Gate I does.
 
 ### Step 4 - Specify Full-Lane Groups and Run Research
 
@@ -148,7 +153,7 @@ For each `planned` research group, set it to `specifying` and run `ag-governed-d
 
 When no group is `specifying`, stop and present every `spec-pending` and `researched` group together, and every group parked with `needs confirmation`. For each full-lane group, include the story set, the requirements, its `assumptions` (each question with the answer chosen), its `decisions`, and the `blockers` found in this command's Step 3. For each research group, include its saved Discovery Summary, its `assumptions`, and its `decisions`. Skip this gate when there is nothing to present.
 
-The user approves, edits, or skips each group separately, and confirms or changes each assumption and decides each decision. Apply the changes to the specification, revalidate it, and clear the answered entries. Stop and wait for user approval; do not proceed to Step 5 without explicit user approval. An approved full-lane group becomes `specified`; an approved fix-lane or light-lane group returns to `planned` so Step 5 replans its tasks and runs artifact review with the new specification delta (treating `## Stories` as the light-lane specification); one with an undecided decision stays `spec-pending`; a skipped group becomes `skipped`. A presented research group becomes `done` once its decisions are decided, unless the user's answers change what it should evaluate; then it returns to `planned` and runs again. One with an undecided decision stays `researched`. When write-back is enabled, propose `bd note <id> "<summary>"` for its beads and run it only after the user approves. A research group opens no pull request, so its beads are never closed by this command: they stay open, and the run report lists them for the user to close.
+The user approves, edits, or skips each group separately, and confirms or changes each assumption and decides each decision. Apply the changes to the specification, revalidate it, and clear the answered entries. Stop and wait for user approval; do not proceed to Step 5 without explicit user approval (or auto-approve recommended options when running under confirmed autopilot without always-stop triggers). An approved full-lane group becomes `specified`; an approved fix-lane or light-lane group returns to `planned` so Step 5 replans its tasks and runs artifact review with the new specification delta (treating `## Stories` as the light-lane specification); one with an undecided decision stays `spec-pending`; a skipped group becomes `skipped`. A presented research group becomes `done` once its decisions are decided, unless the user's answers change what it should evaluate; then it returns to `planned` and runs again. One with an undecided decision stays `researched`. When write-back is enabled, propose `bd note <id> "<summary>"` for its beads and run it only after the user approves. A research group opens no pull request, so its beads are never closed by this command: they stay open, and the run report lists them for the user to close.
 
 ### Step 5 - Plan and Task Each Group
 
@@ -168,7 +173,7 @@ For all lanes (full, fix, and light), verify that the artifact review converged 
 
 ### Human Gate I - Approve Implementation
 
-When no group is `in-progress`, stop and present every group parked with `needs confirmation`, then every `tasked` group together, with its implementation scope, its review status with pass counts (including artifact review convergence outcomes), and the `assumptions` and `decisions` recorded since Gate S. Skip this gate when there is nothing to present. Do not proceed to Step 6 without explicit user approval. The user approves, edits, or skips each group separately. An approved group's implementation scope is recorded in `queue.yml`; a skipped group becomes `skipped`.
+When no group is `in-progress`, stop and present every group parked with `needs confirmation`, then every `tasked` group together, with its implementation scope, its review status with pass counts (including artifact review convergence outcomes), and the `assumptions` and `decisions` recorded since Gate S. Skip this gate when there is nothing to present. Do not proceed to Step 6 without explicit user approval (or auto-approve recommended options when running under confirmed autopilot without always-stop triggers). The user approves, edits, or skips each group separately. An approved group's implementation scope is recorded in `queue.yml`; a skipped group becomes `skipped`.
 
 ### Step 6 - Implement Each Group
 
@@ -190,7 +195,7 @@ Never let one group's failure stop the run. Never edit files outside the group's
 
 ### Human Gate P - Approve Publishing
 
-When no group is `implementing`, stop and present every group parked with `needs confirmation`, then every `ready` group (after the second pass, the stacked groups): repository, remote, branch, base branch (or the stacked dependency's branch), the files to commit, the archive actions `ag-governed-archive` will take, the pull request title and description (listing the item ids), the review status with pass counts (including post-implementation review and verification outcomes), and the `assumptions` recorded since Gate S. Do not publish or archive without explicit user approval. The user approves each group separately, or keeps it `ready` for a later run.
+When no group is `implementing`, stop and present every group parked with `needs confirmation`, then every `ready` group (after the second pass, the stacked groups): repository, remote, branch, base branch (or the stacked dependency's branch), the files to commit, the archive actions `ag-governed-archive` will take, the pull request title and description (listing the item ids), the review status with pass counts (including post-implementation review and verification outcomes), and the `assumptions` recorded since Gate S. Do not publish or archive without explicit user approval. CRITICAL: Autopilot MUST unconditionally halt at Gate P; remote push and pull request creation require explicit human approval. The user approves each group separately, or keeps it `ready` for a later run.
 
 For each approved group, run `ag-governed-archive` in its worktree. The group's approval at this gate is the explicit approval that names the repository, remote, branch, title, description, and base branch, so pass it as the selected "Commit, Push, and Create PR" action; changelog and memory writes keep their own approvals. Record the pull request URL and set the group to `published`. When write-back is enabled, run `bd note <id> "PR: <url>"` for each of its beads.
 

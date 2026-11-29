@@ -30,6 +30,14 @@ test('resolves bundled template ponytail_core', () => {
   assert(fs.existsSync(result.path));
 });
 
+test('resolves bundled template autopilot', () => {
+  const result = resolveResource('template', 'autopilot');
+  assert.strictEqual(result.source, 'bundled');
+  assert.strictEqual(result.category, 'templates');
+  assert(result.content.includes('# Autopilot Approval Governance Contract'));
+  assert(fs.existsSync(result.path));
+});
+
 test('resolves bundled preset backend/laravel/django/etc', () => {
   const result = resolveResource('preset', 'laravel');
   assert.strictEqual(result.source, 'bundled');
