@@ -312,7 +312,7 @@ interface TeamConfiguration {
   _explicitActivation: boolean;
   _explicitIsolation: boolean;
 }
-function writeInstallerConfig(configPath: string, adapter: string, repositories: unknown = null, agentTeams: TeamConfiguration | null = null) {
+function writeInstallerConfig(configPath: string, adapter: string, repositories: unknown = null, agentTeams: TeamConfiguration | null = null, autopilot: boolean | null = null) {
   const YAML = require('yaml');
   let cleanAgentTeams = null;
   if (agentTeams) {
@@ -320,7 +320,13 @@ function writeInstallerConfig(configPath: string, adapter: string, repositories:
     cleanAgentTeams = rest;
   }
   if (!fs.existsSync(configPath)) {
-    const initial = { adapter, presets: [], ...(repositories ? { repositories } : {}), ...(cleanAgentTeams ? { agent_teams: cleanAgentTeams } : {}) };
+    const initial = {
+      adapter,
+      presets: [],
+      ...(repositories ? { repositories } : {}),
+      ...(cleanAgentTeams ? { agent_teams: cleanAgentTeams } : {}),
+      ...(autopilot !== null ? { approvals: { autopilot } } : { approvals: { autopilot: false } })
+    };
     fs.writeFileSync(configPath, YAML.stringify(initial));
     return;
   }
@@ -350,6 +356,18 @@ function writeInstallerConfig(configPath: string, adapter: string, repositories:
       }
     } else {
       doc.set('agent_teams', cleanAgentTeams);
+    }
+  }
+  if (autopilot !== null) {
+    if (doc.has('approvals')) {
+      const existingApprovals: any = doc.get('approvals');
+      if (YAML.isMap(existingApprovals)) {
+        existingApprovals.set('autopilot', autopilot);
+      } else {
+        doc.set('approvals', { autopilot });
+      }
+    } else {
+      doc.set('approvals', { autopilot });
     }
   }
   fs.writeFileSync(configPath, String(doc));
@@ -1376,6 +1394,7 @@ async function finalizeWorkspaceInstall(
   forge: string,
   workspaceRepositories: any,
   agentTeamsConfig: any,
+  autopilotConfig: boolean | null,
   selectedCommands: string[],
   opts: Record<string, any>
 ) {
@@ -1392,7 +1411,7 @@ async function finalizeWorkspaceInstall(
   const adapter = framework === "none" ? "generic" : framework;
   installAdapters(targetDir, opts.overwrite === "skip" || opts.overwrite === "keep-both");
 
-  writeInstallerConfig(path.join(runtimeDir, 'config.yml'), adapter, workspaceRepositories.record, agentTeamsConfig);
+  writeInstallerConfig(path.join(runtimeDir, 'config.yml'), adapter, workspaceRepositories.record, agentTeamsConfig, autopilotConfig);
   for (const message of workspaceRepositories.messages) console.log(message);
   fs.writeFileSync(path.join(runtimeDir, 'selected-adapter'), `${adapter}\n`);
   installForges(targetDir, opts.overwrite === "skip" || opts.overwrite === "keep-both");
@@ -1422,6 +1441,48 @@ async function finalizeWorkspaceInstall(
   console.log('Resolution: .architecture-guard/adapters/resolve.md');
 }
 
+async function configureAutopilotApproval(targetDir: string, opts: Record<string, any>): Promise<boolean> {
+  const configPath = path.join(targetDir, '.architecture-guard', 'config.yml');
+  let existingAutopilot: boolean | null = null;
+  if (fs.existsSync(configPath)) {
+    try {
+      const YAML = require('yaml');
+      const doc = YAML.parse(fs.readFileSync(configPath, 'utf8'));
+      if (doc && doc.approvals && typeof doc.approvals.autopilot === 'boolean') {
+        existingAutopilot = doc.approvals.autopilot;
+      }
+    } catch {
+      existingAutopilot = null;
+    }
+  }
+
+  // 1. Explicit CLI flags win
+  if (typeof opts.autopilot === 'boolean') {
+    return opts.autopilot;
+  }
+  if (opts.noAutopilot === true) {
+    return false;
+  }
+
+  // 2. Non-interactive mode
+  if (opts.yes) {
+    if (existingAutopilot !== null) {
+      return existingAutopilot;
+    }
+    return false;
+  }
+
+  // 3. Interactive mode
+  const choices = [
+    { name: 'No (recommended: manual human approval at every gate)', value: 'no' },
+    { name: 'Yes (automated approval for intermediate gates, halts before PR)', value: 'yes' }
+  ];
+  const promptChoices = existingAutopilot === true ? [choices[1], choices[0]] : choices;
+
+  const answer = await ask('Enable autopilot approval for workflow runs (auto-accepts recommendations up to PR)?', promptChoices);
+  return answer === 'yes';
+}
+
 async function runInit(targetDir: string, opts: Record<string, any>) {
   const selectedAgents = await resolveInitAgents(targetDir, opts);
   const framework = await resolveInitFramework(targetDir, opts);
@@ -1445,7 +1506,8 @@ async function runInit(targetDir: string, opts: Record<string, any>) {
   }
 
   const agentTeamsConfig = await configureMultiHostTeamRoles(targetDir, selectedAgents, opts);
-  await finalizeWorkspaceInstall(targetDir, selectedAgents, framework, forge, workspaceRepositories, agentTeamsConfig, selectedCommands, opts);
+  const autopilotConfig = await configureAutopilotApproval(targetDir, opts);
+  await finalizeWorkspaceInstall(targetDir, selectedAgents, framework, forge, workspaceRepositories, agentTeamsConfig, autopilotConfig, selectedCommands, opts);
 }
 
 export async function runInstallCommand(target: any, opts: any) {
