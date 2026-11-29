@@ -361,7 +361,7 @@ function writeInstallerConfig(configPath: string, adapter: string, repositories:
   if (autopilot !== null) {
     if (doc.has('approvals')) {
       const existingApprovals: any = doc.get('approvals');
-      if (existingApprovals && typeof existingApprovals.set === 'function') {
+      if (YAML.isMap(existingApprovals)) {
         existingApprovals.set('autopilot', autopilot);
       } else {
         doc.set('approvals', { autopilot });

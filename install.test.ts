@@ -4818,6 +4818,12 @@ test("Init configures autopilot approval with defaults, explicit flags, and pres
   runArgs(["init", "--yes", "--agent", "codex", "--framework", "openspec", "--commands", "init", "--no-autopilot"], cwd);
   config = require("yaml").parse(fs.readFileSync(configPath, "utf8"));
   assert.equal(config.approvals?.autopilot, false);
+
+  // 5. If approvals is a non-mapping sequence, overwrites via fallback without throwing
+  fs.writeFileSync(configPath, 'adapter: openspec\napprovals: []\n');
+  runArgs(["init", "--yes", "--agent", "codex", "--framework", "openspec", "--commands", "init", "--autopilot"], cwd);
+  config = require("yaml").parse(fs.readFileSync(configPath, "utf8"));
+  assert.equal(config.approvals?.autopilot, true);
 });
 
 function requiredValue<T>(value: T | null | undefined): T {
