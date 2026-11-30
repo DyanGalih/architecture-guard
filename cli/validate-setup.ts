@@ -210,7 +210,7 @@ export function validateSetup(projectRoot: string, sessionRoot: string = process
       const session = path.resolve(sessionRoot);
       const root = path.resolve(projectRoot);
       if (session !== root && !session.startsWith(root + path.sep)) {
-        add('warn', `OpenCode session-root drift: session working directory (${session}) is outside project root (${root}). Run OpenCode from the project root to ensure .opencode/commands/sr-branch.md is recognized.`);
+        add('warn', `OpenCode session-root drift: CLI working directory (${session}) is outside project root (${root}). If running OpenCode, ensure its session working directory matches the project root so .opencode/commands/sr-branch.md is recognized.`);
       }
     }
   } else {
