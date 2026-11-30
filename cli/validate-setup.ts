@@ -35,7 +35,7 @@ function readability(projectRoot: string, file: string): 'readable' | 'outside' 
   return ignoredByOwningRepository(projectRoot, relative) ? 'ignored' : 'readable';
 }
 
-export function validateSetup(projectRoot: string): Check[] {
+export function validateSetup(projectRoot: string, sessionRoot: string = process.cwd()): Check[] {
   const checks: Check[] = [];
   const add = (level: Level, message: string) => checks.push({ level, message });
   const runtimeDir = path.join(projectRoot, '.architecture-guard');
@@ -206,6 +206,13 @@ export function validateSetup(projectRoot: string): Check[] {
   const discoveredHosts = Object.entries(hostLocations).filter(([_, exists]) => exists());
   if (discoveredHosts.length > 0) {
     add('pass', `Security Review (sr-branch) capability discovered for ${discoveredHosts.map(([name]) => name).join(', ')}`);
+    if (discoveredHosts.some(([name]) => name === 'OpenCode')) {
+      const session = path.resolve(sessionRoot);
+      const root = path.resolve(projectRoot);
+      if (session !== root && !session.startsWith(root + path.sep)) {
+        add('warn', `OpenCode session-root drift: CLI working directory (${session}) is outside project root (${root}). If running OpenCode, ensure its session working directory matches the project root so .opencode/commands/sr-branch.md is recognized.`);
+      }
+    }
   } else {
     add('info', 'Security Review (sr-branch) capability not discovered in host directories; runs in architecture-only mode when uninstalled');
   }

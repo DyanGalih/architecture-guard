@@ -29,7 +29,7 @@ Always distinguish capability availability from review verdicts:
 
 1. **Discovered**: The skill or command definition file exists in a supported host directory (`.agent/skills/`, `.opencode/commands/`, `.codex/skills/`, `.claude/skills/`, `.claude/commands/`).
 2. **Registered**: The active host confirms the capability is loaded and recognized in the active session context.
-3. **Callable**: A supported execution mechanism is available (either isolated read-only subagent dispatch or in-session execution under strict read-only constraints).
+3. **Callable**: A supported execution mechanism is available (either isolated read-only subagent dispatch or in-session execution under strict read-only constraints). A definition file's existence or readability is not sufficient evidence of Callable. A dispatch API or MCP service is not mandatory when the host supports direct command execution or in-session execution.
 4. **Invoked**: The host dispatches and accepts the execution request (for subagent dispatch) or begins executing the capability instructions in-session (for sequential fallback).
 5. **Completed**: The capability finishes execution and returns a verifiable report or findings artifact.
 
