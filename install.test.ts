@@ -3043,6 +3043,50 @@ test('validate-setup discovers host security review capabilities and distinguish
   assert.ok(claudeChecks.some((c: { message: string }) => c.message.includes('Claude Code')));
 });
 
+test('security-review lifecycle: direct OpenCode invocation, session-root drift, in-session fallback, and verdict separation', () => {
+  const { validateSetup } = require('./cli/validate-setup');
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-security-lifecycle-'));
+  const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-outside-session-'));
+  runArgs(['init', '--yes', '--agent', 'opencode', '--framework', 'none', '--forge', 'generic', '--commands', 'init'], cwd);
+
+  // 1. Definition exists on disk in OpenCode
+  fs.mkdirSync(path.join(cwd, '.opencode/commands'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, '.opencode/commands/sr-branch.md'), '# sr-branch command\n');
+
+  // 2. OpenCode session-root drift detection
+  const driftChecks = validateSetup(cwd, outsideDir);
+  assert.ok(driftChecks.some((c: { level: string; message: string }) => c.level === 'warn' && c.message.includes('OpenCode session-root drift')), 'Flags session-root drift when session cwd is outside project root');
+
+  const matchingChecks = validateSetup(cwd, cwd);
+  assert.ok(!matchingChecks.some((c: { message: string }) => c.message.includes('session-root drift')), 'No drift warning when session root matches project root');
+  assert.ok(matchingChecks.some((c: { level: string; message: string }) => c.level === 'pass' && c.message.includes('Security Review (sr-branch) capability discovered for OpenCode')));
+
+  // 3. Contract checks: direct OpenCode invocation & no dispatch API / MCP requirement
+  const capComposition = fs.readFileSync(path.join(repoRoot, 'templates/capability_composition.md'), 'utf8');
+  assert.match(capComposition, /A definition file's existence or readability is not sufficient evidence of Callable/);
+  assert.match(capComposition, /A dispatch API or MCP service is not mandatory when the host supports direct command execution or in-session execution/);
+
+  const verifyPrompt = fs.readFileSync(path.join(repoRoot, 'orchestration/verify.md'), 'utf8');
+  assert.match(verifyPrompt, /a dispatch API or MCP service is not mandatory/);
+  assert.match(verifyPrompt, /fall back to in-session execution under strict read-only constraints/);
+
+  // 4. In-session fallback and read-only enforcement
+  const implementPrompt = fs.readFileSync(path.join(repoRoot, 'orchestration/governed-implement.md'), 'utf8');
+  assert.match(implementPrompt, /Prioritize isolated read-only subagent dispatch where supported; if subagents are unavailable or restricted, execute `sr-branch` in-session under strict read-only constraints/);
+  assert.match(implementPrompt, /Never substitute `sr-verify` \(it can execute code\), `sr-staged`, or `sr-audit`/);
+
+  // 5. Definition-present-but-not-callable & unavailable/degraded reporting for security-sensitive changes
+  const changeChecks = fs.readFileSync(path.join(repoRoot, 'templates/change_checks.md'), 'utf8');
+  assert.match(changeChecks, /apply the 5-stage capability lifecycle \(`Discovered` -> `Registered` -> `Callable` -> `Invoked` -> `Completed`\)/i);
+  assert.match(changeChecks, /When nothing callable exists or the safety check fails, record `Security Review: Unavailable` with the lifecycle failure reason/);
+  assert.match(changeChecks, /For changes identified as security-sensitive \(Check 6 matches or auth\/authz\/trust boundaries changed\), an `Unavailable` or incomplete Security Review MUST be reported as `Degraded` with an explicit unresolved security verification gap/);
+
+  // 6. Lifecycle completion and severity-count evidence
+  assert.match(changeChecks, /add each finding as a `Security` finding with the severity and blocking status its policy assigns/);
+  assert.match(capComposition, /Completed\*\*: The capability finishes execution and returns a verifiable report or findings artifact/);
+  assert.match(capComposition, /Capability lifecycle states MUST NOT be conflated with review verdicts \(`PASSED`, `FINDINGS`, `FAILED`, `UNAVAILABLE`, `SKIPPED`, `DEGRADED`\)/);
+});
+
 test('installer has no unused argv parser and the package excludes compiled tests', () => {
   const source = fs.readFileSync(path.join(repoRoot, 'cli/install.ts'), 'utf8');
   assert.doesNotMatch(source, /function (?:parseArgs|printHelp|main)\(/);
