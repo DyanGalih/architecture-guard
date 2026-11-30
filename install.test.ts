@@ -7,7 +7,23 @@ import { spawnSync as spawnChild, execFileSync, SpawnSyncOptions, SpawnSyncOptio
 
 // Installer tests must never mutate the developer's global Codex configuration.
 const testCodexHome = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ag-test-codex-home-')));
-test.after(() => fs.rmSync(testCodexHome, { recursive: true, force: true }));
+test.after(() => {
+  fs.rmSync(testCodexHome, { recursive: true, force: true });
+  try {
+    const tmp = os.tmpdir();
+    for (const name of fs.readdirSync(tmp)) {
+      if (name.startsWith('architecture-guard-') || name.startsWith('ag-')) {
+        try {
+          fs.rmSync(path.join(tmp, name), { recursive: true, force: true });
+        } catch {
+          continue;
+        }
+      }
+    }
+  } catch {
+    return;
+  }
+});
 function spawnSync(command: string, args: string[], options: SpawnSyncOptionsWithStringEncoding): SpawnSyncReturns<string>;
 function spawnSync(command: string, args: string[], options?: SpawnSyncOptions): SpawnSyncReturns<Buffer>;
 function spawnSync(command: string, args: string[], options: SpawnSyncOptions = {}): SpawnSyncReturns<string | Buffer> {
