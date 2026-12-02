@@ -3995,6 +3995,7 @@ test('terminal handoff keeps the recommendation separate from the approval gate 
   const archive = orchestrationPrompt('governed-archive.md');
   assert.match(archive, /## Recommended Next Step/);
   assert.match(archive, /Commit locally \/ Commit & Push \/ Commit, Push, and Create PR \/ Do nothing/);
+  assert.doesNotMatch(archive, /\*\*Recommendation\*\*: \[[^\]]*or None/);
   assert.match(archive, /\*\*Approval required\*\*: \[[^\]]*awaiting approval/);
   assert.match(archive, /\*\*Not executed\*\*: \[[^\]]*not performed/);
 

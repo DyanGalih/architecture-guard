@@ -120,7 +120,7 @@ The command MUST return:
 - **Status**: [Cleaned / Retained / Blocked by uncommitted changes / Failed]
 
 ## Recommended Next Step
-- **Recommendation**: [next safe action, or None]
+- **Recommendation**: [concrete next action, e.g. "Retain the completed archive; no further changes"]
 - **Approval required**: [changelog, memory, commit, push, PR, cleanup, or branch actions still awaiting approval, or None]
 - **Options**: [Commit locally / Commit & Push / Commit, Push, and Create PR / Do nothing, or None once chosen]
 - **Not executed**: [Git, changelog, memory, and cleanup actions intentionally not performed, or None]
