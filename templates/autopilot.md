@@ -24,7 +24,7 @@ When active, autopilot automatically selects the agent's recommended option with
 
 ## 3. Mandatory Always-Stop Triggers
 
-Autopilot MUST immediately suspend automated approval, present the blocker with full context, and yield to the user for an explicit manual decision whenever any of the following triggers occurs:
+Autopilot MUST immediately suspend automated approval, present the blocker with full context, and yield to the user for an explicit manual decision whenever any of the following triggers occurs. Always-stop triggers prevent execution only; they must not suppress the recommended next step or the approval options. Report the recommendation and the pending approval, then stop.
 1. **Blocking Findings**: Any unresolved P0 architecture finding, CRITICAL blocking hygiene rule, or policy-designated blocking issue.
 2. **Degraded Security Review**: Any security-sensitive change touching auth, permissions, crypto, or trust boundaries where host Security Review (`sr-branch`) is unexecuted, `Degraded`, or `Unavailable`.
 3. **Architecture ↔ Performance Conflicts**: Any detected conflict between architectural constraints and performance optimizations requiring user tradeoff permission.

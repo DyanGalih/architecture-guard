@@ -112,8 +112,15 @@ Return a concise lifecycle summary containing:
 - approvals obtained and approvals still required (Gates 0-3);
 - Artifact Review, Implementation Review, and final review status with pass counts;
 - destination branch and unresolved findings;
-- execution mode used (sequential, read-only subagents, or coordinated implementation);
-- the next safe action.
+- execution mode used (sequential, read-only subagents, or coordinated implementation).
+
+End every run with the `agent_execution` Terminal response handoff block, including a run that stops at a gate or blocks:
+
+- **Recommendation**: [the next lifecycle action, or the fix that unblocks]
+- **Approval required**: [gates or actions still awaiting explicit user approval, or None]
+- **Options**: [available choices, or None]
+- **Not executed**: [actions intentionally not performed, or None]
+- **Remaining risk**: [skipped or degraded phases, or None]
 
 ## Guardrails
 

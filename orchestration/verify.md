@@ -248,4 +248,11 @@ Apply this coordination in the explicitly selected coordinated implementation mo
 - If verification passes without blocking violations, the lead offers the separate governed archive workflow after reporting verification evidence; archival still requires its own approvals.
 - If verification exposes boundary drift or unfulfilled tasks, **HITL Gate 2** prompts the user to route back to **Analyst Creator** for task updates and re-assignment.
 
-**Next Step**: [e.g. "Run {adapter_command:architecture-apply} to fix V2"]
+## Recommended Next Step
+Required by the `agent_execution` Terminal response handoff, including when verification blocks or reports degraded coverage:
+
+- **Recommendation**: [concrete next action, e.g. "Run {adapter_command:architecture-apply} to fix V2"]
+- **Approval required**: [actions the user must approve, or None]
+- **Options**: [available choices, or None]
+- **Not executed**: [actions intentionally not performed, or None]
+- **Remaining risk**: [skipped or degraded checks, or None]

@@ -4016,6 +4016,57 @@ test('shared host contracts retain execution, trust, context, and approval bound
   }
 });
 
+test('terminal handoff keeps the recommendation separate from the approval gate in reports and installed prompts', () => {
+  const execution = fs.readFileSync(path.join(repoRoot, 'templates/agent_execution.md'), 'utf8');
+  for (const field of ['**Recommendation**', '**Approval required**', '**Options**', '**Not executed**', '**Remaining risk**']) {
+    assert.ok(execution.includes(field), field);
+  }
+  assert.match(execution, /This extends the `ponytail_core` Open Questions rule to every terminal response\./);
+  assert.match(execution, /An approval gate pauses execution, not reporting\./);
+  assert.match(execution, /A recommendation does not authorize execution\./);
+
+  const verify = orchestrationPrompt('verify.md');
+  assert.match(verify, /## Recommended Next Step/);
+  assert.match(verify, /\*\*Recommendation\*\*: \[/);
+  assert.match(verify, /\*\*Approval required\*\*: \[/);
+  assert.match(verify, /including when verification blocks or reports degraded coverage/);
+
+  const workflow = orchestrationPrompt('workflow.md');
+  assert.match(workflow, /`agent_execution` Terminal response handoff block/);
+  assert.match(workflow, /\*\*Approval required\*\*: \[/);
+  assert.doesNotMatch(workflow, /- the next safe action\./);
+
+  const archive = orchestrationPrompt('governed-archive.md');
+  assert.match(archive, /## Recommended Next Step/);
+  assert.match(archive, /Commit locally \/ Commit & Push \/ Commit, Push, and Create PR \/ Do nothing/);
+  assert.doesNotMatch(archive, /\*\*Recommendation\*\*: \[[^\]]*or None/);
+  assert.match(archive, /\*\*Approval required\*\*: \[[^\]]*awaiting approval/);
+  assert.match(archive, /\*\*Not executed\*\*: \[[^\]]*not performed/);
+
+  const autopilot = fs.readFileSync(path.join(repoRoot, 'templates/autopilot.md'), 'utf8');
+  assert.match(autopilot, /Always-stop triggers prevent execution only; they must not suppress the recommended next step or the approval options\./);
+
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-terminal-handoff-'));
+  runArgs(['init', '--yes', '--agent', 'codex,antigravity,opencode', '--framework', 'openspec', '--commands', 'verify,workflow,governed-archive'], cwd);
+  for (const relative of [
+    '.codex/skills/ag-verify/SKILL.md',
+    '.codex/skills/ag-governed-archive/SKILL.md',
+    '.agent/skills/ag-verify/SKILL.md',
+    '.agent/skills/ag-governed-archive/SKILL.md',
+    '.opencode/commands/ag-verify.md',
+    '.opencode/commands/ag-governed-archive.md',
+  ]) {
+    const prompt = fs.readFileSync(path.join(cwd, relative), 'utf8');
+    assert.match(prompt, /## Recommended Next Step/, relative);
+    assert.match(prompt, /\*\*Approval required\*\*/, relative);
+    assert.doesNotMatch(prompt, /\{adapter_/, relative);
+  }
+  const agents = fs.readFileSync(path.join(cwd, 'AGENTS.md'), 'utf8');
+  assert.match(agents, /\*\*Terminal Handoff\*\*/);
+  assert.match(agents, /an approval gate pauses execution, not reporting/);
+  assert.match(agents, /\.opencode\/commands/);
+});
+
 test('Codex role installation works across adapters, custom mappings, and vendor mode', () => {
   for (const adapter of ['spec-kit', 'openspec', 'none', 'custom']) {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-codex-adapter-'));
