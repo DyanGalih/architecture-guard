@@ -74,7 +74,7 @@ Resolve and read the installed `ag-review-implementation` capability and run it 
 
 - **Review root**: the repository's directory, and **Changed files**: the batch's files;
 - **`Review basis: constitution-only`**, so that checks that need a change report Not Applicable and every finding is labelled `drift` (or `best practice (no constitution)`);
-- `mode=architecture`, so its Correctness Scan and Performance Scan run, with the `db` performance focus applied to every batch that touches data access, so N+1 queries are checked.
+- `mode=architecture`, so its Correctness Scan runs with the basis's whole-file correctness scope (pre-existing defects count, with no diff) and its Performance Scan runs, with the `db` performance focus applied to every batch that touches data access, so N+1 queries are checked.
 
 Keep each finding's label, severity and blocking status, rule, file and line, and evidence as the review returns them. Merge duplicates across batches so each defect is reported once.
 

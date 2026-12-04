@@ -5306,4 +5306,8 @@ test('ag-review-implementation has a constitution-only review basis with a best-
   assert.match(basis, /`best practice \(no constitution\)`/);
   assert.match(basis, /never block/i);
   assert.match(basis, /`ag-init`/);
+  assert.match(basis, /Correctness Scan treats each given file as wholly in scope/, 'audits need whole-file correctness, not a diff');
+  assert.match(basis, /pre-existing defects in (those|the given) files are in scope/i);
+  assert.match(basis, /instead of a diff/);
+  assert.match(orchestrationPrompt('audit.md'), /whole-file correctness scope/);
 });
