@@ -5286,6 +5286,12 @@ test('ag-audit audits a whole codebase against its rules, read-only, into an app
   assert.match(prompt, /only after (the user )?(explicitly )?approv/i);
   assert.match(prompt, /never overwrite/i);
   assert.match(prompt, /never writes? a backlog/i);
+  assert.match(prompt, /`not covered: disabled by review\.performance`/, 'a disabled Performance Scan is reported as missing coverage');
+  assert.match(prompt, /`not covered: disabled by review\.correctness\.depth`/, 'a disabled Correctness Scan is reported as missing coverage');
+  assert.match(prompt, /## Unverified Candidates/, 'findings without file:line are kept apart');
+  assert.match(prompt, /only a finding with a concrete file and line/i);
+  assert.match(prompt, /Performance Insights/);
+  assert.match(prompt, /`advisory \(performance\)`/, 'advisory performance insights reach the report');
   for (const doc of ['README.md', 'docs/reference-manual.md', 'docs/standalone-usage.md', 'docs/release-notes.md']) {
     assert.match(fs.readFileSync(path.join(repoRoot, doc), 'utf8'), /ag-audit|`audit`/, `${doc} must document ag-audit`);
   }

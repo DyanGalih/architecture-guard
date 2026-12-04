@@ -76,7 +76,13 @@ Resolve and read the installed `ag-review-implementation` capability and run it 
 - **`Review basis: constitution-only`**, so that checks that need a change report Not Applicable and every finding is labelled `drift` (or `best practice (no constitution)`);
 - `mode=architecture`, so its Correctness Scan runs with the basis's whole-file correctness scope (pre-existing defects count, with no diff) and its Performance Scan runs, with the `db` performance focus applied to every batch that touches data access, so N+1 queries are checked.
 
-Keep each finding's label, severity and blocking status, rule, file and line, and evidence as the review returns them. Merge duplicates across batches so each defect is reported once.
+The audit respects the team's configuration. When `review.performance: off` (or `--no-performance`) disables the Performance Scan, or `review.correctness.depth: off` disables the Correctness Scan, do not turn it back on: mark that scan for every batch in the report's Coverage as `not covered: disabled by review.performance` or `not covered: disabled by review.correctness.depth`, so the missing N+1 or correctness checks are visible, never implied clean.
+
+Keep each finding's label, severity and blocking status, rule, file and line, and evidence as the review returns them. Merge duplicates across batches so each defect is reported once. Then sort them:
+
+- **Findings**: only a finding with a concrete file and line goes in Findings and becomes a proposed item.
+- **Unverified Candidates**: a finding backed only by a code pattern or by absence (which the review allows for some violations) goes in that list with its evidence, and becomes no item until someone confirms a file and line.
+- **Performance Insights**: the review returns growth issues with no declared performance constraint, such as an N+1 query, only as advisory Performance Insights. Carry each into Findings labelled `advisory (performance)`, non-blocking, with its file and line, evidence, and trade-off.
 
 ## Secrets
 
@@ -87,7 +93,7 @@ When a finding involves a secret or credential, cite the file, the line, and the
 Resolve and apply `scope_assessment` with `architecture-guard resolve template scope_assessment` §Triage. An audit has no current change, so every finding is `defer` and becomes a proposed `backlog_item` as that section describes, with `parent` set to `audit-<YYYY-MM-DD>`. Resolve `evidence_first` with `architecture-guard resolve template evidence_first` and decide from §Scope whether an item is a bug item or a performance item:
 
 - A bug item's acceptance criteria start with §Bug Evidence: a test that fails for the stated cause, recorded before the fix.
-- A performance item's acceptance criteria start with §Performance Baseline: the measurement and result checksum, recorded before the fix.
+- A performance item's acceptance criteria start with §Performance Baseline: the measurement and result checksum, recorded before the fix. An `advisory (performance)` finding becomes a performance item too, keeping its non-blocking status and trade-off.
 
 Order the items by severity, then by size. The audit never writes a backlog, a tracker, or `queue.yml`: the items are proposals in the report, for the user to add.
 
@@ -104,12 +110,15 @@ Preview the report, then write it to `.architecture-guard/audits/<YYYY-MM-DD>.md
 - Rule basis: <constitution files, or "best practice (no constitution)": preset, Sonar rules, generic checklists>
 
 ## Coverage
-| Batch | Files | Status (covered / not covered: reason) |
-|---|---|---|
+| Batch | Files | Correctness Scan | Performance Scan | Status (covered / not covered: reason) |
+|---|---|---|---|---|
 
 ## Findings
 | # | Label | Severity | Rule | File:Line | Evidence |
 |---|---|---|---|---|---|
+
+## Unverified Candidates
+- <label, rule, pattern or absence evidence; no proposed item> or None
 
 ## Secrets
 - <file:line, kind> or None
