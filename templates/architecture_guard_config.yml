@@ -35,6 +35,11 @@ context:
 # e2e:
 #   path: e2e
 
+# How critically each phase reviews the work it receives: standard (default) or high. `high` only adds checks; no level
+# removes a safety rule or an approval gate. A single run can use `--critique high` without changing it.
+# critique:
+#   level: standard
+
 # Optional globs for security-sensitive files, relative to this workspace (with repositories, include the
 # repository path, e.g. `src/routes/auth.php`; a repository's own config may list repository-relative globs). A change to one makes pr-feedback, review-pr and
 # governed-implement require a host Security Review again (`detect-changed-files --security-sensitive`).

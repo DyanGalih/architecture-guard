@@ -9,7 +9,7 @@ import { planCodexConfig, applyCodexConfig } from './codex-config';
 
 const ROOT_DIR = path.join(__dirname, '..', '..');
 const { resolveForge, installForges, materializeForgeTokens } = require('./forge');
-import { configuredRepositories, detectNestedRepositories, isGitRepository, readWorkspaceConfig } from './repositories';
+import { CritiqueLevel, configuredCritiqueLevel, configuredRepositories, detectNestedRepositories, isCritiqueLevel, isGitRepository, readWorkspaceConfig } from './repositories';
 
 // ponytail: stdin detection is the trickiest part of a prompt-style installer.
 // Node has no synchronous peek on stdin, so we distinguish three cases:
@@ -312,7 +312,7 @@ interface TeamConfiguration {
   _explicitActivation: boolean;
   _explicitIsolation: boolean;
 }
-function writeInstallerConfig(configPath: string, adapter: string, repositories: unknown = null, agentTeams: TeamConfiguration | null = null, autopilot: boolean | null = null) {
+function writeInstallerConfig(configPath: string, adapter: string, repositories: unknown = null, agentTeams: TeamConfiguration | null = null, autopilot: boolean | null = null, critiqueLevel: CritiqueLevel | null = null) {
   const YAML = require('yaml');
   let cleanAgentTeams = null;
   if (agentTeams) {
@@ -325,7 +325,8 @@ function writeInstallerConfig(configPath: string, adapter: string, repositories:
       presets: [],
       ...(repositories ? { repositories } : {}),
       ...(cleanAgentTeams ? { agent_teams: cleanAgentTeams } : {}),
-      ...(autopilot !== null ? { approvals: { autopilot } } : { approvals: { autopilot: false } })
+      ...(autopilot !== null ? { approvals: { autopilot } } : { approvals: { autopilot: false } }),
+      ...(critiqueLevel ? { critique: { level: critiqueLevel } } : {})
     };
     fs.writeFileSync(configPath, YAML.stringify(initial));
     return;
@@ -369,6 +370,11 @@ function writeInstallerConfig(configPath: string, adapter: string, repositories:
     } else {
       doc.set('approvals', { autopilot });
     }
+  }
+  if (critiqueLevel) {
+    const existingCritique: any = doc.get('critique');
+    if (YAML.isMap(existingCritique)) existingCritique.set('level', critiqueLevel);
+    else doc.set('critique', { level: critiqueLevel });
   }
   fs.writeFileSync(configPath, String(doc));
 }
@@ -1396,6 +1402,7 @@ async function finalizeWorkspaceInstall(
   workspaceRepositories: any,
   agentTeamsConfig: any,
   autopilotConfig: boolean | null,
+  critiqueLevel: CritiqueLevel,
   selectedCommands: string[],
   opts: Record<string, any>
 ) {
@@ -1412,7 +1419,7 @@ async function finalizeWorkspaceInstall(
   const adapter = framework === "none" ? "generic" : framework;
   installAdapters(targetDir, opts.overwrite === "skip" || opts.overwrite === "keep-both");
 
-  writeInstallerConfig(path.join(runtimeDir, 'config.yml'), adapter, workspaceRepositories.record, agentTeamsConfig, autopilotConfig);
+  writeInstallerConfig(path.join(runtimeDir, 'config.yml'), adapter, workspaceRepositories.record, agentTeamsConfig, autopilotConfig, critiqueLevel);
   for (const message of workspaceRepositories.messages) console.log(message);
   fs.writeFileSync(path.join(runtimeDir, 'selected-adapter'), `${adapter}\n`);
   installForges(targetDir, opts.overwrite === "skip" || opts.overwrite === "keep-both");
@@ -1484,6 +1491,19 @@ async function configureAutopilotApproval(targetDir: string, opts: Record<string
   return answer === 'yes';
 }
 
+// The flag wins; `--yes` keeps a configured level or uses standard; otherwise ask once, recommending standard.
+async function configureCritiqueLevel(targetDir: string, opts: Record<string, any>): Promise<CritiqueLevel> {
+  if (opts.critique !== undefined) return opts.critique;
+  const existing = configuredCritiqueLevel(targetDir);
+  if (opts.yes) return existing.configured ? existing.level : 'standard';
+  const choices = [
+    { name: 'Standard (recommended: today\'s review depth)', value: 'standard' },
+    { name: 'High (each phase also critiques the work it receives; never removes a safety rule or an approval gate)', value: 'high' }
+  ];
+  const answer = await ask('Critique level for this project?', existing.configured && existing.level === 'high' ? [choices[1], choices[0]] : choices);
+  return answer === 'high' ? 'high' : 'standard';
+}
+
 async function runInit(targetDir: string, opts: Record<string, any>) {
   const selectedAgents = await resolveInitAgents(targetDir, opts);
   const framework = await resolveInitFramework(targetDir, opts);
@@ -1508,13 +1528,18 @@ async function runInit(targetDir: string, opts: Record<string, any>) {
 
   const agentTeamsConfig = await configureMultiHostTeamRoles(targetDir, selectedAgents, opts);
   const autopilotConfig = await configureAutopilotApproval(targetDir, opts);
-  await finalizeWorkspaceInstall(targetDir, selectedAgents, framework, forge, workspaceRepositories, agentTeamsConfig, autopilotConfig, selectedCommands, opts);
+  const critiqueLevel = await configureCritiqueLevel(targetDir, opts);
+  await finalizeWorkspaceInstall(targetDir, selectedAgents, framework, forge, workspaceRepositories, agentTeamsConfig, autopilotConfig, critiqueLevel, selectedCommands, opts);
 }
 
 export async function runInstallCommand(target: any, opts: any) {
   opts.target = target;
   opts.agents = opts.agent;
   const targetDir = target ? path.resolve(target) : process.cwd();
+  // Checked before anything is read or written, so an invalid level changes nothing.
+  if (opts.critique !== undefined && !isCritiqueLevel(opts.critique)) {
+    throw new Error(`--critique must be standard or high (got "${opts.critique}")`);
+  }
   // --yes never prompts, so never wait on stdin (it may stay open in shells and CI runners).
   if (!opts.yes) await readAllStdin();
   validateRuntimeResources();

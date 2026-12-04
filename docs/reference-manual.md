@@ -24,6 +24,8 @@ Run it after `architecture-guard init`. The validator reads the selected adapter
 
 When `.architecture-guard/config.yml` sets `e2e.path`, the validator reports `E2E location: <path> (repository: <name>)`, or `workspace` when no configured repository contains it. It fails when the value is not a non-empty string, is absolute, or resolves outside the workspace through `..` or a symbolic link. `ag-e2e-testing` asks for this location once, saves it after approval, and reuses it.
 
+The validator also reports `Critique level: <level>` from `critique.level` (`standard` or `high`; set with `architecture-guard init --critique <level>` or the `ag-init` interview). A missing value means `standard`; an unknown value means `standard` plus a warning, never a failure. `high` makes each phase also critique the artifact it receives, and any run can use it once with `--critique high` without changing the setting. No level removes a safety rule or an approval gate (`templates/ponytail_core.md` §Critique Level).
+
 ## Initialize Your Constitutions
 
 Run:

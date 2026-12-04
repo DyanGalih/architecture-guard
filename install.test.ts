@@ -5103,3 +5103,68 @@ test('bug and performance fixes are governed by the shared evidence-first contra
   assert.doesNotMatch(orchestrationPrompt('verify.md'), /Capture the after-evidence/, 'verify must not execute evidence capture');
   assert.match(orchestrationPrompt('verify.md'), /Compare the recorded after-evidence with the recorded before-evidence/);
 });
+
+test('critique.level is chosen at init, read by the config owner, and reported by validate-setup', () => {
+  const { configuredCritiqueLevel } = require('./cli/repositories');
+  const { validateSetup } = require('./cli/validate-setup');
+  const YAML = require('yaml');
+  const base = ['init', '--yes', '--agent', 'opencode', '--framework', 'none', '--forge', 'generic', '--commands', 'init'];
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-'));
+  const configPath = path.join(cwd, '.architecture-guard/config.yml');
+  const config = () => YAML.parse(fs.readFileSync(configPath, 'utf8'));
+  const critiqueChecks = () => validateSetup(cwd).filter((c: { message: string }) => /critique/i.test(c.message));
+
+  runArgs(base, cwd);
+  assert.equal(config().critique?.level, 'standard', '--yes without the flag saves standard');
+  assert.deepEqual(configuredCritiqueLevel(cwd), { level: 'standard', configured: true });
+
+  fs.writeFileSync(configPath, fs.readFileSync(configPath, 'utf8') + 'custom_key: kept\n');
+  runArgs([...base, '--critique', 'high'], cwd);
+  assert.equal(config().critique.level, 'high');
+  assert.equal(config().custom_key, 'kept', 'other keys are preserved');
+  assert.ok(critiqueChecks().some((c: { level: string; message: string }) => c.level === 'info' && c.message === 'Critique level: high'));
+
+  runArgs(base, cwd);
+  assert.equal(config().critique.level, 'high', '--yes keeps an existing level');
+
+  const before = fs.readFileSync(configPath, 'utf8');
+  const bad = spawnSync(process.execPath, [installer, ...base, '--critique', 'strict'], { cwd, encoding: 'utf8' });
+  assert.notEqual(bad.status, 0, 'an invalid flag value fails');
+  assert.match(bad.stderr, /standard.*high/);
+  assert.equal(fs.readFileSync(configPath, 'utf8'), before, 'an invalid flag writes nothing');
+
+  for (const [block, expected] of [['', { level: 'standard', configured: false }], ['critique: {}\n', { level: 'standard', configured: false }]] as const) {
+    fs.writeFileSync(configPath, `adapter: generic\n${block}`);
+    assert.deepEqual(configuredCritiqueLevel(cwd), expected, 'a missing level means standard, with no warning');
+  }
+  for (const value of ['strict', '42', '[high]']) {
+    fs.writeFileSync(configPath, `adapter: generic\ncritique:\n  level: ${value}\n`);
+    const read = configuredCritiqueLevel(cwd);
+    assert.equal(read.level, 'standard', `${value} falls back to standard`);
+    assert.match(read.warning ?? '', /critique\.level.*standard or high/);
+    assert.ok(critiqueChecks().some((c: { level: string; message: string }) => c.level === 'warn' && /critique\.level/.test(c.message)), `${value} warns in validate-setup`);
+    assert.ok(!critiqueChecks().some((c: { level: string }) => c.level === 'fail'), `${value} never blocks`);
+  }
+});
+
+test('the critique level only adds checks and has a run-only high override', () => {
+  const core = fs.readFileSync(path.join(repoRoot, 'templates/ponytail_core.md'), 'utf8');
+  const section = (name: string) => core.match(new RegExp(`## ${name}\\n([\\s\\S]*?)(?=\\n## |$)`))?.[1] ?? '';
+  const critique = section('Critique Level');
+  assert.ok(critique, 'ponytail_core needs a Critique Level section');
+  assert.match(critique, /`standard`/);
+  assert.match(critique, /`high`/);
+  assert.match(critique, /incoming artifact/);
+  assert.match(critique, /never silently fix/i);
+  assert.match(critique, /`--critique high`/);
+  assert.match(critique, /never (saved|written)/i);
+  assert.match(critique, /never lowers?/i);
+  assert.match(critique, /No level removes or weakens a Safety Floor/);
+  for (const floor of ['Safety Floor', 'Verification Floor']) {
+    assert.ok(section(floor), `${floor} section exists`);
+    assert.doesNotMatch(section(floor), /critique/i, `${floor} must not depend on the critique level`);
+  }
+  assert.match(orchestrationPrompt('init.md'), /### Critique Level/);
+  assert.match(orchestrationPrompt('init.md'), /recommend(ed)? `standard`/i);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'templates/architecture_guard_config.yml'), 'utf8'), /# critique:\n#\s+level: standard/);
+});
