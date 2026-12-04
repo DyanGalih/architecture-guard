@@ -5014,6 +5014,10 @@ test('bug and performance fixes are governed by the shared evidence-first contra
   assert.match(template, /preserves? (any )?ordering and fields/i, 'canonicalization must not hide an order regression');
   assert.match(template, /before (the change|it) merges/i, 'a not-measured baseline must be secured before merge');
   assert.match(template, /pre-fix commit/);
+  assert.match(template, /full canonical row as a tie-breaker/, 'unordered results need a total ordering');
+  assert.match(template, /evidence task is complete when it records/, 'not measured must define what completes the evidence task');
+  assert.match(template, /including (its|the) `not measured` path/);
   const executeTasks = orchestrationPrompt('governed-implement.md').match(/^2\. \*\*Execute Tasks\*\*:[^\n]*/m)?.[0] ?? '';
   assert.match(executeTasks, /evidence_first/, 'the evidence gate must apply before the delegated/inline split, not only inline');
+  assert.match(executeTasks, /including (its|the) `not measured` path/, 'the implement gate must accept a completed not-measured record');
 });
