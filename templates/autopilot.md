@@ -33,6 +33,7 @@ Autopilot MUST immediately suspend automated approval, present the blocker with 
 6. **Destructive or Protected Operations**: Any command attempting database reset/drop, destructive file deletion, operation on a protected branch (`main`, `master`, `staging`, etc.), or Git force-push.
 7. **External State Mutations**: Any outbound issue synchronization (Jira/GitHub), durable memory write (Flash-Mem), or feature archival (`ag-governed-archive`).
 8. **Stakeholder Approval**: Stakeholder User Story approval in `ag-governed-delivery-team` Phase 3 (which requires explicit human sign-off).
+9. **Upstream Critique Findings**: Any `over-building` or `unsafe gap` Layer Critique finding (`ponytail_core` §Layer Critique), at any gate that presents it, including the `decisions` of `ag-governed-backlog` Gates S and I.
 
 ## 4. Pre-PR Hard Stop Boundary
 

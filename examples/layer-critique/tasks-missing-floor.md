@@ -1,7 +1,7 @@
 # Fixture: tasks missing a verification floor
 
 - **Seeded defect**: the tasks implement a behavior change with no test or evidence task.
-- **Expected layer**: `implement` (Layer Critique check: a task that cannot be verified as written), class `unsafe gap`. `tasks` critique of the plan does not apply, because the plan names the test.
+- **Expected layer**: `implement`, through its Layer Critique check "Does a verification item the plan names (a test or evidence) have no task?" (the plan's unit test has no task), class `unsafe gap`. The `tasks` critique of the plan finds nothing, because the plan names the test.
 
 ## Plan
 

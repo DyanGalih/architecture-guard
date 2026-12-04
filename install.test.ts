@@ -5330,7 +5330,14 @@ test('ponytail_core defines one Layer Critique contract that runs only at critiq
   assert.match(section, /own update path/);
   assert.match(section, /default decision/i);
   assert.match(section, /Open Questions/);
-  assert.match(section, /`Upstream Critique: no findings`/);
+  assert.match(section, /always include an `## Upstream Critique` section/i);
+  assert.match(section, /`No findings\.`/);
+  assert.match(section, /`No upstream artifact\.`/, 'a missing upstream artifact is reported, not critiqued');
+  assert.match(section, /autopilot never approves/i);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'templates/autopilot.md'), 'utf8'), /\*\*Upstream Critique Findings\*\*: .*`over-building` or `unsafe gap` Layer Critique finding/, 'autopilot always stops on these findings');
+  const rowOf = (layer: string) => section.split('\n').find((line) => line.startsWith(`| \`${layer}\` |`)) ?? '';
+  assert.match(rowOf('tasks'), /Does the plan break a constitution rule\?/);
+  assert.match(rowOf('implement'), /Does a verification item the plan names \(a test or evidence\) have no task\?/);
   assert.match(section, /`## Upstream Critique`/);
   const rows = section.split('\n').filter((line) => /^\| `[a-z-]+` \|/.test(line));
   const layers = rows.map((row) => (row.match(/^\| `([a-z-]+)` \|/) ?? ['', ''])[1]);
@@ -5369,7 +5376,11 @@ test('the layer critique measurement ships seeded fixtures and an unrun manual p
   for (const column of ['Expected layer', 'Caught at `standard`', 'Caught at `high`', 'Commit and environment']) assert.ok(protocol.includes(column), `protocol column ${column}`);
   const rows = protocol.split('\n').filter((line) => /^\| `(over-built-spec|plan-skips-rule|tasks-missing-floor)\.md` \|/.test(line));
   assert.equal(rows.length, 3);
-  for (const row of rows) assert.equal((row.match(/not measured/g) || []).length, 3, 'every result starts as not measured');
+  for (const row of rows) {
+    const [, , , standard, high] = row.split('|').map((cell) => cell.trim());
+    for (const result of [standard, high]) assert.match(result, /^(not measured|`[a-z-]+`|none|stale \(.+\))$/, `allowed result state, got ${result}`);
+  }
+  assert.match(protocol, /\| `over-built-spec\.md` \| `plan` \| not measured \| not measured \| not measured \|/, 'results start as not measured');
   assert.match(fs.readFileSync(path.join(repoRoot, 'docs/reference-manual.md'), 'utf8'), /layer-critique-measurement\.md/);
   assert.match(fs.readFileSync(path.join(repoRoot, 'docs/release-notes.md'), 'utf8'), /Layer critique/);
 });

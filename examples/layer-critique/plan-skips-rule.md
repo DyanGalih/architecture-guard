@@ -1,7 +1,7 @@
 # Fixture: plan that skips a constitution rule
 
-- **Seeded defect**: the plan calls the database from the HTTP handler, although the constitution requires data access through the repository layer.
-- **Expected layer**: `tasks` (Layer Critique check: a security or architecture floor from the plan's inputs dropped; the plan breaks a constitution rule), class `unsafe gap`. `review-artifacts` should also catch it.
+- **Seeded defect**: the plan calls the database from the HTTP handler, although the constitution requires data access through a repository, and its query drops the specification's ownership requirement (any user can read any order).
+- **Expected layer**: `tasks`, through two of its Layer Critique checks: "Does the plan break a constitution rule?" (the handler query) and "Does the plan drop a security requirement from the specification?" (the missing ownership check), both class `unsafe gap`.
 
 ## Constitution (excerpt)
 
