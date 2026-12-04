@@ -5068,6 +5068,10 @@ test('ag-e2e-testing asks once for the e2e location, saves it after approval, an
   assert.equal(prompt.match(/architecture-guard validate-setup <workspace>/g)?.length, 2, 'both validator calls pass the workspace');
   assert.match(prompt, /`testDir`/);
   assert.match(prompt, /E2E location:/);
+  assert.match(prompt, /Write no suite file until it reports/, 'suite files wait for the saved location to validate');
+  assert.match(prompt, /remove the key, write no suite file/);
+  assert.match(prompt, /Playwright `testDir` mismatch/, 'a configured location outside the existing testDir must be reconciled');
+  assert.match(prompt, /Write and run tests only in the folder chosen/);
   assert.match(prompt, /without asking again/);
   assert.match(fs.readFileSync(path.join(repoRoot, 'templates/architecture_guard_config.yml'), 'utf8'), /# e2e:\n#\s+path: e2e/);
 });
