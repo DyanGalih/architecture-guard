@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 import { missingAdapterKeys } from './install';
 import { listCategoryResources, resolveResource } from './resolve';
 import { detectForge, missingForgeKeys } from './forge';
-import { REPOSITORY_NAME, configuredE2eLocation, configuredRepositories, detectNestedRepositories, insideWorkspace, isGitRepository, rawRepositoryEntries, resolvesInsideOwningRepository } from './repositories';
+import { REPOSITORY_NAME, configuredCritiqueLevel, configuredE2eLocation, configuredRepositories, detectNestedRepositories, insideWorkspace, isGitRepository, rawRepositoryEntries, resolvesInsideOwningRepository } from './repositories';
 import { spawnSync } from 'node:child_process';
 import { ignoredByOwningRepository } from './hygiene';
 
@@ -39,6 +39,10 @@ export function validateSetup(projectRoot: string, sessionRoot: string = process
   const checks: Check[] = [];
   const add = (level: Level, message: string) => checks.push({ level, message });
   const runtimeDir = path.join(projectRoot, '.architecture-guard');
+  // Reported first, so the level and any warning about it appear even when setup fails early below.
+  const critique = configuredCritiqueLevel(projectRoot);
+  if (critique.warning) add('warn', critique.warning);
+  add('info', `Critique level: ${critique.level}`);
 
   const selectedPath = path.join(runtimeDir, 'selected-adapter');
   if (!fs.existsSync(selectedPath)) {

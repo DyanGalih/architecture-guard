@@ -548,6 +548,21 @@ If the user selects Budgeted:
 
 If the user selects Targeted or gives no answer, preserve existing behavior. Do not add operational context settings to any constitution.
 
+### Critique Level
+
+Ask once, and recommend `standard`:
+
+```text
+How critically should each phase review the work it receives?
+
+- Standard (recommended): today's review depth.
+- High: each phase also critiques the artifact it receives (the specification, plan, tasks, or code) and raises what it finds as findings with recommendations. It adds checks and never removes a safety rule or an approval gate.
+
+A single run can use High with `--critique high` without changing this setting.
+```
+
+Write the answer as `critique.level` in `.architecture-guard/config.yml`, whatever file the adapter maps for governance configuration, because the CLI reads the level only there. Merge into the existing file and keep its other keys; write `standard` when the user gives no answer. `architecture-guard validate-setup` reports the active level.
+
 ---
 
 # Architecture-Aware Branching

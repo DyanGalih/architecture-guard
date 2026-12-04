@@ -48,6 +48,7 @@ program
   .option('--team-isolation <mode>', 'auto | worktree | shared (default: auto)')
   .option('--autopilot', 'Enable autopilot approval for workflow runs up to PR creation')
   .option('--no-autopilot', 'Disable autopilot approval for workflow runs (default)')
+  .option('--critique <level>', 'standard | high: how critically each phase reviews the work it receives (default: standard)')
   .action(async (target, options) => {
     try {
       if (options.claudeTeams) {
