@@ -5020,4 +5020,8 @@ test('bug and performance fixes are governed by the shared evidence-first contra
   const executeTasks = orchestrationPrompt('governed-implement.md').match(/^2\. \*\*Execute Tasks\*\*:[^\n]*/m)?.[0] ?? '';
   assert.match(executeTasks, /evidence_first/, 'the evidence gate must apply before the delegated/inline split, not only inline');
   assert.match(executeTasks, /including (its|the) `not measured` path/, 'the implement gate must accept a completed not-measured record');
+  assert.match(executeTasks, /record its after-evidence/, 'the implementation role captures after-evidence');
+  assert.match(template, /Verification compares the recorded before- and after-evidence and does not run code/, 'read-only verification only compares records');
+  assert.doesNotMatch(orchestrationPrompt('verify.md'), /Capture the after-evidence/, 'verify must not execute evidence capture');
+  assert.match(orchestrationPrompt('verify.md'), /Compare the recorded after-evidence with the recorded before-evidence/);
 });

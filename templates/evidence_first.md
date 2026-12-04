@@ -26,7 +26,7 @@ Do not start a fix or optimization task until its evidence task is complete and 
 
 ## After-Evidence Comparison
 
-After the fix, capture the same evidence the same way and compare:
+After the fix, the implementation captures the same evidence the same way and records it next to the before-evidence. Verification compares the recorded before- and after-evidence and does not run code; a missing after-evidence record is a finding. The comparison:
 
 - Bug: the evidence test now passes, and the rest of the suite still passes.
 - Performance: the result checksum equals the baseline, and the measurement improved.
