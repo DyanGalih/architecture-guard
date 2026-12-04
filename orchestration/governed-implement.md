@@ -111,6 +111,7 @@ You must orchestrate {adapter_command:implement} (core implementation) workflow 
    - For fixes or shared behavior, search every caller and sibling path, then correct the owning implementation once when that is the true root cause.
    - Preserve the contract safety floor and leave at least one runnable check for non-trivial logic.
 2. **Execute Tasks**: Follow {adapter_command:implement}; if it names a command that is not available, use the adapter's own inline fallback. When implementing inline:
+   - **Evidence first**: For a bug or performance item, apply the evidence-first contract (`architecture-guard resolve template evidence_first`). Do not start a fix task until its evidence task is complete and recorded.
    - Read `{adapter_path:tasks}` and execute each unchecked task sequentially.
    - Use the Constitution Inputs and any available Flash-Mem context before coding.
    - Perform the actual coding work (writing files, running tests) for each task, enforcing Ponytail minimalism.

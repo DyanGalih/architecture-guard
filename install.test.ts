@@ -1357,7 +1357,7 @@ test('governed-backlog queues groups through lanes with four batched gates', () 
   // Lanes and their capability order
   const step5 = prompt.slice(prompt.indexOf('### Step 5'), prompt.indexOf('### Human Gate I'));
   assert.match(step5, /\*\*Full lane\*\*: run `ag-governed-delivery`/);
-  assert.match(step5, /\*\*Fix lane\*\*:[^\n]*Then run `ag-governed-tasks`, passing the approved specification delta when Gate S approved one for this fix, otherwise telling it the change has no specification delta\. Its tasks start with reproducing each bug/);
+  assert.match(step5, /\*\*Fix lane\*\*:[^\n]*Then run `ag-governed-tasks`, passing the approved specification delta when Gate S approved one for this fix, otherwise telling it the change has no specification delta\. Its tasks follow the evidence-first contract \(`architecture-guard resolve template evidence_first`\)/);
   assert.match(step5, /\*\*Light lane\*\*:[^\n]*then run `ag-governed-tasks`, telling it the change has no specification delta\. Do not write a new specification/);
   assert.match(step5, /never code or tests/);
   // Fix and light lanes supply the inputs ag-governed-tasks requires before handing off to it
@@ -4996,4 +4996,19 @@ test('normal compiler configuration enforces strict checking for source and test
   }
   assert.deepEqual(config.include, ['**/*.ts']);
   assert.deepEqual(config.exclude, ['node_modules', 'dist']);
+});
+
+test('bug and performance fixes are governed by the shared evidence-first contract', () => {
+  const templatePath = path.join(repoRoot, 'templates/evidence_first.md');
+  assert.ok(fs.existsSync(templatePath), 'templates/evidence_first.md must exist');
+  const template = fs.readFileSync(templatePath, 'utf8');
+  assert.match(template, /fails for (its|the) stated cause/);
+  assert.match(template, /checksum/);
+  assert.match(template, /not measured/);
+  assert.match(template, /names the covering test/);
+  assert.match(template, /read-only/);
+  for (const file of ['governed-tasks.md', 'governed-implement.md', 'verify.md', 'governed-backlog.md']) {
+    assert.match(orchestrationPrompt(file), /architecture-guard resolve template evidence_first/, `${file} must apply the shared evidence contract`);
+  }
+  assert.doesNotMatch(orchestrationPrompt('governed-backlog.md'), /adding a test that fails for its cause/, 'the fix lane must reference evidence_first instead of restating it');
 });

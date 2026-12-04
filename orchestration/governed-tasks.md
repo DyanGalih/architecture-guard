@@ -110,6 +110,7 @@ You must orchestrate {adapter_command:create-tasks} workflow directly.
      - Localized verification: runnable unit/integration tests and lint/typecheck command execution.
      - Hygiene confirmation: clean workspace with no leftover `.tmp`, `.new`, or commented-out code.
    - If the same logic appears in multiple modules, create a single extraction task instead of parallel copy-paste tasks.
+   - For each bug or performance item, apply the evidence-first contract (`architecture-guard resolve template evidence_first`): its evidence task comes first, or the task list names the covering test for an exempt one-line fix.
    - **Coordinated Host Role Tagging** (only when coordinated implementation mode is active): When coordinated implementation is explicitly selected for the current run, load the active host profile defined by `agent_execution`, the **Analyst Creator** MUST tag every task with the `task_tag` of an implementor role in that profile (by default `[BE]` Backend, `[FE]` Frontend, `[TEST]` Unit/Integration Test, plus any custom tag such as `[MOBILE]`) or with `[ORCHESTRATION]`. Use only tags of roles the profile contains: a backend-only roster has no `[FE]` tasks, and work with no matching implementor is tagged `[ORCHESTRATION]`. `[ORCHESTRATION]` tasks are lead-session tasks and MUST NOT be assigned concurrently to an implementor.
 2. **Execute Tasks**: Run {adapter_command:create-tasks} to generate and save `{adapter_path:tasks}`.
 
