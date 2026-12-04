@@ -121,6 +121,11 @@ export function configuredE2eLocation(workspace: string): E2eLocation | null {
   if (path.isAbsolute(raw) || path.win32.isAbsolute(raw)) {
     return { error: `e2e.path "${parsed.data.path}" is absolute; use a path relative to the workspace (for example e2e)` };
   }
+  // `..` is never needed for a folder inside the workspace, and the OS resolves it after following symbolic links
+  // (`hop/../x` with `hop` linked elsewhere escapes), so reject it before any lexical containment check.
+  if (raw.split('/').includes('..')) {
+    return { error: `e2e.path "${parsed.data.path}" contains ".."; a parent segment can resolve outside the workspace through a symbolic link, so use a path inside it without one` };
+  }
   // The workspace root itself, written literally as `.`, is a valid location: it is the containment boundary. Only the
   // literal form counts, because a lexical shortcut such as `link/..` can resolve outside through a symbolic link.
   const isRoot = /^\.\/*$/.test(raw);
@@ -131,6 +136,13 @@ export function configuredE2eLocation(workspace: string): E2eLocation | null {
   // The owner is the repository the files actually land in, so compare resolved paths: an in-workspace symlink such as
   // `e2e -> app/e2e` writes into the `app` checkout.
   const target = canonicalPath(path.resolve(workspace, location));
+  // Tests are written beneath the location, so it, or its nearest existing ancestor when it does not exist yet, must be
+  // a directory.
+  let existing = target;
+  while (!fs.existsSync(existing) && path.dirname(existing) !== existing) existing = path.dirname(existing);
+  if (!fs.statSync(existing).isDirectory()) {
+    return { error: `e2e.path "${parsed.data.path}" is not a directory (${toPosixPath(path.relative(canonicalPath(workspace), existing))} is a file); use a folder` };
+  }
   const owner = configuredRepositories(workspace)
     .map(repository => ({ repository, root: canonicalPath(repository.absolutePath) }))
     .filter(({ root }) => target === root || target.startsWith(`${root}${path.sep}`))

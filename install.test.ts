@@ -5031,6 +5031,12 @@ test('e2e.path is read by the config owner, contained in the workspace, and repo
   }
   assert.ok(e2eChecks().some((c: { level: string; message: string }) => c.level === 'info' && c.message === 'E2E location: . (repository: workspace)'));
   fs.symlinkSync(fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-elsewhere-')), path.join(cwd, 'hop'), 'dir');
+  fs.mkdirSync(path.join(os.tmpdir(), path.basename(fs.readlinkSync(path.join(cwd, 'hop'))), 'child'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'app/package.json'), '{}');
+  for (const [value, reason] of [['hop/../suite', /\.\./], ['app/../e2e', /\.\./], ['app/package.json', /not a directory/], ['app/package.json/e2e', /not a directory/]] as const) {
+    withConfig(`e2e:\n  path: ${value}\n`);
+    assert.match(configuredE2eLocation(cwd)?.error ?? '', reason, `${value} must be rejected`);
+  }
   for (const shortcut of ['app/..', 'hop/..']) {
     withConfig(`e2e:\n  path: ${shortcut}\n`);
     assert.match(configuredE2eLocation(cwd)?.error ?? '', /e2e\.path/, `${shortcut} must not be accepted as the workspace root`);
