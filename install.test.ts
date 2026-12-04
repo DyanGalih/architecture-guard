@@ -5037,6 +5037,14 @@ test('e2e.path is read by the config owner, contained in the workspace, and repo
     withConfig(`e2e:\n  path: ${value}\n`);
     assert.match(configuredE2eLocation(cwd)?.error ?? '', reason, `${value} must be rejected`);
   }
+  fs.symlinkSync(path.join(cwd, 'not-created-yet'), path.join(cwd, 'dangling'), 'dir');
+  fs.symlinkSync(path.join(cwd, 'loop'), path.join(cwd, 'loop'), 'dir');
+  for (const value of ['dangling', 'dangling/e2e', 'loop', 'loop/e2e']) {
+    withConfig(`e2e:\n  path: ${value}\n`);
+    assert.match(configuredE2eLocation(cwd)?.error ?? '', /symbolic link that does not resolve/, `${value} must be rejected, not treated as a folder to create`);
+  }
+  withConfig('e2e:\n  path: app/new-suite/e2e\n');
+  assert.deepEqual(configuredE2eLocation(cwd), { path: 'app/new-suite/e2e', repository: 'app' }, 'a path that does not exist yet is still valid');
   for (const shortcut of ['app/..', 'hop/..']) {
     withConfig(`e2e:\n  path: ${shortcut}\n`);
     assert.match(configuredE2eLocation(cwd)?.error ?? '', /e2e\.path/, `${shortcut} must not be accepted as the workspace root`);

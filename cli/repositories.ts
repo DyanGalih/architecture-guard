@@ -129,6 +129,26 @@ export function configuredE2eLocation(workspace: string): E2eLocation | null {
   // The workspace root itself, written literally as `.`, is a valid location: it is the containment boundary. Only the
   // literal form counts, because a lexical shortcut such as `link/..` can resolve outside through a symbolic link.
   const isRoot = /^\.\/*$/.test(raw);
+  // A part that does not exist yet is created later, but a symbolic link that does not resolve (its target is missing,
+  // or it loops) is not a folder to create: writing through it fails, or lands wherever its target is created later.
+  let prefix = workspace;
+  for (const part of raw.split('/').filter(segment => segment !== '' && segment !== '.')) {
+    prefix = path.join(prefix, part);
+    let link: boolean;
+    try {
+      link = fs.lstatSync(prefix).isSymbolicLink();
+    } catch (error) {
+      // A loop fails lstat on a later part; anything else (missing, or a part under a file) is left to the checks below.
+      if ((error as NodeJS.ErrnoException).code !== 'ELOOP') break;
+      link = true;
+    }
+    if (!link) continue;
+    try {
+      fs.realpathSync(prefix);
+    } catch {
+      return { error: `e2e.path "${parsed.data.path}" goes through a symbolic link that does not resolve (${toPosixPath(path.relative(workspace, prefix))}); use an existing folder or a path that does not exist yet` };
+    }
+  }
   if (!isRoot && !insideWorkspace(workspace, raw)) {
     return { error: `e2e.path "${parsed.data.path}" resolves outside the workspace (through ".." or a symbolic link); use a folder inside it` };
   }
