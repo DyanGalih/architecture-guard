@@ -128,9 +128,13 @@ export function configuredE2eLocation(workspace: string): E2eLocation | null {
     return { error: `e2e.path "${parsed.data.path}" resolves outside the workspace (through ".." or a symbolic link); use a folder inside it` };
   }
   const location = isRoot ? '.' : toPosixPath(path.posix.normalize(raw));
+  // The owner is the repository the files actually land in, so compare resolved paths: an in-workspace symlink such as
+  // `e2e -> app/e2e` writes into the `app` checkout.
+  const target = canonicalPath(path.resolve(workspace, location));
   const owner = configuredRepositories(workspace)
-    .filter(repository => location === repository.path || location.startsWith(`${repository.path}/`))
-    .sort((a, b) => b.path.length - a.path.length)[0];
+    .map(repository => ({ repository, root: canonicalPath(repository.absolutePath) }))
+    .filter(({ root }) => target === root || target.startsWith(`${root}${path.sep}`))
+    .sort((a, b) => b.root.length - a.root.length)[0]?.repository;
   return { path: location, repository: owner ? owner.name : 'workspace' };
 }
 

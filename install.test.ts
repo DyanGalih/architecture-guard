@@ -5020,6 +5020,11 @@ test('e2e.path is read by the config owner, contained in the workspace, and repo
   withConfig('e2e:\n  path: e2e\n');
   assert.deepEqual(configuredE2eLocation(cwd), { path: 'e2e', repository: 'workspace' });
 
+  fs.mkdirSync(path.join(cwd, 'app/e2e'), { recursive: true });
+  fs.symlinkSync(path.join(cwd, 'app/e2e'), path.join(cwd, 'linked-suite'), 'dir');
+  withConfig('e2e:\n  path: linked-suite\n');
+  assert.deepEqual(configuredE2eLocation(cwd), { path: 'linked-suite', repository: 'app' }, 'the owner follows the symlink to the checkout the files land in');
+
   for (const root of ['.', './']) {
     withConfig(`e2e:\n  path: ${JSON.stringify(root)}\n`);
     assert.deepEqual(configuredE2eLocation(cwd), { path: '.', repository: 'workspace' }, `${root} names the workspace root`);
