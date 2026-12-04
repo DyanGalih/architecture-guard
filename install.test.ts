@@ -5190,6 +5190,49 @@ test('the critique level only adds checks and has a run-only high override', () 
   assert.match(fs.readFileSync(path.join(repoRoot, 'templates/architecture_guard_config.yml'), 'utf8'), /# critique:\n#\s+level: standard/);
 });
 
+test('the shared workspace guard follows symlinks before ".." and rejects links that do not resolve', () => {
+  const { insideWorkspace, configuredRepositories } = require('./cli/repositories');
+  const { validateSetup } = require('./cli/validate-setup');
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-'));
+  runArgs(['init', '--yes', '--agent', 'opencode', '--framework', 'none', '--forge', 'generic', '--commands', 'init'], cwd);
+  const configPath = path.join(cwd, '.architecture-guard/config.yml');
+  const original = fs.readFileSync(configPath, 'utf8');
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-outside-'));
+  fs.mkdirSync(path.join(outside, 'child'), { recursive: true });
+  fs.mkdirSync(path.join(outside, 'x/.git'), { recursive: true });
+  fs.symlinkSync(path.join(outside, 'child'), path.join(cwd, 'hop'), 'dir');
+  fs.symlinkSync(path.join(outside, 'not-yet'), path.join(cwd, 'dangling'), 'dir');
+  fs.symlinkSync(path.join(cwd, 'loop'), path.join(cwd, 'loop'), 'dir');
+  fs.mkdirSync(path.join(cwd, 'app/sub/.git'), { recursive: true });
+
+  for (const escaping of ['hop/../x', 'dangling', 'dangling/repo', 'loop', 'loop/repo']) {
+    assert.equal(insideWorkspace(cwd, escaping), false, `${escaping} must be outside the workspace`);
+    fs.writeFileSync(configPath, `${original}\nrepositories:\n  - {name: r, path: ${escaping}}\n`);
+    assert.equal(configuredRepositories(cwd).length, 0, `${escaping} must not be a usable repository`);
+    assert.ok(validateSetup(cwd).some((c: { level: string; message: string }) => c.level === 'fail' && /must be inside the workspace/.test(c.message)), `${escaping} must fail validate-setup`);
+  }
+  for (const inside of ['app/../app/sub', 'app/./sub', 'not-created/yet', 'app/new/../sub']) {
+    assert.equal(insideWorkspace(cwd, inside), true, `${inside} stays inside the workspace`);
+  }
+
+  // A walk that lands inside is not enough when consumers normalize the path as text first.
+  fs.mkdirSync(path.join(cwd, 'nested/child'), { recursive: true });
+  fs.mkdirSync(path.join(cwd, 'nested/app'), { recursive: true });
+  fs.mkdirSync(path.join(outside, 'app'), { recursive: true });
+  fs.symlinkSync(path.join(cwd, 'nested/child'), path.join(cwd, 'inner-hop'), 'dir');
+  fs.symlinkSync(path.join(outside, 'app'), path.join(cwd, 'app-link'), 'dir');
+  fs.symlinkSync(path.join(outside, 'child'), path.join(cwd, 'linked'), 'dir');
+  for (const escaping of ['inner-hop/../app-link', 'new/../linked', 'new/deeper/../../linked']) {
+    assert.equal(insideWorkspace(cwd, escaping), false, `${escaping} must be outside the workspace`);
+  }
+  assert.equal(insideWorkspace(cwd, 'inner-hop/../app'), true, 'a walk through a link that stays inside is accepted');
+  if (process.platform !== 'win32') {
+    fs.writeFileSync(path.join(outside, 'items.json'), '[]');
+    fs.symlinkSync(path.join(outside, 'items.json'), path.join(cwd, 'safe\\items.json'));
+    assert.equal(insideWorkspace(cwd, path.join(cwd, 'safe\\items.json')), false, 'a backslash is part of a POSIX filename, not a separator');
+  }
+});
+
 test('ag-test-guide writes a traced manual checklist only for criteria automated tests cannot cover', () => {
   assert.ok(require('./cli/install').COMMANDS.includes('test-guide'), 'test-guide must be registered');
   const prompt = orchestrationPrompt('test-guide.md');
