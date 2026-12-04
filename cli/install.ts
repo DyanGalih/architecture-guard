@@ -1495,6 +1495,8 @@ async function configureAutopilotApproval(targetDir: string, opts: Record<string
 async function configureCritiqueLevel(targetDir: string, opts: Record<string, any>): Promise<CritiqueLevel> {
   if (opts.critique !== undefined) return opts.critique;
   const existing = configuredCritiqueLevel(targetDir);
+  // An invalid stored level is replaced below; say so first, without blocking.
+  if (existing.warning) console.log(`  ! ${existing.warning}`);
   if (opts.yes) return existing.configured ? existing.level : 'standard';
   const choices = [
     { name: 'Standard (recommended: today\'s review depth)', value: 'standard' },

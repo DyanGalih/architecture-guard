@@ -39,6 +39,10 @@ export function validateSetup(projectRoot: string, sessionRoot: string = process
   const checks: Check[] = [];
   const add = (level: Level, message: string) => checks.push({ level, message });
   const runtimeDir = path.join(projectRoot, '.architecture-guard');
+  // Reported first, so the level and any warning about it appear even when setup fails early below.
+  const critique = configuredCritiqueLevel(projectRoot);
+  if (critique.warning) add('warn', critique.warning);
+  add('info', `Critique level: ${critique.level}`);
 
   const selectedPath = path.join(runtimeDir, 'selected-adapter');
   if (!fs.existsSync(selectedPath)) {
@@ -220,9 +224,6 @@ export function validateSetup(projectRoot: string, sessionRoot: string = process
   const e2e = configuredE2eLocation(projectRoot);
   if (e2e && 'error' in e2e) add('fail', e2e.error);
   else if (e2e) add('info', `E2E location: ${e2e.path} (repository: ${e2e.repository})`);
-  const critique = configuredCritiqueLevel(projectRoot);
-  if (critique.warning) add('warn', critique.warning);
-  add('info', `Critique level: ${critique.level}`);
   add('info', 'Flash-Mem and Security Review are host capabilities; skills detect callability at run time.');
   return checks;
 }

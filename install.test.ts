@@ -5145,6 +5145,24 @@ test('critique.level is chosen at init, read by the config owner, and reported b
     assert.ok(critiqueChecks().some((c: { level: string; message: string }) => c.level === 'warn' && /critique\.level/.test(c.message)), `${value} warns in validate-setup`);
     assert.ok(!critiqueChecks().some((c: { level: string }) => c.level === 'fail'), `${value} never blocks`);
   }
+
+  fs.writeFileSync(configPath, 'adapter: generic\ncritique: high\n');
+  const shape = configuredCritiqueLevel(cwd);
+  assert.equal(shape.level, 'standard');
+  assert.match(shape.warning ?? '', /critique must be a map with a level field/, 'a non-map critique names the required shape');
+  assert.doesNotMatch(shape.warning ?? '', /"high" is not standard or high/);
+
+  fs.writeFileSync(configPath, 'adapter: generic\ncritique:\n  level: strict\n');
+  const rerun = runArgs(base, cwd);
+  assert.match(rerun, /critique\.level "strict" is not standard or high/, 'init --yes reports an invalid stored level before replacing it');
+  assert.equal(config().critique.level, 'standard');
+  assert.doesNotMatch(runArgs(base, cwd), /critique/i, 'a valid stored level stays quiet');
+
+  const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-'));
+  fs.mkdirSync(path.join(bare, '.architecture-guard'));
+  fs.writeFileSync(path.join(bare, '.architecture-guard/config.yml'), 'critique:\n  level: high\n');
+  assert.ok(validateSetup(bare).some((c: { message: string }) => c.message === 'Critique level: high'), 'the level is reported even when setup fails early');
+  assert.match(fs.readFileSync(path.join(repoRoot, 'docs/release-notes.md'), 'utf8'), /keeps an existing valid level/);
 });
 
 test('the critique level only adds checks and has a run-only high override', () => {

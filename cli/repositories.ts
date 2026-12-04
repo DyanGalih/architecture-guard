@@ -123,10 +123,12 @@ export function configuredCritiqueLevel(workspace: string): { level: CritiqueLev
   if (value === undefined || value === null || (isMap && (value.level === undefined || value.level === null))) {
     return { level: 'standard', configured: false };
   }
+  if (!isMap) {
+    return { level: 'standard', configured: false, warning: 'critique must be a map with a level field (for example critique: {level: high}); using standard' };
+  }
   const parsed = critiqueSchema.safeParse(value);
   if (parsed.success) return { level: parsed.data.level, configured: true };
-  const shown = JSON.stringify(isMap ? value.level : value);
-  return { level: 'standard', configured: false, warning: `critique.level ${shown} is not standard or high; using standard` };
+  return { level: 'standard', configured: false, warning: `critique.level ${JSON.stringify(value.level)} is not standard or high; using standard` };
 }
 
 // `e2e.path`: where end-to-end tests are written, relative to the workspace. Read only here, the owner of
