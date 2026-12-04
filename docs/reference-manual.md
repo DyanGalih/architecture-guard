@@ -188,6 +188,7 @@ This injects refactor tasks into the technical design and task artifacts so the 
 | `ag-verify` | Verification | Implementation verification report with task fulfillment, architecture, and hygiene findings | Final gate after implementation to ensure all tasks are delivered, with cached memory context if available |
 | `ag-e2e-testing` | Testing | E2E decision (UI, API, both, or Skip) with Playwright scenarios traced to acceptance criteria | After the spec is accepted, to plan e2e coverage, or after implementation to write and run the tests |
 | `ag-test-guide` | Testing | Manual checklist with evidence for criteria that automated tests can't cover, including `not measured` evidence | After tasks or implementation, when a criterion needs a real environment, data that isn't available locally, or human judgment |
+| `ag-audit` | Audit | Whole-codebase drift, correctness, and performance report against the constitution (or best-practice fallbacks), with proposed evidence-first backlog items | Adopting Architecture Guard on an existing codebase, or checking for drift; read-only, report written only after approval |
 
 ### Artifact premise grounding
 

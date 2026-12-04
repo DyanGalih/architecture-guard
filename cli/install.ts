@@ -129,6 +129,7 @@ const COMMANDS = [
   'verify',
   'e2e-testing',
   'test-guide',
+  'audit',
   'apply',
   'workflow',
   'governed-backlog',

@@ -5260,3 +5260,60 @@ test('ag-test-guide writes a traced manual checklist only for criteria automated
   assert.match(fs.readFileSync(path.join(repoRoot, 'templates/evidence_first.md'), 'utf8'), /`ag-test-guide`/);
   assert.doesNotMatch(fs.readFileSync(path.join(repoRoot, 'templates/evidence_first.md'), 'utf8'), /Until a test guide capability exists/);
 });
+
+test('ag-audit audits a whole codebase against its rules, read-only, into an approved report of proposed items', () => {
+  assert.ok(require('./cli/install').COMMANDS.includes('audit'), 'audit must be registered');
+  const prompt = orchestrationPrompt('audit.md');
+  for (const section of ['## Operating Constraints', '## Scope', '## Batches', '## Review Each Batch', '## Secrets', '## Triage', '## Report']) {
+    assert.ok(prompt.includes(section), `missing ${section}`);
+  }
+  assert.match(prompt, /read-only/i);
+  assert.match(prompt, /never compare[s]? (it |the implementation )?(with|against) spec/i);
+  assert.match(prompt, /`git ls-files`/);
+  for (const excluded of ['linguist-generated', 'linguist-vendored', 'repository_hygiene', 'node_modules/', 'vendor/']) {
+    assert.ok(prompt.includes(excluded), `scope must exclude ${excluded}`);
+  }
+  assert.match(prompt, /`not covered`/);
+  assert.match(prompt, /`Review basis: constitution-only`/);
+  assert.match(prompt, /`db` (performance )?focus/);
+  assert.match(prompt, /N\+1/);
+  assert.match(prompt, /never (copy|the value)/i);
+  assert.match(prompt, /architecture-guard resolve template scope_assessment/);
+  assert.match(prompt, /architecture-guard resolve template evidence_first/);
+  assert.match(prompt, /Bug Evidence/);
+  assert.match(prompt, /Performance Baseline/);
+  assert.match(prompt, /`\.architecture-guard\/audits\/<YYYY-MM-DD>\.md`/);
+  assert.match(prompt, /only after (the user )?(explicitly )?approv/i);
+  assert.match(prompt, /never overwrite/i);
+  assert.match(prompt, /never writes? a backlog/i);
+  assert.match(prompt, /`not covered: disabled by review\.performance`/, 'a disabled Performance Scan is reported as missing coverage');
+  assert.match(prompt, /`not covered: disabled by review\.correctness\.depth`/, 'a disabled Correctness Scan is reported as missing coverage');
+  assert.match(prompt, /## Unverified Candidates/, 'findings without file:line are kept apart');
+  assert.match(prompt, /only a finding with a concrete file and line/i);
+  assert.match(prompt, /Performance Insights/);
+  assert.match(prompt, /`advisory \(performance\)`/, 'advisory performance insights reach the report');
+  for (const doc of ['README.md', 'docs/reference-manual.md', 'docs/standalone-usage.md', 'docs/release-notes.md']) {
+    assert.match(fs.readFileSync(path.join(repoRoot, doc), 'utf8'), /ag-audit|`audit`/, `${doc} must document ag-audit`);
+  }
+});
+
+test('ag-review-implementation has a constitution-only review basis with a best-practice fallback', () => {
+  const prompt = orchestrationPrompt('review-implementation.md');
+  assert.match(prompt, /\*\*Review basis\*\*/);
+  const basis = prompt.match(/## Constitution-Only Review Basis\n([\s\S]*?)(?=\n## |\n---)/)?.[1] ?? '';
+  assert.ok(basis, 'review-implementation needs a Constitution-Only Review Basis section');
+  assert.match(basis, /Not Applicable/);
+  for (const check of ['governance', 'intent', 'story scope', 'CI', 'security-sensitive files', 'Security Review']) {
+    assert.ok(basis.includes(check), `${check} must be Not Applicable in constitution-only basis`);
+  }
+  assert.match(basis, /missing spec(ification)?, plan,? or tasks is never a finding/i);
+  assert.match(basis, /`drift`/);
+  assert.match(basis, /preset[\s\S]*Sonar rules[\s\S]*generic/i, 'fallback order: preset, Sonar rules, generic checklists');
+  assert.match(basis, /`best practice \(no constitution\)`/);
+  assert.match(basis, /never block/i);
+  assert.match(basis, /`ag-init`/);
+  assert.match(basis, /Correctness Scan treats each given file as wholly in scope/, 'audits need whole-file correctness, not a diff');
+  assert.match(basis, /pre-existing defects in (those|the given) files are in scope/i);
+  assert.match(basis, /instead of a diff/);
+  assert.match(orchestrationPrompt('audit.md'), /whole-file correctness scope/);
+});
