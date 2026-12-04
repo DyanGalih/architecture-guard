@@ -85,6 +85,7 @@ Pick from 23 governance commands:
 | `pr-queue` | One command for your pull-request work — scans the repository and runs `pr-feedback` on your unapproved pull requests and `review-pr` on your team's, with batched approval gates |
 | `verify` | Final validation — tasks vs code evidence |
 | `e2e-testing` | Decide whether a feature needs end-to-end tests, then write them with Playwright (UI or API-only), or skip when the spec is not end-to-end |
+| `test-guide` | Write a manual test checklist with an evidence table for the criteria automated tests can't cover |
 | `apply` | Apply approved refactors into plans/tasks |
 | `workflow` | End-to-end review across all workflow phases |
 | `violation-detection` | Detect architecture drift invariants |

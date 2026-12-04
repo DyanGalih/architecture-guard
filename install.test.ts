@@ -5025,3 +5025,27 @@ test('bug and performance fixes are governed by the shared evidence-first contra
   assert.doesNotMatch(orchestrationPrompt('verify.md'), /Capture the after-evidence/, 'verify must not execute evidence capture');
   assert.match(orchestrationPrompt('verify.md'), /Compare the recorded after-evidence with the recorded before-evidence/);
 });
+
+test('ag-test-guide writes a traced manual checklist only for criteria automated tests cannot cover', () => {
+  assert.ok(require('./cli/install').COMMANDS.includes('test-guide'), 'test-guide must be registered');
+  const prompt = orchestrationPrompt('test-guide.md');
+  for (const section of ['## Coverage Triage', '## Step Derivation', '## Safety', '## Write the Checklist', '## Interactive Page', '## Report']) {
+    assert.ok(prompt.includes(section), `missing ${section}`);
+  }
+  assert.match(prompt, /write no checklist/i, 'no file when every criterion is automated');
+  assert.match(prompt, /cites? (its|the) source/i);
+  assert.match(prompt, /never invent/i);
+  assert.match(prompt, /`test-guide\.md` in the folder that holds `\{adapter_path:tasks\}`/);
+  assert.match(prompt, /keep(s|ing)? the (recorded )?results already recorded|keep(s|ing)? (the )?recorded Pass\/Fail/i);
+  assert.match(prompt, /architecture-guard resolve template evidence_first/);
+  assert.match(prompt, /Shared-Environment Safety/);
+  assert.match(prompt, /`writes data`/);
+  assert.match(prompt, /Never run (a|the) steps?/i);
+  for (const heading of ['Setup and safety', 'Go to', 'Do', 'Expect', 'Pass/Fail', 'Before', 'Expected', 'After', 'Results summary']) {
+    assert.ok(prompt.includes(heading), `checklist template must include ${heading}`);
+  }
+  assert.match(prompt, /only when .*page-publishing .*callable/i);
+  assert.match(prompt, /only after (the user )?explicit(ly)? approv/i);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'templates/evidence_first.md'), 'utf8'), /`ag-test-guide`/);
+  assert.doesNotMatch(fs.readFileSync(path.join(repoRoot, 'templates/evidence_first.md'), 'utf8'), /Until a test guide capability exists/);
+});
