@@ -86,6 +86,7 @@ Pick from 23 governance commands:
 | `verify` | Final validation — tasks vs code evidence |
 | `e2e-testing` | Decide whether a feature needs end-to-end tests, then write them with Playwright (UI or API-only), or skip when the spec is not end-to-end |
 | `test-guide` | Write a manual test checklist with an evidence table for the criteria automated tests can't cover |
+| `audit` | Audit a whole codebase against its rules, read-only, and propose an evidence-ready backlog |
 | `apply` | Apply approved refactors into plans/tasks |
 | `workflow` | End-to-end review across all workflow phases |
 | `violation-detection` | Detect architecture drift invariants |
