@@ -1357,7 +1357,7 @@ test('governed-backlog queues groups through lanes with four batched gates', () 
   // Lanes and their capability order
   const step5 = prompt.slice(prompt.indexOf('### Step 5'), prompt.indexOf('### Human Gate I'));
   assert.match(step5, /\*\*Full lane\*\*: run `ag-governed-delivery`/);
-  assert.match(step5, /\*\*Fix lane\*\*:[^\n]*Then run `ag-governed-tasks`, passing the approved specification delta when Gate S approved one for this fix, otherwise telling it the change has no specification delta\. Its tasks start with reproducing each bug/);
+  assert.match(step5, /\*\*Fix lane\*\*:[^\n]*Then run `ag-governed-tasks`, passing the approved specification delta when Gate S approved one for this fix, otherwise telling it the change has no specification delta\. Its tasks follow the evidence-first contract \(`architecture-guard resolve template evidence_first`\)/);
   assert.match(step5, /\*\*Light lane\*\*:[^\n]*then run `ag-governed-tasks`, telling it the change has no specification delta\. Do not write a new specification/);
   assert.match(step5, /never code or tests/);
   // Fix and light lanes supply the inputs ag-governed-tasks requires before handing off to it
@@ -1506,7 +1506,7 @@ test('governed-backlog keeps the fixes from its dry run', () => {
 
   // Branch prefix per lane, and bugs keep the failing-test rule in the full lane
   assert.match(prompt, /full: `feat\/<group>`, fix: `fix\/<group>`, light: `chore\/<group>`/);
-  assert.match(prompt, /### Step 6[\s\S]*For each bug item, reproduce the bug and add a test that fails/);
+  assert.match(prompt, /### Step 6[\s\S]*For each bug or performance item, apply the evidence-first contract \(`architecture-guard resolve template evidence_first`\), including its trivial exemption/);
 
   // A forge that cannot report merge state makes the queue ask
   assert.match(prompt, /When the forge cannot report merge state[^\n]*ask the user whether each pull request in question has merged/);
@@ -4996,4 +4996,32 @@ test('normal compiler configuration enforces strict checking for source and test
   }
   assert.deepEqual(config.include, ['**/*.ts']);
   assert.deepEqual(config.exclude, ['node_modules', 'dist']);
+});
+
+test('bug and performance fixes are governed by the shared evidence-first contract', () => {
+  const templatePath = path.join(repoRoot, 'templates/evidence_first.md');
+  assert.ok(fs.existsSync(templatePath), 'templates/evidence_first.md must exist');
+  const template = fs.readFileSync(templatePath, 'utf8');
+  assert.match(template, /fails for (its|the) stated cause/);
+  assert.match(template, /checksum/);
+  assert.match(template, /not measured/);
+  assert.match(template, /names the covering test/);
+  assert.match(template, /read-only/);
+  for (const file of ['governed-tasks.md', 'governed-implement.md', 'verify.md', 'governed-backlog.md']) {
+    assert.match(orchestrationPrompt(file), /architecture-guard resolve template evidence_first/, `${file} must apply the shared evidence contract`);
+  }
+  assert.doesNotMatch(orchestrationPrompt('governed-backlog.md'), /add(?:ing)? a test that fails for its cause/, 'governed-backlog must reference evidence_first instead of restating it');
+  assert.match(template, /preserves? (any )?ordering and fields/i, 'canonicalization must not hide an order regression');
+  assert.match(template, /before (the change|it) merges/i, 'a not-measured baseline must be secured before merge');
+  assert.match(template, /pre-fix commit/);
+  assert.match(template, /full canonical row as a tie-breaker/, 'unordered results need a total ordering');
+  assert.match(template, /evidence task is complete when it records/, 'not measured must define what completes the evidence task');
+  assert.match(template, /including (its|the) `not measured` path/);
+  const executeTasks = orchestrationPrompt('governed-implement.md').match(/^2\. \*\*Execute Tasks\*\*:[^\n]*/m)?.[0] ?? '';
+  assert.match(executeTasks, /evidence_first/, 'the evidence gate must apply before the delegated/inline split, not only inline');
+  assert.match(executeTasks, /including (its|the) `not measured` path/, 'the implement gate must accept a completed not-measured record');
+  assert.match(executeTasks, /record its after-evidence/, 'the implementation role captures after-evidence');
+  assert.match(template, /Verification compares the recorded before- and after-evidence and does not run code/, 'read-only verification only compares records');
+  assert.doesNotMatch(orchestrationPrompt('verify.md'), /Capture the after-evidence/, 'verify must not execute evidence capture');
+  assert.match(orchestrationPrompt('verify.md'), /Compare the recorded after-evidence with the recorded before-evidence/);
 });
