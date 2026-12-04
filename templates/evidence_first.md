@@ -16,7 +16,7 @@ The first task for a bug item adds a test that fails for its stated cause, at th
 The first task for a performance item captures a baseline before any optimization:
 
 1. **Measurement**: the metric the item is about, for example the query count for one request, the query plan (`EXPLAIN`) of the slow query, or a timing over a fixed input with the number of runs stated.
-2. **Result checksum**: a hash of the result the slow path produces, computed over a canonical form (rows sorted by a stable key, or the response body with volatile fields such as timestamps and generated ids removed). Record the hash, the canonicalization, and the input used.
+2. **Result checksum**: a hash of the result the slow path produces, computed over a canonical form that preserves ordering and fields meaningful to the result contract and removes only irrelevant differences: volatile fields such as timestamps and generated ids, and row order only when the result does not promise one (then sort by a stable key). Record the hash, the canonicalization, and the input used.
 
 Record both in the task, with the exact command or query, so the same capture can run again after the fix.
 
@@ -35,7 +35,7 @@ Report a finding when the bug test still fails, when the checksum differs (name 
 
 ## Not Measured
 
-When the measurement needs data or an environment that is not available locally, label the finding `not measured`. This alone does not block the fix. Write before-and-after capture steps for an environment that has the data, with the exact query or command, the expected direction of the change, and the checksum canonicalization, and hand them to the manual test guide. Until a test guide capability exists, keep those steps as a task in the change.
+When the measurement needs data or an environment that is not available locally, label the finding `not measured`. This alone does not block implementing the fix, but before the change merges, record either the before-capture or the pre-fix commit and the data setup needed to run the before-capture against that commit later; verification reports a finding when neither is recorded. Write before-and-after capture steps for an environment that has the data, with the exact query or command, the expected direction of the change, and the checksum canonicalization, and hand them to the manual test guide. Until a test guide capability exists, keep those steps as a task in the change.
 
 ## Trivial Exemption
 

@@ -1506,7 +1506,7 @@ test('governed-backlog keeps the fixes from its dry run', () => {
 
   // Branch prefix per lane, and bugs keep the failing-test rule in the full lane
   assert.match(prompt, /full: `feat\/<group>`, fix: `fix\/<group>`, light: `chore\/<group>`/);
-  assert.match(prompt, /### Step 6[\s\S]*For each bug item, reproduce the bug and add a test that fails/);
+  assert.match(prompt, /### Step 6[\s\S]*For each bug or performance item, apply the evidence-first contract \(`architecture-guard resolve template evidence_first`\), including its trivial exemption/);
 
   // A forge that cannot report merge state makes the queue ask
   assert.match(prompt, /When the forge cannot report merge state[^\n]*ask the user whether each pull request in question has merged/);
@@ -5010,5 +5010,10 @@ test('bug and performance fixes are governed by the shared evidence-first contra
   for (const file of ['governed-tasks.md', 'governed-implement.md', 'verify.md', 'governed-backlog.md']) {
     assert.match(orchestrationPrompt(file), /architecture-guard resolve template evidence_first/, `${file} must apply the shared evidence contract`);
   }
-  assert.doesNotMatch(orchestrationPrompt('governed-backlog.md'), /adding a test that fails for its cause/, 'the fix lane must reference evidence_first instead of restating it');
+  assert.doesNotMatch(orchestrationPrompt('governed-backlog.md'), /add(?:ing)? a test that fails for its cause/, 'governed-backlog must reference evidence_first instead of restating it');
+  assert.match(template, /preserves? (any )?ordering and fields/i, 'canonicalization must not hide an order regression');
+  assert.match(template, /before (the change|it) merges/i, 'a not-measured baseline must be secured before merge');
+  assert.match(template, /pre-fix commit/);
+  const executeTasks = orchestrationPrompt('governed-implement.md').match(/^2\. \*\*Execute Tasks\*\*:[^\n]*/m)?.[0] ?? '';
+  assert.match(executeTasks, /evidence_first/, 'the evidence gate must apply before the delegated/inline split, not only inline');
 });
