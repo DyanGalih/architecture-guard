@@ -52,6 +52,40 @@ function canonicalPath(target: string) {
   return path.join(fs.realpathSync(current), ...missing);
 }
 
+// Where `relative` really lands from `base`, resolved part by part the way the OS does: a symbolic link is followed
+// before a later `..` is applied, so `hop/../x` with `hop` linked elsewhere lands beside the link's target, not in
+// `base`. Parts that do not exist yet are appended as written. A symbolic link that does not resolve (its target is
+// missing, or it loops) returns null: a path through it may land wherever that target is created later.
+function physicalPath(base: string, relative: string): string | null {
+  const start = path.isAbsolute(relative) ? path.parse(relative).root : path.resolve(base);
+  let current = fs.realpathSync(start);
+  let missing = false;
+  for (const part of (path.isAbsolute(relative) ? relative.slice(start.length) : relative).replace(/\\/g, '/').split('/')) {
+    if (part === '' || part === '.') continue;
+    if (part === '..') {
+      current = path.dirname(current);
+      continue;
+    }
+    current = path.join(current, part);
+    if (missing) continue;
+    let stat: fs.Stats;
+    try {
+      stat = fs.lstatSync(current);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ELOOP') return null;
+      missing = true;
+      continue;
+    }
+    if (!stat.isSymbolicLink()) continue;
+    try {
+      current = fs.realpathSync(current);
+    } catch {
+      return null;
+    }
+  }
+  return current;
+}
+
 function contains(parent: string, child: string) {
   const relative = path.relative(parent, child);
   return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
@@ -62,7 +96,8 @@ function contains(parent: string, child: string) {
 export function insideWorkspace(workspace: string, repositoryPath: string) {
   const root = path.resolve(workspace);
   const target = path.resolve(root, repositoryPath);
-  return contains(root, target) && contains(canonicalPath(root), canonicalPath(target));
+  const physical = physicalPath(root, repositoryPath);
+  return contains(root, target) && physical !== null && contains(canonicalPath(root), physical);
 }
 
 // The git repository that holds a workspace-relative path: the nearest ancestor with `.git`, up to `root`, or null
@@ -79,7 +114,8 @@ export function owningGitRoot(root: string, relative: string): string | null {
 // symlink as its target path, so a reviewer of that repository cannot open a file it points to elsewhere.
 export function resolvesInsideOwningRepository(root: string, relative: string) {
   const owner = owningGitRoot(root, relative) ?? path.resolve(root);
-  return contains(canonicalPath(owner), canonicalPath(path.resolve(root, relative)));
+  const physical = physicalPath(root, relative);
+  return physical !== null && contains(canonicalPath(owner), physical);
 }
 
 // Usable entries: a valid name and a path inside the workspace; the first entry wins on a duplicate name or path

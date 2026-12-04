@@ -5103,3 +5103,29 @@ test('bug and performance fixes are governed by the shared evidence-first contra
   assert.doesNotMatch(orchestrationPrompt('verify.md'), /Capture the after-evidence/, 'verify must not execute evidence capture');
   assert.match(orchestrationPrompt('verify.md'), /Compare the recorded after-evidence with the recorded before-evidence/);
 });
+
+test('the shared workspace guard follows symlinks before ".." and rejects links that do not resolve', () => {
+  const { insideWorkspace, configuredRepositories } = require('./cli/repositories');
+  const { validateSetup } = require('./cli/validate-setup');
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-'));
+  runArgs(['init', '--yes', '--agent', 'opencode', '--framework', 'none', '--forge', 'generic', '--commands', 'init'], cwd);
+  const configPath = path.join(cwd, '.architecture-guard/config.yml');
+  const original = fs.readFileSync(configPath, 'utf8');
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-outside-'));
+  fs.mkdirSync(path.join(outside, 'child'), { recursive: true });
+  fs.mkdirSync(path.join(outside, 'x/.git'), { recursive: true });
+  fs.symlinkSync(path.join(outside, 'child'), path.join(cwd, 'hop'), 'dir');
+  fs.symlinkSync(path.join(outside, 'not-yet'), path.join(cwd, 'dangling'), 'dir');
+  fs.symlinkSync(path.join(cwd, 'loop'), path.join(cwd, 'loop'), 'dir');
+  fs.mkdirSync(path.join(cwd, 'app/sub/.git'), { recursive: true });
+
+  for (const escaping of ['hop/../x', 'dangling', 'dangling/repo', 'loop', 'loop/repo']) {
+    assert.equal(insideWorkspace(cwd, escaping), false, `${escaping} must be outside the workspace`);
+    fs.writeFileSync(configPath, `${original}\nrepositories:\n  - {name: r, path: ${escaping}}\n`);
+    assert.equal(configuredRepositories(cwd).length, 0, `${escaping} must not be a usable repository`);
+    assert.ok(validateSetup(cwd).some((c: { level: string; message: string }) => c.level === 'fail' && /must be inside the workspace/.test(c.message)), `${escaping} must fail validate-setup`);
+  }
+  for (const inside of ['app/../app/sub', 'app/./sub', 'not-created/yet', 'app/new/../sub']) {
+    assert.equal(insideWorkspace(cwd, inside), true, `${inside} stays inside the workspace`);
+  }
+});
