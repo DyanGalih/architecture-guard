@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 import { missingAdapterKeys } from './install';
 import { listCategoryResources, resolveResource } from './resolve';
 import { detectForge, missingForgeKeys } from './forge';
-import { REPOSITORY_NAME, configuredRepositories, detectNestedRepositories, insideWorkspace, isGitRepository, rawRepositoryEntries, resolvesInsideOwningRepository } from './repositories';
+import { REPOSITORY_NAME, configuredE2eLocation, configuredRepositories, detectNestedRepositories, insideWorkspace, isGitRepository, rawRepositoryEntries, resolvesInsideOwningRepository } from './repositories';
 import { spawnSync } from 'node:child_process';
 import { ignoredByOwningRepository } from './hygiene';
 
@@ -217,6 +217,9 @@ export function validateSetup(projectRoot: string, sessionRoot: string = process
     add('info', 'Security Review (sr-branch) capability not discovered in host directories; runs in architecture-only mode when uninstalled');
   }
 
+  const e2e = configuredE2eLocation(projectRoot);
+  if (e2e && 'error' in e2e) add('fail', e2e.error);
+  else if (e2e) add('info', `E2E location: ${e2e.path} (repository: ${e2e.repository})`);
   add('info', 'Flash-Mem and Security Review are host capabilities; skills detect callability at run time.');
   return checks;
 }

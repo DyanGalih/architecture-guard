@@ -30,6 +30,11 @@ context:
 #     path: src
 #     roles: [code]          # code and/or specs
 
+# Optional location of the end-to-end test suite, relative to this workspace. `ag-e2e-testing` asks once and saves it;
+# it must stay inside the workspace (no absolute path, `..`, or symbolic link leading out).
+# e2e:
+#   path: e2e
+
 # Optional globs for security-sensitive files, relative to this workspace (with repositories, include the
 # repository path, e.g. `src/routes/auth.php`; a repository's own config may list repository-relative globs). A change to one makes pr-feedback, review-pr and
 # governed-implement require a host Security Review again (`detect-changed-files --security-sensitive`).

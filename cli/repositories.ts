@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parse } from 'yaml';
+import { z } from 'zod';
 
 // A workspace is the directory holding `.architecture-guard/` (rules, constitutions, configuration, specifications).
 // It may wrap application repositories with their own git history and origin, listed under `repositories` in
@@ -103,6 +104,70 @@ export function configuredRepositories(workspace: string): Repository[] {
       ...(typeof entry.forge === 'string' ? { forge: entry.forge } : {}),
       absolutePath: path.resolve(workspace, entry.path),
     }));
+}
+
+// `e2e.path`: where end-to-end tests are written, relative to the workspace. Read only here, the owner of
+// config.yml, because the value becomes a write location: it must stay inside the workspace after resolving symlinks.
+const e2eSchema = z.object({ path: z.string().trim().min(1) });
+
+export type E2eLocation = { path: string; repository: string } | { error: string };
+
+export function configuredE2eLocation(workspace: string): E2eLocation | null {
+  const value = readWorkspaceConfig(workspace)?.e2e;
+  if (value === undefined || value === null) return null;
+  const parsed = e2eSchema.safeParse(value);
+  if (!parsed.success) return { error: 'e2e.path must be a non-empty string naming a folder inside the workspace (for example e2e)' };
+  const raw = parsed.data.path.replace(/\\/g, '/');
+  if (path.isAbsolute(raw) || path.win32.isAbsolute(raw)) {
+    return { error: `e2e.path "${parsed.data.path}" is absolute; use a path relative to the workspace (for example e2e)` };
+  }
+  // `..` is never needed for a folder inside the workspace, and the OS resolves it after following symbolic links
+  // (`hop/../x` with `hop` linked elsewhere escapes), so reject it before any lexical containment check.
+  if (raw.split('/').includes('..')) {
+    return { error: `e2e.path "${parsed.data.path}" contains ".."; a parent segment can resolve outside the workspace through a symbolic link, so use a path inside it without one` };
+  }
+  // The workspace root itself, written literally as `.`, is a valid location: it is the containment boundary. Only the
+  // literal form counts, because a lexical shortcut such as `link/..` can resolve outside through a symbolic link.
+  const isRoot = /^\.\/*$/.test(raw);
+  // A part that does not exist yet is created later, but a symbolic link that does not resolve (its target is missing,
+  // or it loops) is not a folder to create: writing through it fails, or lands wherever its target is created later.
+  let prefix = workspace;
+  for (const part of raw.split('/').filter(segment => segment !== '' && segment !== '.')) {
+    prefix = path.join(prefix, part);
+    let link: boolean;
+    try {
+      link = fs.lstatSync(prefix).isSymbolicLink();
+    } catch (error) {
+      // A loop fails lstat on a later part; anything else (missing, or a part under a file) is left to the checks below.
+      if ((error as NodeJS.ErrnoException).code !== 'ELOOP') break;
+      link = true;
+    }
+    if (!link) continue;
+    try {
+      fs.realpathSync(prefix);
+    } catch {
+      return { error: `e2e.path "${parsed.data.path}" goes through a symbolic link that does not resolve (${toPosixPath(path.relative(workspace, prefix))}); use an existing folder or a path that does not exist yet` };
+    }
+  }
+  if (!isRoot && !insideWorkspace(workspace, raw)) {
+    return { error: `e2e.path "${parsed.data.path}" resolves outside the workspace (through ".." or a symbolic link); use a folder inside it` };
+  }
+  const location = isRoot ? '.' : toPosixPath(path.posix.normalize(raw));
+  // The owner is the repository the files actually land in, so compare resolved paths: an in-workspace symlink such as
+  // `e2e -> app/e2e` writes into the `app` checkout.
+  const target = canonicalPath(path.resolve(workspace, location));
+  // Tests are written beneath the location, so it, or its nearest existing ancestor when it does not exist yet, must be
+  // a directory.
+  let existing = target;
+  while (!fs.existsSync(existing) && path.dirname(existing) !== existing) existing = path.dirname(existing);
+  if (!fs.statSync(existing).isDirectory()) {
+    return { error: `e2e.path "${parsed.data.path}" is not a directory (${toPosixPath(path.relative(canonicalPath(workspace), existing))} is a file); use a folder` };
+  }
+  const owner = configuredRepositories(workspace)
+    .map(repository => ({ repository, root: canonicalPath(repository.absolutePath) }))
+    .filter(({ root }) => target === root || target.startsWith(`${root}${path.sep}`))
+    .sort((a, b) => b.root.length - a.root.length)[0]?.repository;
+  return { path: location, repository: owner ? owner.name : 'workspace' };
 }
 
 export function isGitRepository(directory: string) {

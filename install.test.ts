@@ -4998,6 +4998,84 @@ test('normal compiler configuration enforces strict checking for source and test
   assert.deepEqual(config.exclude, ['node_modules', 'dist']);
 });
 
+test('e2e.path is read by the config owner, contained in the workspace, and reported by validate-setup', () => {
+  const { configuredE2eLocation } = require('./cli/repositories');
+  const { validateSetup } = require('./cli/validate-setup');
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-'));
+  runArgs(['init', '--yes', '--agent', 'opencode', '--framework', 'none', '--forge', 'generic', '--commands', 'init'], cwd);
+  const configPath = path.join(cwd, '.architecture-guard/config.yml');
+  const original = fs.readFileSync(configPath, 'utf8');
+  fs.mkdirSync(path.join(cwd, 'app/.git'), { recursive: true });
+  const withConfig = (extra: string) => fs.writeFileSync(configPath, `${original}\nrepositories:\n  - {name: app, path: app}\n${extra}`);
+  const e2eChecks = () => validateSetup(cwd).filter((check: { message: string }) => /e2e/i.test(check.message));
+
+  withConfig('');
+  assert.equal(configuredE2eLocation(cwd), null);
+  assert.equal(e2eChecks().length, 0, 'no e2e key adds no e2e check');
+
+  withConfig('e2e:\n  path: app/e2e\n');
+  assert.deepEqual(configuredE2eLocation(cwd), { path: 'app/e2e', repository: 'app' });
+  assert.ok(e2eChecks().some((c: { level: string; message: string }) => c.level === 'info' && c.message === 'E2E location: app/e2e (repository: app)'));
+
+  withConfig('e2e:\n  path: e2e\n');
+  assert.deepEqual(configuredE2eLocation(cwd), { path: 'e2e', repository: 'workspace' });
+
+  fs.mkdirSync(path.join(cwd, 'app/e2e'), { recursive: true });
+  fs.symlinkSync(path.join(cwd, 'app/e2e'), path.join(cwd, 'linked-suite'), 'dir');
+  withConfig('e2e:\n  path: linked-suite\n');
+  assert.deepEqual(configuredE2eLocation(cwd), { path: 'linked-suite', repository: 'app' }, 'the owner follows the symlink to the checkout the files land in');
+
+  for (const root of ['.', './']) {
+    withConfig(`e2e:\n  path: ${JSON.stringify(root)}\n`);
+    assert.deepEqual(configuredE2eLocation(cwd), { path: '.', repository: 'workspace' }, `${root} names the workspace root`);
+  }
+  assert.ok(e2eChecks().some((c: { level: string; message: string }) => c.level === 'info' && c.message === 'E2E location: . (repository: workspace)'));
+  fs.symlinkSync(fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-elsewhere-')), path.join(cwd, 'hop'), 'dir');
+  fs.mkdirSync(path.join(os.tmpdir(), path.basename(fs.readlinkSync(path.join(cwd, 'hop'))), 'child'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'app/package.json'), '{}');
+  for (const [value, reason] of [['hop/../suite', /\.\./], ['app/../e2e', /\.\./], ['app/package.json', /not a directory/], ['app/package.json/e2e', /not a directory/]] as const) {
+    withConfig(`e2e:\n  path: ${value}\n`);
+    assert.match(configuredE2eLocation(cwd)?.error ?? '', reason, `${value} must be rejected`);
+  }
+  fs.symlinkSync(path.join(cwd, 'not-created-yet'), path.join(cwd, 'dangling'), 'dir');
+  fs.symlinkSync(path.join(cwd, 'loop'), path.join(cwd, 'loop'), 'dir');
+  for (const value of ['dangling', 'dangling/e2e', 'loop', 'loop/e2e']) {
+    withConfig(`e2e:\n  path: ${value}\n`);
+    assert.match(configuredE2eLocation(cwd)?.error ?? '', /symbolic link that does not resolve/, `${value} must be rejected, not treated as a folder to create`);
+  }
+  withConfig('e2e:\n  path: app/new-suite/e2e\n');
+  assert.deepEqual(configuredE2eLocation(cwd), { path: 'app/new-suite/e2e', repository: 'app' }, 'a path that does not exist yet is still valid');
+  for (const shortcut of ['app/..', 'hop/..']) {
+    withConfig(`e2e:\n  path: ${shortcut}\n`);
+    assert.match(configuredE2eLocation(cwd)?.error ?? '', /e2e\.path/, `${shortcut} must not be accepted as the workspace root`);
+  }
+
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-outside-'));
+  fs.symlinkSync(outside, path.join(cwd, 'linked-e2e'), 'dir');
+  for (const [value, reason] of [['../shared-e2e', /outside the workspace/], [JSON.stringify(path.join(outside, 'e2e')), /absolute/], ['linked-e2e', /outside the workspace/], ['""', /non-empty/], ['42', /non-empty/]] as const) {
+    withConfig(`e2e:\n  path: ${value}\n`);
+    const result = configuredE2eLocation(cwd);
+    assert.match(result?.error ?? '', /e2e\.path/, `${value} must be rejected naming the key`);
+    assert.match(result.error, reason);
+    assert.ok(e2eChecks().some((c: { level: string; message: string }) => c.level === 'fail' && /e2e\.path/.test(c.message)), `${value} must fail validate-setup`);
+  }
+});
+
+test('ag-e2e-testing asks once for the e2e location, saves it after approval, and reuses it', () => {
+  const prompt = orchestrationPrompt('e2e-testing.md');
+  assert.match(prompt, /`e2e\.path`/);
+  assert.doesNotMatch(prompt, /`architecture-guard validate-setup`/, 'validate-setup must name the workspace, not the current directory');
+  assert.equal(prompt.match(/architecture-guard validate-setup <workspace>/g)?.length, 2, 'both validator calls pass the workspace');
+  assert.match(prompt, /`testDir`/);
+  assert.match(prompt, /E2E location:/);
+  assert.match(prompt, /Write no suite file until it reports/, 'suite files wait for the saved location to validate');
+  assert.match(prompt, /remove the key, write no suite file/);
+  assert.match(prompt, /Playwright `testDir` mismatch/, 'a configured location outside the existing testDir must be reconciled');
+  assert.match(prompt, /Write and run tests only in the folder chosen/);
+  assert.match(prompt, /without asking again/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'templates/architecture_guard_config.yml'), 'utf8'), /# e2e:\n#\s+path: e2e/);
+});
+
 test('bug and performance fixes are governed by the shared evidence-first contract', () => {
   const templatePath = path.join(repoRoot, 'templates/evidence_first.md');
   assert.ok(fs.existsSync(templatePath), 'templates/evidence_first.md must exist');
