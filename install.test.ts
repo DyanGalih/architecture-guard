@@ -5037,6 +5037,10 @@ test('ag-test-guide writes a traced manual checklist only for criteria automated
   assert.match(prompt, /never invent/i);
   assert.match(prompt, /`test-guide\.md` in the folder that holds `\{adapter_path:tasks\}`/);
   assert.match(prompt, /keep(s|ing)? the (recorded )?results already recorded|keep(s|ing)? (the )?recorded Pass\/Fail/i);
+  assert.match(prompt, /outstanding `not measured` (evidence )?record/i, 'unmeasured evidence is triaged on its own');
+  assert.match(prompt, /no `not measured` record remains/i, 'a checklist is skipped only when no evidence remains to capture');
+  assert.match(prompt, /`stale \(<commit>, <environment>\)`/, 'results from another commit or setup are marked stale');
+  assert.match(prompt, /\| Pass\/Fail \| Commit and environment \|/, 'each result records the commit and environment it was captured on');
   assert.match(prompt, /architecture-guard resolve template evidence_first/);
   assert.match(prompt, /Shared-Environment Safety/);
   assert.match(prompt, /`writes data`/);

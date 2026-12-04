@@ -80,7 +80,9 @@ Classify every acceptance criterion:
 - **Automated**: an automated test or test task covers it. Name the test.
 - **Manual**, for exactly one reason: no automated test covers it; its evidence is `not measured`; or it needs a real environment or human judgment (for example a visual check or a third-party system).
 
-When no criterion is manual, report that every criterion is covered by automated tests, list them with their tests, and write no checklist.
+Then list every outstanding `not measured` evidence record as its own manual item, citing its evidence task, even when the criterion it belongs to is automated: a performance baseline from a source finding is one such record, and only a manual capture records it.
+
+When no criterion is manual and no `not measured` record remains, report that every criterion is covered by automated tests, list them with their tests, and write no checklist.
 
 ## Step Derivation
 
@@ -96,7 +98,7 @@ Apply the evidence-first contract's Shared-Environment Safety rules (`architectu
 
 ## Write the Checklist
 
-Preview the target, then write `test-guide.md` in the folder that holds `{adapter_path:tasks}`. On a rerun, update that file in place: add, change, or remove steps to match the criteria, and keep the results already recorded (Pass/Fail marks and evidence values) for steps that did not change. Use this template:
+Preview the target, then write `test-guide.md` in the folder that holds `{adapter_path:tasks}`. On a rerun, update that file in place: add, change, or remove steps to match the criteria, and keep the results already recorded (Pass/Fail marks and evidence values) for steps that did not change, each with the commit and environment it was captured on. When the change commit or the setup differs from that record, mark the result `stale (<commit>, <environment>)`, keep it as history, and leave the step to be run again: a result counts only for the commit and environment it was captured on. Use this template:
 
 ```markdown
 # Test Guide: <change>
@@ -112,19 +114,19 @@ Preview the target, then write `test-guide.md` in the folder that holds `{adapte
 |---|---|
 
 ## Steps
-| # | Source | Go to | Do | Expect | Pass/Fail |
-|---|---|---|---|---|---|
+| # | Source | Go to | Do | Expect | Pass/Fail | Commit and environment |
+|---|---|---|---|---|---|---|
 
 ## Evidence
-| Step | Before | Expected | After |
-|---|---|---|---|
+| Step | Before | Expected | After | Commit and environment |
+|---|---|---|---|---|
 
 ## Gaps
 - <missing detail, recommended value, why> or None
 
 ## Results summary
 - Environment and commit:
-- Passed: <n> / <total>; Failed: <n>
+- Passed: <n> / <total>; Failed: <n>; Stale or not run: <n>
 - Failures: <step, expected, actual, evidence>
 ```
 
