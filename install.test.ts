@@ -5317,3 +5317,69 @@ test('ag-review-implementation has a constitution-only review basis with a best-
   assert.match(basis, /instead of a diff/);
   assert.match(orchestrationPrompt('audit.md'), /whole-file correctness scope/);
 });
+
+test('ponytail_core defines one Layer Critique contract that runs only at critique level high', () => {
+  const core = fs.readFileSync(path.join(repoRoot, 'templates/ponytail_core.md'), 'utf8');
+  const section = core.match(/## Layer Critique\n([\s\S]*?)(?=\n## |$)/)?.[1] ?? '';
+  assert.ok(section, 'ponytail_core needs a Layer Critique section');
+  assert.match(section, /only when (the )?Critique Level (resolves to|is) `high`/i);
+  assert.match(section, /one pass/i);
+  for (const cls of ['`over-building`', '`unsafe gap`', '`other`']) assert.ok(section.includes(cls), `class ${cls}`);
+  assert.match(section, /`over-building` and `unsafe gap` findings stop at the layer's existing gate/);
+  assert.match(section, /never edit(s)? an approved upstream artifact/i);
+  assert.match(section, /own update path/);
+  assert.match(section, /default decision/i);
+  assert.match(section, /Open Questions/);
+  assert.match(section, /always include an `## Upstream Critique` section/i);
+  assert.match(section, /`No findings\.`/);
+  assert.match(section, /`No upstream artifact\.`/, 'a missing upstream artifact is reported, not critiqued');
+  assert.match(section, /autopilot never approves/i);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'templates/autopilot.md'), 'utf8'), /\*\*Upstream Critique Findings\*\*: .*`over-building` or `unsafe gap` Layer Critique finding/, 'autopilot always stops on these findings');
+  const rowOf = (layer: string) => section.split('\n').find((line) => line.startsWith(`| \`${layer}\` |`)) ?? '';
+  assert.match(rowOf('tasks'), /Does the plan break a constitution rule\?/);
+  assert.match(rowOf('implement'), /Does a verification item the plan names \(a test or evidence\) have no task\?/);
+  assert.match(section, /`## Upstream Critique`/);
+  const rows = section.split('\n').filter((line) => /^\| `[a-z-]+` \|/.test(line));
+  const layers = rows.map((row) => (row.match(/^\| `([a-z-]+)` \|/) ?? ['', ''])[1]);
+  assert.deepEqual(layers, ['discover', 'spec', 'plan', 'tasks', 'implement', 'review-artifacts', 'review-implementation', 'verify']);
+  for (const row of rows) {
+    const checks = row.split('|')[3].split('?').filter((check) => check.trim()).length;
+    assert.ok(checks >= 3 && checks <= 5, `${row.slice(0, 30)} must have 3 to 5 checks, has ${checks}`);
+  }
+  const level = core.match(/## Critique Level\n([\s\S]*?)(?=\n## )/)?.[1] ?? '';
+  assert.match(level, /Layer Critique/, 'Critique Level high points to Layer Critique');
+  for (const safety of ['Safety Floor', 'Untrusted Content', 'Verification Floor', 'Open Questions']) {
+    const body = core.match(new RegExp(`## ${safety}\\n([\\s\\S]*?)(?=\\n## )`))?.[1] ?? '';
+    assert.ok(body, `${safety} section must exist`);
+    assert.doesNotMatch(body, /critique|\blevel\b/i, `${safety} must not depend on the critique level`);
+  }
+});
+
+test('every layer points to the Layer Critique contract and writes an Upstream Critique section, without copying checks', () => {
+  const core = fs.readFileSync(path.join(repoRoot, 'templates/ponytail_core.md'), 'utf8');
+  const section = core.match(/## Layer Critique\n([\s\S]*?)(?=\n## |$)/)?.[1] ?? '';
+  const checkText = section.split('\n').filter((line) => /^\| `[a-z-]+` \|/.test(line)).flatMap((row) => row.split('|')[3].split('?').map((c) => c.trim()).filter((c) => c.length > 20));
+  for (const file of ['governed-discover.md', 'governed-spec.md', 'governed-plan.md', 'governed-tasks.md', 'governed-implement.md', 'review-artifacts.md', 'review-implementation.md', 'verify.md']) {
+    const prompt = orchestrationPrompt(file);
+    assert.match(prompt, /At critique level `high`, critique .+ as the Ponytail Core Contract's Layer Critique section defines, and include its `## Upstream Critique` section in your output\./, `${file} needs the Layer Critique pointer`);
+    for (const check of checkText) assert.ok(!prompt.includes(check), `${file} must not copy the check "${check}"`);
+  }
+});
+
+test('the layer critique measurement ships seeded fixtures and an unrun manual protocol', () => {
+  for (const fixture of ['over-built-spec.md', 'plan-skips-rule.md', 'tasks-missing-floor.md']) {
+    const text = fs.readFileSync(path.join(repoRoot, 'examples/layer-critique', fixture), 'utf8');
+    assert.match(text, /Seeded defect/);
+    assert.match(text, /Expected layer/);
+  }
+  const protocol = fs.readFileSync(path.join(repoRoot, 'docs/layer-critique-measurement.md'), 'utf8');
+  for (const column of ['Expected layer', 'Caught at `standard`', 'Caught at `high`', 'Commit and environment']) assert.ok(protocol.includes(column), `protocol column ${column}`);
+  const rows = protocol.split('\n').filter((line) => /^\| `(over-built-spec|plan-skips-rule|tasks-missing-floor)\.md` \|/.test(line));
+  assert.equal(rows.length, 3);
+  for (const row of rows) {
+    const [, , , standard, high] = row.split('|').map((cell) => cell.trim());
+    for (const result of [standard, high]) assert.match(result, /^(not measured|`[a-z-]+`|none|stale \(.+\))$/, `allowed result state, got ${result}`);
+  }
+  assert.match(fs.readFileSync(path.join(repoRoot, 'docs/reference-manual.md'), 'utf8'), /layer-critique-measurement\.md/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'docs/release-notes.md'), 'utf8'), /Layer critique/);
+});

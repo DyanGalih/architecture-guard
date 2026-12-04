@@ -25,6 +25,8 @@ Architecture Guard engine resources are standalone package resources. Never sear
 
 Before continuing, you **MUST** resolve and apply the `ponytail_core` template with `architecture-guard resolve template ponytail_core` as the authoritative shared contract. Phase instructions may narrow but not weaken its safety or verification floor.
 
+At critique level `high`, critique the plan as the Ponytail Core Contract's Layer Critique section defines, and include its `## Upstream Critique` section in your output.
+
 ## Autopilot Approval
 
 Resolve and apply the `autopilot` template with `architecture-guard resolve template autopilot`. When autopilot is active and confirmed for this run, task generation/reconciliation options and intermediate task gates auto-select the agent's recommended option without pausing for manual confirmation, unless an always-stop trigger applies.

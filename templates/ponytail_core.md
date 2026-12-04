@@ -114,6 +114,27 @@ Runtime mode switching, session persistence, and terse response formatting are h
 The project's critique level is `critique.level` in `.architecture-guard/config.yml`, as `architecture-guard validate-setup` reports it on its `Critique level:` line; a missing or unknown value means `standard`. A run whose arguments include `--critique high` uses `high` for that run only: the override is never saved to configuration, and a run never lowers the project's level.
 
 - `standard`: each phase works as this contract and its own instructions describe.
-- `high`: each phase also applies its Phase Interpretation stance to the incoming artifact it receives (the idea, specification, plan, tasks, or implementation under review), in one bounded pass. Each problem becomes a finding with a recommendation under the Severity Scale; never silently fix the incoming artifact.
+- `high`: each phase also critiques the incoming artifact it receives (the idea, specification, plan, tasks, or implementation under review), as Layer Critique below defines, in one bounded pass; never silently fix the incoming artifact.
 
 No level removes or weakens a Safety Floor, Verification Floor, Open Questions, or approval gate rule; `high` only adds checks.
+
+## Layer Critique
+
+This section applies only when the Critique Level resolves to `high`; at `standard`, skip it. Each layer below runs one pass of its checks against its upstream artifact, with no new loop: its findings feed the layer's existing review or convergence loop.
+
+- **Findings**: give each finding a class (`over-building`, `unsafe gap`, or `other`), the location in the upstream artifact that shows it, and a recommendation, with a severity under the Severity Scale.
+- **Pausing**: `over-building` and `unsafe gap` findings stop at the layer's existing gate for the user's decision; under `ag-governed-backlog`, they go to the group's `decisions`. Autopilot never approves them: they are an autopilot always-stop trigger at every gate. `other` findings are reported and do not pause.
+- **Never silently fix**: never edit an approved upstream artifact. A change to it goes through that artifact's own update path (for example, a specification revision approved at its gate).
+- **Unresolved items**: write each as a default decision the user can override, under Open Questions. Ask directly only for facts and approvals.
+- **Output**: always include an `## Upstream Critique` section in the layer's output. It lists the findings, or holds the single line `No findings.`, which never pauses. When the layer received no upstream artifact (for example, a specification written without a Discovery Summary), it holds the single line `No upstream artifact.`, with no invented findings and no pause.
+
+| Layer | Upstream artifact | Checks |
+|---|---|---|
+| `discover` | the request | Does it state an outcome, or only a solution? Does it name who needs the outcome? Does it ask for scope beyond that outcome? Would it break a constitution rule? |
+| `spec` | the Discovery Summary | Does a requirement go beyond the stories and acceptance criteria? Does it fix solution detail where behavior would do? Is a security-sensitive area left unflagged? Does it bring back a rejected option? |
+| `plan` | the specification | Does a requirement have no acceptance criterion asking for it? Is there an earlier Decision Ladder rung than the one it implies? Does it skip a constitution rule? Is a requirement impossible to test as written? |
+| `tasks` | the plan | Does a planned component have no requirement behind it? Does a behavior lack its verification floor (test or evidence)? Does the plan drop a security requirement from the specification? Does the plan break a constitution rule? Is a choice still undecided? |
+| `implement` | the tasks | Does a task have no plan item behind it? Can a task not be verified as written? Does the order write code before its failing test? Does a verification item the plan names (a test or evidence) have no task? Does a task touch files the plan does not name? |
+| `review-artifacts` | the specification, plan, and tasks | Is there a traceability gap between the three? Is any scope over-built for the stories? Is a safety or verification floor missing? |
+| `review-implementation` | the implementation against its tasks | Does code exist that no task asks for? Does a task have no code or test? Does the code cross a boundary the plan does not name? |
+| `verify` | the implementation and its review | Was a review finding closed without evidence? Was a check reported as passed that did not run? Was a degraded or unavailable qualifier dropped? |
