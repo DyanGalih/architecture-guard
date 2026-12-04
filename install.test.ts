@@ -5020,6 +5020,17 @@ test('e2e.path is read by the config owner, contained in the workspace, and repo
   withConfig('e2e:\n  path: e2e\n');
   assert.deepEqual(configuredE2eLocation(cwd), { path: 'e2e', repository: 'workspace' });
 
+  for (const root of ['.', './']) {
+    withConfig(`e2e:\n  path: ${JSON.stringify(root)}\n`);
+    assert.deepEqual(configuredE2eLocation(cwd), { path: '.', repository: 'workspace' }, `${root} names the workspace root`);
+  }
+  assert.ok(e2eChecks().some((c: { level: string; message: string }) => c.level === 'info' && c.message === 'E2E location: . (repository: workspace)'));
+  fs.symlinkSync(fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-elsewhere-')), path.join(cwd, 'hop'), 'dir');
+  for (const shortcut of ['app/..', 'hop/..']) {
+    withConfig(`e2e:\n  path: ${shortcut}\n`);
+    assert.match(configuredE2eLocation(cwd)?.error ?? '', /e2e\.path/, `${shortcut} must not be accepted as the workspace root`);
+  }
+
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-outside-'));
   fs.symlinkSync(outside, path.join(cwd, 'linked-e2e'), 'dir');
   for (const [value, reason] of [['../shared-e2e', /outside the workspace/], [JSON.stringify(path.join(outside, 'e2e')), /absolute/], ['linked-e2e', /outside the workspace/], ['""', /non-empty/], ['42', /non-empty/]] as const) {
@@ -5034,7 +5045,9 @@ test('e2e.path is read by the config owner, contained in the workspace, and repo
 test('ag-e2e-testing asks once for the e2e location, saves it after approval, and reuses it', () => {
   const prompt = orchestrationPrompt('e2e-testing.md');
   assert.match(prompt, /`e2e\.path`/);
-  assert.match(prompt, /architecture-guard validate-setup/);
+  assert.doesNotMatch(prompt, /`architecture-guard validate-setup`/, 'validate-setup must name the workspace, not the current directory');
+  assert.equal(prompt.match(/architecture-guard validate-setup <workspace>/g)?.length, 2, 'both validator calls pass the workspace');
+  assert.match(prompt, /`testDir`/);
   assert.match(prompt, /E2E location:/);
   assert.match(prompt, /without asking again/);
   assert.match(fs.readFileSync(path.join(repoRoot, 'templates/architecture_guard_config.yml'), 'utf8'), /# e2e:\n#\s+path: e2e/);

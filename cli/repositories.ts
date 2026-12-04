@@ -121,10 +121,13 @@ export function configuredE2eLocation(workspace: string): E2eLocation | null {
   if (path.isAbsolute(raw) || path.win32.isAbsolute(raw)) {
     return { error: `e2e.path "${parsed.data.path}" is absolute; use a path relative to the workspace (for example e2e)` };
   }
-  if (!insideWorkspace(workspace, raw)) {
+  // The workspace root itself, written literally as `.`, is a valid location: it is the containment boundary. Only the
+  // literal form counts, because a lexical shortcut such as `link/..` can resolve outside through a symbolic link.
+  const isRoot = /^\.\/*$/.test(raw);
+  if (!isRoot && !insideWorkspace(workspace, raw)) {
     return { error: `e2e.path "${parsed.data.path}" resolves outside the workspace (through ".." or a symbolic link); use a folder inside it` };
   }
-  const location = toPosixPath(path.posix.normalize(raw));
+  const location = isRoot ? '.' : toPosixPath(path.posix.normalize(raw));
   const owner = configuredRepositories(workspace)
     .filter(repository => location === repository.path || location.startsWith(`${repository.path}/`))
     .sort((a, b) => b.path.length - a.path.length)[0];
