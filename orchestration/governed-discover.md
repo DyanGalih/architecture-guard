@@ -21,6 +21,8 @@ Architecture Guard engine resources are standalone package resources. Never sear
 
 Before continuing, you **MUST** resolve and apply the `ponytail_core` template with `architecture-guard resolve template ponytail_core` as the authoritative shared contract. Phase instructions may narrow but not weaken its safety or verification floor.
 
+At critique level `high`, critique the request as the Ponytail Core Contract's Layer Critique section defines, and include its `## Upstream Critique` section in your output.
+
 ## Run Context Reuse
 
 Resolve and apply `budgeted_context_sdd` with `architecture-guard resolve template budgeted_context_sdd`. Its run-local reuse and invalidation rules apply to all context loading below.

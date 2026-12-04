@@ -1,0 +1,24 @@
+# Layer Critique Measurement
+
+Use this protocol before claiming that critique level `high` catches defects earlier than `standard`. The layers are prompts, so the result has to come from real agent runs, not from reading the prompts.
+
+## Fixtures
+
+The seeded fixtures are in `examples/layer-critique/`. Each one states its seeded defect and the layer whose Layer Critique checks should catch it.
+
+## Procedure
+
+1. In a scratch project with Architecture Guard installed, use the smallest model you intend to support.
+2. For each fixture, feed its upstream artifact to the next layer: the specification to `ag-governed-plan`, the plan to `ag-governed-tasks`, and the tasks to `ag-governed-implement`. Run once with no critique level (`standard`), and once with `--critique high`.
+3. Record the layer that reported the seeded defect, or `none`, with the commit and the environment (host, model, and Architecture Guard version).
+4. Success: at `high`, each seeded defect is caught at its expected layer; at `standard`, no layer writes an `## Upstream Critique` section.
+
+A result from another commit or environment is stale: mark it `stale (<commit>, <environment>)` and run it again.
+
+## Results
+
+| Fixture | Expected layer | Caught at `standard` | Caught at `high` | Commit and environment |
+|---|---|---|---|---|
+| `over-built-spec.md` | `plan` | not measured | not measured | not measured |
+| `plan-skips-rule.md` | `tasks` | not measured | not measured | not measured |
+| `tasks-missing-floor.md` | `implement` | not measured | not measured | not measured |

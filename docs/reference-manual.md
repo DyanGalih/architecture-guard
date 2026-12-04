@@ -271,6 +271,8 @@ This mode is designed to reduce repeated historical-spec context, not mandatory 
 
 Use the [Budgeted Context Benchmark](context-budget-benchmark.md) for the required fixture profiles, scenarios, measurements, and acceptance criteria.
 
+Use the [Layer Critique Measurement](layer-critique-measurement.md) to measure whether critique level `high` catches seeded defects at the expected layer.
+
 ## Installation
 
 ### From Registry
