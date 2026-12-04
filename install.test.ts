@@ -5297,7 +5297,7 @@ test('ag-review-implementation has a constitution-only review basis with a best-
   const basis = prompt.match(/## Constitution-Only Review Basis\n([\s\S]*?)(?=\n## |\n---)/)?.[1] ?? '';
   assert.ok(basis, 'review-implementation needs a Constitution-Only Review Basis section');
   assert.match(basis, /Not Applicable/);
-  for (const check of ['intent', 'story scope', 'CI', 'Security Review']) {
+  for (const check of ['governance', 'intent', 'story scope', 'CI', 'security-sensitive files', 'Security Review']) {
     assert.ok(basis.includes(check), `${check} must be Not Applicable in constitution-only basis`);
   }
   assert.match(basis, /missing spec(ification)?, plan,? or tasks is never a finding/i);

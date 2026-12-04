@@ -77,7 +77,7 @@ Rules always come from the user's base checkout, never from the review root: ada
 
 When the Review Inputs set `Review basis: constitution-only`, review the given files against the project's rules alone:
 
-- These report Not Applicable, with that reason: the spec, plan, and tasks inputs; the Task-Implementation Map; Verify Evidence and Analyze Alignment (steps 3 and 4); Original Source Evidence; and, in the Change Checks, intent, story scope, tests, CI, and the host Security Review, which reviews a branch diff. The secrets and trust-boundary check still runs on the given files, citing location only.
+- These report Not Applicable, with that reason: the spec, plan, and tasks inputs; the Task-Implementation Map; Verify Evidence and Analyze Alignment (steps 3 and 4); Original Source Evidence; and, in the Change Checks, governance, intent, story scope, tests, CI, security-sensitive files, and the host Security Review, because each judges a change or a branch diff and nothing here changed. Governance, CI, and security-sensitive files are still reviewed against the rules like any other file, and the secrets and trust-boundary check still runs on the given files, citing location only.
 - A missing spec, plan, or tasks is never a finding.
 - The Correctness Scan treats each given file as wholly in scope (step 7b), because there is no change to compare against: pre-existing defects in those files are in scope, overriding `correctness_review` §Scope; its first step maps the given files' functions, branches, queries, contracts, and state transitions instead of a diff; and wherever its depth table says changed hunks, read the whole file.
 - Label every finding `drift` and cite the rule it breaks.
