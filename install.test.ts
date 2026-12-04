@@ -5104,6 +5104,92 @@ test('bug and performance fixes are governed by the shared evidence-first contra
   assert.match(orchestrationPrompt('verify.md'), /Compare the recorded after-evidence with the recorded before-evidence/);
 });
 
+test('critique.level is chosen at init, read by the config owner, and reported by validate-setup', () => {
+  const { configuredCritiqueLevel } = require('./cli/repositories');
+  const { validateSetup } = require('./cli/validate-setup');
+  const YAML = require('yaml');
+  const base = ['init', '--yes', '--agent', 'opencode', '--framework', 'none', '--forge', 'generic', '--commands', 'init'];
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-'));
+  const configPath = path.join(cwd, '.architecture-guard/config.yml');
+  const config = () => YAML.parse(fs.readFileSync(configPath, 'utf8'));
+  const critiqueChecks = () => validateSetup(cwd).filter((c: { message: string }) => /critique/i.test(c.message));
+
+  runArgs(base, cwd);
+  assert.equal(config().critique?.level, 'standard', '--yes without the flag saves standard');
+  assert.deepEqual(configuredCritiqueLevel(cwd), { level: 'standard', configured: true });
+
+  fs.writeFileSync(configPath, fs.readFileSync(configPath, 'utf8') + 'custom_key: kept\n');
+  runArgs([...base, '--critique', 'high'], cwd);
+  assert.equal(config().critique.level, 'high');
+  assert.equal(config().custom_key, 'kept', 'other keys are preserved');
+  assert.ok(critiqueChecks().some((c: { level: string; message: string }) => c.level === 'info' && c.message === 'Critique level: high'));
+
+  runArgs(base, cwd);
+  assert.equal(config().critique.level, 'high', '--yes keeps an existing level');
+
+  const before = fs.readFileSync(configPath, 'utf8');
+  const bad = spawnSync(process.execPath, [installer, ...base, '--critique', 'strict'], { cwd, encoding: 'utf8' });
+  assert.notEqual(bad.status, 0, 'an invalid flag value fails');
+  assert.match(bad.stderr, /standard.*high/);
+  assert.equal(fs.readFileSync(configPath, 'utf8'), before, 'an invalid flag writes nothing');
+
+  for (const [block, expected] of [['', { level: 'standard', configured: false }], ['critique: {}\n', { level: 'standard', configured: false }]] as const) {
+    fs.writeFileSync(configPath, `adapter: generic\n${block}`);
+    assert.deepEqual(configuredCritiqueLevel(cwd), expected, 'a missing level means standard, with no warning');
+  }
+  for (const value of ['strict', '42', '[high]']) {
+    fs.writeFileSync(configPath, `adapter: generic\ncritique:\n  level: ${value}\n`);
+    const read = configuredCritiqueLevel(cwd);
+    assert.equal(read.level, 'standard', `${value} falls back to standard`);
+    assert.match(read.warning ?? '', /critique\.level.*standard or high/);
+    assert.ok(critiqueChecks().some((c: { level: string; message: string }) => c.level === 'warn' && /critique\.level/.test(c.message)), `${value} warns in validate-setup`);
+    assert.ok(!critiqueChecks().some((c: { level: string }) => c.level === 'fail'), `${value} never blocks`);
+  }
+
+  fs.writeFileSync(configPath, 'adapter: generic\ncritique: high\n');
+  const shape = configuredCritiqueLevel(cwd);
+  assert.equal(shape.level, 'standard');
+  assert.match(shape.warning ?? '', /critique must be a map with a level field/, 'a non-map critique names the required shape');
+  assert.doesNotMatch(shape.warning ?? '', /"high" is not standard or high/);
+
+  fs.writeFileSync(configPath, 'adapter: generic\ncritique:\n  level: strict\n');
+  const rerun = runArgs(base, cwd);
+  assert.match(rerun, /critique\.level "strict" is not standard or high/, 'init --yes reports an invalid stored level before replacing it');
+  assert.equal(config().critique.level, 'standard');
+  assert.doesNotMatch(runArgs(base, cwd), /critique/i, 'a valid stored level stays quiet');
+
+  const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-'));
+  fs.mkdirSync(path.join(bare, '.architecture-guard'));
+  fs.writeFileSync(path.join(bare, '.architecture-guard/config.yml'), 'critique:\n  level: high\n');
+  assert.ok(validateSetup(bare).some((c: { message: string }) => c.message === 'Critique level: high'), 'the level is reported even when setup fails early');
+  assert.match(fs.readFileSync(path.join(repoRoot, 'docs/release-notes.md'), 'utf8'), /keeps an existing valid level/);
+});
+
+test('the critique level only adds checks and has a run-only high override', () => {
+  const core = fs.readFileSync(path.join(repoRoot, 'templates/ponytail_core.md'), 'utf8');
+  const section = (name: string) => core.match(new RegExp(`## ${name}\\n([\\s\\S]*?)(?=\\n## |$)`))?.[1] ?? '';
+  const critique = section('Critique Level');
+  assert.ok(critique, 'ponytail_core needs a Critique Level section');
+  assert.match(critique, /`standard`/);
+  assert.match(critique, /`high`/);
+  assert.match(critique, /incoming artifact/);
+  assert.match(critique, /never silently fix/i);
+  assert.match(critique, /`--critique high`/);
+  assert.match(critique, /never (saved|written)/i);
+  assert.match(critique, /never lowers?/i);
+  assert.match(critique, /No level removes or weakens a Safety Floor/);
+  for (const floor of ['Safety Floor', 'Verification Floor']) {
+    assert.ok(section(floor), `${floor} section exists`);
+    assert.doesNotMatch(section(floor), /critique/i, `${floor} must not depend on the critique level`);
+  }
+  assert.match(orchestrationPrompt('init.md'), /### Critique Level/);
+  assert.match(orchestrationPrompt('init.md'), /recommend(ed)? `standard`/i);
+  const interview = orchestrationPrompt('init.md').match(/### Critique Level\n([\s\S]*?)(?=\n### |\n---)/)?.[1] ?? '';
+  assert.match(interview, /`critique\.level` in `\.architecture-guard\/config\.yml`/, 'the interview writes where the reader reads');
+  assert.doesNotMatch(interview, /adapter_path:governance-config/, 'an adapter mapping must not move the critique setting');
+  assert.match(fs.readFileSync(path.join(repoRoot, 'templates/architecture_guard_config.yml'), 'utf8'), /# critique:\n#\s+level: standard/);
+});
+
 test('the shared workspace guard follows symlinks before ".." and rejects links that do not resolve', () => {
   const { insideWorkspace, configuredRepositories } = require('./cli/repositories');
   const { validateSetup } = require('./cli/validate-setup');

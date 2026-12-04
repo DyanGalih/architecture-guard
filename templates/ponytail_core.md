@@ -108,3 +108,12 @@ Sonar findings never map to `CRITICAL`, because `CRITICAL` is reserved for polic
 - Refactoring: prefer the smallest root-cause correction over a new abstraction hierarchy.
 
 Runtime mode switching, session persistence, and terse response formatting are host-agent concerns and are intentionally outside this repository contract.
+
+## Critique Level
+
+The project's critique level is `critique.level` in `.architecture-guard/config.yml`, as `architecture-guard validate-setup` reports it on its `Critique level:` line; a missing or unknown value means `standard`. A run whose arguments include `--critique high` uses `high` for that run only: the override is never saved to configuration, and a run never lowers the project's level.
+
+- `standard`: each phase works as this contract and its own instructions describe.
+- `high`: each phase also applies its Phase Interpretation stance to the incoming artifact it receives (the idea, specification, plan, tasks, or implementation under review), in one bounded pass. Each problem becomes a finding with a recommendation under the Severity Scale; never silently fix the incoming artifact.
+
+No level removes or weakens a Safety Floor, Verification Floor, Open Questions, or approval gate rule; `high` only adds checks.

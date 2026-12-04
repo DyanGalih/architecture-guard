@@ -154,6 +154,31 @@ export function configuredRepositories(workspace: string): Repository[] {
     }));
 }
 
+// `critique.level`: how critically each phase reviews the artifact it receives. Read only here, the owner of
+// config.yml. A missing level means `standard`; an unknown one also means `standard`, with a warning, and never blocks,
+// because the level only adds checks (templates/ponytail_core.md §Critique Level).
+export const CRITIQUE_LEVELS = ['standard', 'high'] as const;
+export type CritiqueLevel = typeof CRITIQUE_LEVELS[number];
+const critiqueSchema = z.object({ level: z.enum(CRITIQUE_LEVELS) });
+
+export function isCritiqueLevel(value: unknown): value is CritiqueLevel {
+  return CRITIQUE_LEVELS.includes(value as CritiqueLevel);
+}
+
+export function configuredCritiqueLevel(workspace: string): { level: CritiqueLevel; configured: boolean; warning?: string } {
+  const value = readWorkspaceConfig(workspace)?.critique;
+  const isMap = typeof value === 'object' && value !== null && !Array.isArray(value);
+  if (value === undefined || value === null || (isMap && (value.level === undefined || value.level === null))) {
+    return { level: 'standard', configured: false };
+  }
+  if (!isMap) {
+    return { level: 'standard', configured: false, warning: 'critique must be a map with a level field (for example critique: {level: high}); using standard' };
+  }
+  const parsed = critiqueSchema.safeParse(value);
+  if (parsed.success) return { level: parsed.data.level, configured: true };
+  return { level: 'standard', configured: false, warning: `critique.level ${JSON.stringify(value.level)} is not standard or high; using standard` };
+}
+
 // `e2e.path`: where end-to-end tests are written, relative to the workspace. Read only here, the owner of
 // config.yml, because the value becomes a write location: it must stay inside the workspace after resolving symlinks.
 const e2eSchema = z.object({ path: z.string().trim().min(1) });
