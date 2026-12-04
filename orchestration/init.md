@@ -561,7 +561,7 @@ How critically should each phase review the work it receives?
 A single run can use High with `--critique high` without changing this setting.
 ```
 
-Write the answer as `critique.level` in `{adapter_path:governance-config}`, with the same constitution check and merge as the Budgeted answer above; `standard` when the user gives no answer. `architecture-guard validate-setup` reports the active level.
+Write the answer as `critique.level` in `.architecture-guard/config.yml`, whatever file the adapter maps for governance configuration, because the CLI reads the level only there. Merge into the existing file and keep its other keys; write `standard` when the user gives no answer. `architecture-guard validate-setup` reports the active level.
 
 ---
 

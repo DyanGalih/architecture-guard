@@ -5184,5 +5184,8 @@ test('the critique level only adds checks and has a run-only high override', () 
   }
   assert.match(orchestrationPrompt('init.md'), /### Critique Level/);
   assert.match(orchestrationPrompt('init.md'), /recommend(ed)? `standard`/i);
+  const interview = orchestrationPrompt('init.md').match(/### Critique Level\n([\s\S]*?)(?=\n### |\n---)/)?.[1] ?? '';
+  assert.match(interview, /`critique\.level` in `\.architecture-guard\/config\.yml`/, 'the interview writes where the reader reads');
+  assert.doesNotMatch(interview, /adapter_path:governance-config/, 'an adapter mapping must not move the critique setting');
   assert.match(fs.readFileSync(path.join(repoRoot, 'templates/architecture_guard_config.yml'), 'utf8'), /# critique:\n#\s+level: standard/);
 });
