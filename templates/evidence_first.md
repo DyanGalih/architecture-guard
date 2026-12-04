@@ -35,7 +35,7 @@ Report a finding when the bug test still fails, when the checksum differs (name 
 
 ## Not Measured
 
-When the measurement needs data or an environment that is not available locally, label the finding `not measured`. The evidence task is complete when it records the label, the pre-fix commit, the data setup needed to run the before-capture against that commit, and before-and-after capture steps for an environment that has the data (the exact query or command, the expected direction of the change, and the checksum canonicalization). The fix may then start. That record must exist before the change merges; verification reports a finding when it is missing. Hand the capture steps to the manual test guide. Until a test guide capability exists, keep them as a task in the change.
+When the measurement needs data or an environment that is not available locally, label the finding `not measured`. The evidence task is complete when it records the label, the pre-fix commit, the data setup needed to run the before-capture against that commit, and before-and-after capture steps for an environment that has the data (the exact query or command, the expected direction of the change, and the checksum canonicalization). The fix may then start. That record must exist before the change merges; verification reports a finding when it is missing. Hand the capture steps to the manual test guide, `ag-test-guide`, which turns them into checklist steps; the record stays in the change.
 
 ## Trivial Exemption
 

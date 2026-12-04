@@ -128,6 +128,7 @@ const COMMANDS = [
   'pr-queue',
   'verify',
   'e2e-testing',
+  'test-guide',
   'apply',
   'workflow',
   'governed-backlog',
