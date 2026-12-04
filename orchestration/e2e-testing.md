@@ -126,6 +126,12 @@ Before any write, prepare one preview and obtain explicit user approval for all 
 
 A new target path, dependency, or host discovered later requires a new preview and renewed approval.
 
+**E2E location** (before the preview): run `architecture-guard validate-setup` and read its `E2E location:` line, which names the configured `e2e.path` and its owning repository.
+
+- **Configured and valid**: write tests under that folder, in that repository, without asking again.
+- **Not configured**: ask once where the e2e suite lives and whether it is inside the application repository. Suggest the directory of an existing Playwright config as the default, otherwise `e2e/` in the owning repository. Reject an absolute answer or one containing `..` and ask again. Include adding `e2e:` with `path: <answer>` (relative to the workspace) to `.architecture-guard/config.yml` in the preview: add only that key and preserve every other key. After the approved write, run `architecture-guard validate-setup` again. If it reports an `e2e.path` error, remove the key, report the error, and ask again.
+- **Reported as invalid**: never write to that path. Report the error and ask again as above.
+
 Setup, in order, using the earliest step that works:
 
 1. **Playwright already configured**: reuse its config, test directory, projects, and conventions. Add only what the scenarios need.

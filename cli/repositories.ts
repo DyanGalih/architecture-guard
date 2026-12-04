@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parse } from 'yaml';
+import { z } from 'zod';
 
 // A workspace is the directory holding `.architecture-guard/` (rules, constitutions, configuration, specifications).
 // It may wrap application repositories with their own git history and origin, listed under `repositories` in
@@ -103,6 +104,31 @@ export function configuredRepositories(workspace: string): Repository[] {
       ...(typeof entry.forge === 'string' ? { forge: entry.forge } : {}),
       absolutePath: path.resolve(workspace, entry.path),
     }));
+}
+
+// `e2e.path`: where end-to-end tests are written, relative to the workspace. Read only here, the owner of
+// config.yml, because the value becomes a write location: it must stay inside the workspace after resolving symlinks.
+const e2eSchema = z.object({ path: z.string().trim().min(1) });
+
+export type E2eLocation = { path: string; repository: string } | { error: string };
+
+export function configuredE2eLocation(workspace: string): E2eLocation | null {
+  const value = readWorkspaceConfig(workspace)?.e2e;
+  if (value === undefined || value === null) return null;
+  const parsed = e2eSchema.safeParse(value);
+  if (!parsed.success) return { error: 'e2e.path must be a non-empty string naming a folder inside the workspace (for example e2e)' };
+  const raw = parsed.data.path.replace(/\\/g, '/');
+  if (path.isAbsolute(raw) || path.win32.isAbsolute(raw)) {
+    return { error: `e2e.path "${parsed.data.path}" is absolute; use a path relative to the workspace (for example e2e)` };
+  }
+  if (!insideWorkspace(workspace, raw)) {
+    return { error: `e2e.path "${parsed.data.path}" resolves outside the workspace (through ".." or a symbolic link); use a folder inside it` };
+  }
+  const location = toPosixPath(path.posix.normalize(raw));
+  const owner = configuredRepositories(workspace)
+    .filter(repository => location === repository.path || location.startsWith(`${repository.path}/`))
+    .sort((a, b) => b.path.length - a.path.length)[0];
+  return { path: location, repository: owner ? owner.name : 'workspace' };
 }
 
 export function isGitRepository(directory: string) {

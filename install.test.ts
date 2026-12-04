@@ -4997,3 +4997,45 @@ test('normal compiler configuration enforces strict checking for source and test
   assert.deepEqual(config.include, ['**/*.ts']);
   assert.deepEqual(config.exclude, ['node_modules', 'dist']);
 });
+
+test('e2e.path is read by the config owner, contained in the workspace, and reported by validate-setup', () => {
+  const { configuredE2eLocation } = require('./cli/repositories');
+  const { validateSetup } = require('./cli/validate-setup');
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-'));
+  runArgs(['init', '--yes', '--agent', 'opencode', '--framework', 'none', '--forge', 'generic', '--commands', 'init'], cwd);
+  const configPath = path.join(cwd, '.architecture-guard/config.yml');
+  const original = fs.readFileSync(configPath, 'utf8');
+  fs.mkdirSync(path.join(cwd, 'app/.git'), { recursive: true });
+  const withConfig = (extra: string) => fs.writeFileSync(configPath, `${original}\nrepositories:\n  - {name: app, path: app}\n${extra}`);
+  const e2eChecks = () => validateSetup(cwd).filter((check: { message: string }) => /e2e/i.test(check.message));
+
+  withConfig('');
+  assert.equal(configuredE2eLocation(cwd), null);
+  assert.equal(e2eChecks().length, 0, 'no e2e key adds no e2e check');
+
+  withConfig('e2e:\n  path: app/e2e\n');
+  assert.deepEqual(configuredE2eLocation(cwd), { path: 'app/e2e', repository: 'app' });
+  assert.ok(e2eChecks().some((c: { level: string; message: string }) => c.level === 'info' && c.message === 'E2E location: app/e2e (repository: app)'));
+
+  withConfig('e2e:\n  path: e2e\n');
+  assert.deepEqual(configuredE2eLocation(cwd), { path: 'e2e', repository: 'workspace' });
+
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-outside-'));
+  fs.symlinkSync(outside, path.join(cwd, 'linked-e2e'), 'dir');
+  for (const [value, reason] of [['../shared-e2e', /outside the workspace/], [JSON.stringify(path.join(outside, 'e2e')), /absolute/], ['linked-e2e', /outside the workspace/], ['""', /non-empty/], ['42', /non-empty/]] as const) {
+    withConfig(`e2e:\n  path: ${value}\n`);
+    const result = configuredE2eLocation(cwd);
+    assert.match(result?.error ?? '', /e2e\.path/, `${value} must be rejected naming the key`);
+    assert.match(result.error, reason);
+    assert.ok(e2eChecks().some((c: { level: string; message: string }) => c.level === 'fail' && /e2e\.path/.test(c.message)), `${value} must fail validate-setup`);
+  }
+});
+
+test('ag-e2e-testing asks once for the e2e location, saves it after approval, and reuses it', () => {
+  const prompt = orchestrationPrompt('e2e-testing.md');
+  assert.match(prompt, /`e2e\.path`/);
+  assert.match(prompt, /architecture-guard validate-setup/);
+  assert.match(prompt, /E2E location:/);
+  assert.match(prompt, /without asking again/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'templates/architecture_guard_config.yml'), 'utf8'), /# e2e:\n#\s+path: e2e/);
+});

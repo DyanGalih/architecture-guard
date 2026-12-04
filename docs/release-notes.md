@@ -1,3 +1,4 @@
+- **E2E location**: `ag-e2e-testing` asks once where the end-to-end suite lives, saves it as `e2e.path` in `.architecture-guard/config.yml` after approval, and reuses it. The value is read only by the config owner (`cli/repositories.ts`) through a zod schema and must stay inside the workspace (no absolute path, `..`, or symbolic link escape); `validate-setup` reports it or fails.
 ## 3.12.0
 
 - **Autopilot Approval Governance & Run-Scoped Automation**:
