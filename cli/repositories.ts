@@ -54,26 +54,33 @@ function canonicalPath(target: string) {
 
 // Where `relative` really lands from `base`, resolved part by part the way the OS does: a symbolic link is followed
 // before a later `..` is applied, so `hop/../x` with `hop` linked elsewhere lands beside the link's target, not in
-// `base`. Parts that do not exist yet are appended as written. A symbolic link that does not resolve (its target is
-// missing, or it loops) returns null: a path through it may land wherever that target is created later.
+// `base`. Parts that do not exist yet are appended as written, and once a `..` has removed them all, link checks
+// resume. A symbolic link that does not resolve (its target is missing, or it loops) returns null: a path through
+// it may land wherever that target is created later. A backslash separates parts only on Windows; on POSIX it is
+// part of a file name.
 function physicalPath(base: string, relative: string): string | null {
   const start = path.isAbsolute(relative) ? path.parse(relative).root : path.resolve(base);
   let current = fs.realpathSync(start);
-  let missing = false;
-  for (const part of (path.isAbsolute(relative) ? relative.slice(start.length) : relative).replace(/\\/g, '/').split('/')) {
+  let missing = 0;
+  const rest = path.isAbsolute(relative) ? relative.slice(start.length) : relative;
+  for (const part of rest.split(process.platform === 'win32' ? /[\\/]/ : '/')) {
     if (part === '' || part === '.') continue;
     if (part === '..') {
       current = path.dirname(current);
+      if (missing > 0) missing -= 1;
       continue;
     }
     current = path.join(current, part);
-    if (missing) continue;
+    if (missing > 0) {
+      missing += 1;
+      continue;
+    }
     let stat: fs.Stats;
     try {
       stat = fs.lstatSync(current);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ELOOP') return null;
-      missing = true;
+      missing = 1;
       continue;
     }
     if (!stat.isSymbolicLink()) continue;
@@ -86,6 +93,13 @@ function physicalPath(base: string, relative: string): string | null {
   return current;
 }
 
+// Inside `parent` both where the OS lands, walking each part, and where consumers land after normalizing the path
+// as text (configured repository paths are normalized before use), each with symbolic links resolved.
+function resolvesInside(parent: string, base: string, relative: string) {
+  const physical = physicalPath(base, relative);
+  return physical !== null && contains(parent, physical) && contains(parent, canonicalPath(path.resolve(base, relative)));
+}
+
 function contains(parent: string, child: string) {
   const relative = path.relative(parent, child);
   return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
@@ -96,8 +110,7 @@ function contains(parent: string, child: string) {
 export function insideWorkspace(workspace: string, repositoryPath: string) {
   const root = path.resolve(workspace);
   const target = path.resolve(root, repositoryPath);
-  const physical = physicalPath(root, repositoryPath);
-  return contains(root, target) && physical !== null && contains(canonicalPath(root), physical);
+  return contains(root, target) && resolvesInside(canonicalPath(root), root, repositoryPath);
 }
 
 // The git repository that holds a workspace-relative path: the nearest ancestor with `.git`, up to `root`, or null
@@ -114,8 +127,7 @@ export function owningGitRoot(root: string, relative: string): string | null {
 // symlink as its target path, so a reviewer of that repository cannot open a file it points to elsewhere.
 export function resolvesInsideOwningRepository(root: string, relative: string) {
   const owner = owningGitRoot(root, relative) ?? path.resolve(root);
-  const physical = physicalPath(root, relative);
-  return physical !== null && contains(canonicalPath(owner), physical);
+  return resolvesInside(canonicalPath(owner), root, relative);
 }
 
 // Usable entries: a valid name and a path inside the workspace; the first entry wins on a duplicate name or path

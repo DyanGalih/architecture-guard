@@ -5128,6 +5128,23 @@ test('the shared workspace guard follows symlinks before ".." and rejects links 
   for (const inside of ['app/../app/sub', 'app/./sub', 'not-created/yet', 'app/new/../sub']) {
     assert.equal(insideWorkspace(cwd, inside), true, `${inside} stays inside the workspace`);
   }
+
+  // A walk that lands inside is not enough when consumers normalize the path as text first.
+  fs.mkdirSync(path.join(cwd, 'nested/child'), { recursive: true });
+  fs.mkdirSync(path.join(cwd, 'nested/app'), { recursive: true });
+  fs.mkdirSync(path.join(outside, 'app'), { recursive: true });
+  fs.symlinkSync(path.join(cwd, 'nested/child'), path.join(cwd, 'inner-hop'), 'dir');
+  fs.symlinkSync(path.join(outside, 'app'), path.join(cwd, 'app-link'), 'dir');
+  fs.symlinkSync(path.join(outside, 'child'), path.join(cwd, 'linked'), 'dir');
+  for (const escaping of ['inner-hop/../app-link', 'new/../linked', 'new/deeper/../../linked']) {
+    assert.equal(insideWorkspace(cwd, escaping), false, `${escaping} must be outside the workspace`);
+  }
+  assert.equal(insideWorkspace(cwd, 'inner-hop/../app'), true, 'a walk through a link that stays inside is accepted');
+  if (process.platform !== 'win32') {
+    fs.writeFileSync(path.join(outside, 'items.json'), '[]');
+    fs.symlinkSync(path.join(outside, 'items.json'), path.join(cwd, 'safe\\items.json'));
+    assert.equal(insideWorkspace(cwd, path.join(cwd, 'safe\\items.json')), false, 'a backslash is part of a POSIX filename, not a separator');
+  }
 });
 
 test('ag-test-guide writes a traced manual checklist only for criteria automated tests cannot cover', () => {
