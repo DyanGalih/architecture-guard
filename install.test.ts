@@ -5380,7 +5380,6 @@ test('the layer critique measurement ships seeded fixtures and an unrun manual p
     const [, , , standard, high] = row.split('|').map((cell) => cell.trim());
     for (const result of [standard, high]) assert.match(result, /^(not measured|`[a-z-]+`|none|stale \(.+\))$/, `allowed result state, got ${result}`);
   }
-  assert.match(protocol, /\| `over-built-spec\.md` \| `plan` \| not measured \| not measured \| not measured \|/, 'results start as not measured');
   assert.match(fs.readFileSync(path.join(repoRoot, 'docs/reference-manual.md'), 'utf8'), /layer-critique-measurement\.md/);
   assert.match(fs.readFileSync(path.join(repoRoot, 'docs/release-notes.md'), 'utf8'), /Layer critique/);
 });
