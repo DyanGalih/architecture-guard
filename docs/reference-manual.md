@@ -198,6 +198,10 @@ Paths proposed for creation are checked for name collisions, not reported missin
 
 `templates/backlog_queue_check.md` runs in discover, workflow, spec, and team delivery when they start new work. It reads `.architecture-guard/queue.yml` from the main checkout (also from a worktree), and when a backlog run is unfinished it offers **Add to queue**, **Run directly**, or **Resume backlog first** with a recommendation based on overlap with the queued groups.
 
+### Evidence-first fixes
+
+`templates/evidence_first.md` applies to every governed change with a bug or performance item. Tasks start with a test that fails for the bug's stated cause, or a baseline that records a measurement and a checksum of the result. Implementation does not start the fix until that evidence is recorded, and verification captures it again and compares. A measurement that cannot be taken locally is labelled `not measured` and handed off as manual capture steps. A one-line fix covered by an existing test is exempt when the task list names that test.
+
 ### Ponytail Core
 
 All commands load `templates/ponytail_core.md`. The contract applies an ordered YAGNI-to-minimum-code ladder, requires root-cause caller tracing, preserves a correctness and safety floor, requires a runnable check for non-trivial logic, and requires a recommendation on every Open Question. Framework presets add vocabulary but cannot require a layer or dependency without repository evidence.
