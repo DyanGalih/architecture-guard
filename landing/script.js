@@ -87,7 +87,7 @@ fetch('https://api.github.com/repos/DyanGalih/architecture-guard')
 const stepDetails = {
     1: {
         title: "1. Discover & Backlog Shaping",
-        desc: "Brainstorm features with Flash-Mem historical context and Jira/Beads story scope. Architecture Guard warns on architectural drift early and decomposes multi-item initiatives into clean backlog items."
+        desc: "Brainstorm features with optional Flash-Mem historical context and Jira/Beads story scope. Architecture Guard warns on architectural drift early and decomposes multi-item initiatives into clean backlog items."
     },
     2: {
         title: "2. Specification & Premise Grounding",
@@ -99,15 +99,15 @@ const stepDetails = {
     },
     4: {
         title: "4. Multi-Agent Implementation & E2E",
-        desc: "Execute tasks safely with Claude Code Teammates, Antigravity Subagents, OpenCode Parallel Subagents, or Codex sessions within strict file ownership envelopes. Validate user journeys with Playwright E2E tests."
+        desc: "Execute tasks with Claude Code Teammates, Antigravity Subagents, OpenCode Parallel Subagents, or Codex sessions when the host exposes the required capabilities and restrictions. Validate user journeys with Playwright E2E tests."
     },
     5: {
         title: "5. Deep Verification & Change Checks",
         desc: "Automated checks against base branches: Consumer Inventory (catching unlisted writers), Artifact Self-Consistency, SonarLint cognitive checks, and Repository Hygiene."
     },
     6: {
-        title: "6. Autonomous PR Queue & Multi-Forge Delivery",
-        desc: "Deploy via ag-pr-queue across GitHub, GitLab, Bitbucket, or Azure DevOps. Automatically triage feedback threads and run code reviews in isolated worktrees with batched human gates."
+        title: "6. Approval-Gated PR Queue & Multi-Forge Delivery",
+        desc: "Use ag-pr-queue across supported GitHub, GitLab, Bitbucket, or Azure DevOps adapters. Triage feedback threads and prepare code reviews in isolated worktrees with batched human gates; posting, pushing, and approval remain explicit choices."
     }
 };
 
