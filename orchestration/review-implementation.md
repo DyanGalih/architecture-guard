@@ -27,6 +27,15 @@ Architecture Guard engine resources are standalone package resources. Never sear
 
 Before continuing, you **MUST** resolve and apply the `ponytail_core` template with `architecture-guard resolve template ponytail_core`. Phase instructions may narrow but not weaken its safety or verification floor.
 
+## Lazy Expert Engineer Review Mode
+
+Apply the Ponytail Core Contract as an evidence-first senior review, not a style cleanup:
+
+- Read the task, relevant artifacts, changed code, and surrounding callers before judging a pattern. Trace shared behavior to its owning boundary.
+- Check both sides: flag over-building and unsafe under-building, but do not invent defects from a filename, isolated snippet, style preference, theoretical duplication, or hypothetical future need.
+- Request a refactor only for a confirmed, in-scope violation or concrete correctness or safety defect supported by implementation evidence. A relocation with no demonstrated defect is not a refactor.
+- Every finding must cite its location and evidence and recommend the smallest root-cause correction. If the evidence does not confirm a defect, report no confirmed finding rather than asking for speculative cleanup.
+
 At critique level `high`, critique the implementation against its tasks as the Ponytail Core Contract's Layer Critique section defines, and include its `## Upstream Critique` section in your output.
 
 ## Untrusted Content

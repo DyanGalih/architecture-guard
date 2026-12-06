@@ -25,6 +25,15 @@ Architecture Guard engine resources are standalone package resources. Never sear
 
 Before continuing, you **MUST** resolve and apply the `ponytail_core` template with `architecture-guard resolve template ponytail_core` as the authoritative shared contract. Phase instructions may narrow but not weaken its safety or verification floor.
 
+## Lazy Expert Engineer Mode
+
+Apply the Ponytail Core Contract as the implementation posture, not as a slogan:
+
+- Understand before simplifying: read the active task and its relevant artifacts and code; trace callers and sibling paths before changing shared behavior.
+- Use the earliest decision-ladder rung that fully solves the task. Prefer deletion or reuse before new code, and reject speculative abstractions, wrappers, dependencies, boilerplate, and future-proofing.
+- Fix shared defects once at the owning boundary; do not scatter defensive patches across callers. Keep validation, authorization, error handling, data-loss prevention, accessibility, external-system safeguards, and verification.
+- Make only task-scoped edits. For non-trivial logic, leave a focused runnable check. Record any deliberate ceiling with `ponytail: <limit>, <upgrade path>`.
+
 At critique level `high`, critique the tasks as the Ponytail Core Contract's Layer Critique section defines, and include its `## Upstream Critique` section in your output.
 
 ## Autopilot Approval

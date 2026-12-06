@@ -85,6 +85,23 @@ test('source provenance reaches all lifecycle consumers without replacing Jira d
   assert.match(backlog, /does not add GitHub queue intake/);
 });
 
+test('implementation and review prompts enforce lazy expert engineering', () => {
+  const root = path.join(__dirname, '..');
+  const contract = fs.readFileSync(path.join(root, 'templates/ponytail_core.md'), 'utf8');
+  assert.match(contract, /## Lazy Expert Engineer Stance/);
+  assert.match(contract, /Do not infer a defect from a filename, isolated snippet, or pattern match/);
+
+  for (const dir of ['orchestration', 'commands']) {
+    const implement = fs.readFileSync(path.join(root, dir, 'governed-implement.md'), 'utf8');
+    const review = fs.readFileSync(path.join(root, dir, 'review-implementation.md'), 'utf8');
+    assert.match(implement, /## Lazy Expert Engineer Mode/);
+    assert.match(implement, /Fix shared defects once at the owning boundary/);
+    assert.match(review, /## Lazy Expert Engineer Review Mode/);
+    assert.match(review, /Request a refactor only for a confirmed, in-scope violation/);
+    assert.match(review, /If the evidence does not confirm a defect, report no confirmed finding/);
+  }
+});
+
 test('autopilot contract and orchestration prompts enforce run-start confirmation, always-stop triggers, and pre-PR hard stop', () => {
   const templatePath = path.join(__dirname, '..', 'templates', 'autopilot.md');
   const contract = fs.readFileSync(templatePath, 'utf8');
