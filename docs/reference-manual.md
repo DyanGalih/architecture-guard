@@ -2,6 +2,8 @@
 
 This document collects setup, commands, installation, and validation details.
 
+Capability status is explicit throughout the manual: the governance core is **Current**; host execution and forge operations are **Conditional**; Flash-Mem and Security Review are **Optional companion** integrations; host-specific team execution may be **Beta/experimental**; and unsupported autonomy or unverified enforcement is not promised.
+
 ## Prerequisites
 
 Architecture Guard depends on architecture standards.
@@ -283,11 +285,11 @@ specify extension add architecture-guard
 
 ### From a Release Artifact (ZIP)
 
-These examples use the `v3.12.0` release tag.
+These examples use the `v3.13.0` release tag.
 
 ```text
 specify extension add architecture-guard --from \
-  https://github.com/DyanGalih/architecture-guard/archive/refs/tags/v3.12.0.zip
+  https://github.com/DyanGalih/architecture-guard/archive/refs/tags/v3.13.0.zip
 ```
 
 ### Global Preset Usage
@@ -303,7 +305,7 @@ If you manage multiple projects using the same framework (e.g., Laravel), you ca
 
 ```bash
 specify extension add architecture-guard --from \
-  https://github.com/DyanGalih/architecture-guard/archive/refs/tags/v3.12.0.zip
+  https://github.com/DyanGalih/architecture-guard/archive/refs/tags/v3.13.0.zip
 ```
 
 ### From a Local Developer Artifact
@@ -316,7 +318,7 @@ specify extension add architecture-guard --dev /path/to/architecture-guard
 
 ```text
 specify extension add architecture-guard --from \
-  https://github.com/DyanGalih/architecture-guard/archive/refs/tags/v3.12.0.zip
+  https://github.com/DyanGalih/architecture-guard/archive/refs/tags/v3.13.0.zip
 ```
 
 ## Source provenance

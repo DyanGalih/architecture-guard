@@ -4,7 +4,7 @@ This document explains what Architecture Guard is and why it exists.
 
 ## What Is This?
 
-Architecture Guard is a modular, technology-agnostic **SDD Tools Orchestration layer** for AI-assisted development across **OpenSpec**, **Spec Kit**, and generic Markdown workflows. It helps AI agents follow the architectural rules you define and keeps those rules visible across the entire delivery lifecycle.
+Architecture Guard is a modular, technology-agnostic **engineering orchestration and governance layer** for AI coding agents using spec-driven workflows across **OpenSpec**, **Spec Kit**, and generic Markdown workflows. It coordinates governed delivery, independent review passes, bounded feedback loops, and configurable human oversight while helping agents follow the architectural rules you define.
 
 It reviews specifications, plans, task lists, and implementations against your project's architecture standards and turns the results into:
 
@@ -15,6 +15,8 @@ It reviews specifications, plans, task lists, and implementations against your p
 - incremental migration guidance
 
 The goal is to make architecture part of the workflow instead of something you only check at review time.
+
+Core architecture governance is current and bundled. Multi-agent execution, forge operations, and external Security Review are conditional on host capabilities, project configuration, or a separately installed callable companion; unavailable optional checks remain degraded rather than passing silently.
 
 See the Quick Start in the README for the brownfield and greenfield entrypoints.
 If you are specifically cleaning up duplicated logic, follow the [DRY Cleanup Guide](dry-cleanup.md) after the brownfield mapping pass.
@@ -39,8 +41,8 @@ Architecture Guard stands out because it combines a few practical capabilities i
 - **Brownfield Discovery + Verification:** Maps the current codebase, surfaces architectural drift early, and confirms approved refactors actually made it into the final work.
 - **Repository Hygiene Guard:** Automatically detects stray `*-copy.ts` drafts, orphaned code, and debug artifacts before they hit your main branch. [Learn more →](repository-hygiene.md)
 - **SonarLint Code Quality Bundle:** Evaluates 37 architecture-relevant rules across Java, JavaScript, TypeScript, Python, and PHP (derived from [SonarSource](https://rules.sonarsource.com)) to detect cognitive/cyclomatic complexity, oversized functions/classes, coupling, and loose boundary casts. [Sonar rules →](../sonar-rules/README.md)
-- **Multi-Host Parallel Agent Teams:** Coordinates specialist subagents across Claude Code, OpenAI Codex, Google Antigravity (`agy`), and OpenCode with tiered workspace isolation (`share` or per-role Git worktrees). [Team roles →](standalone-usage.md#team-roles)
-- **Backlog & Pull-Request Queues:** Delivers prioritized work items from Jira, [Beads (`bd`)](https://github.com/steveyegge/beads), or `.architecture-guard/backlog.yml` (`ag-governed-backlog`) and orchestrates PR reviews and feedback triage across GitHub, GitLab, Bitbucket, and Azure DevOps (`ag-pr-queue`). [Workflows →](workflows.md)
+- **Multi-Host Agent Teams (Conditional; Beta/experimental execution):** Coordinates specialist subagents across Claude Code, OpenAI Codex, Google Antigravity (`agy`), and OpenCode with tiered workspace isolation (`share` or per-role Git worktrees) when the host exposes the required capabilities and restrictions. [Team roles →](standalone-usage.md#team-roles)
+- **Approval-Gated Backlog & Pull-Request Queues:** Delivers prioritized work items from Jira, [Beads (`bd`)](https://github.com/steveyegge/beads), or `.architecture-guard/backlog.yml` (`ag-governed-backlog`) and prepares PR reviews and feedback triage across supported GitHub, GitLab, Bitbucket, and Azure DevOps adapters (`ag-pr-queue`). [Workflows →](workflows.md)
 
 ## The Problem It Solves
 

@@ -1,6 +1,6 @@
 # Workflows
 
-This document covers the governed discovery, specification, planning, task, implementation, and pull-request flows used by Architecture Guard.
+This document covers the governed discovery, specification, planning, task, implementation, and pull-request flows used by Architecture Guard. Core architecture governance and approval gates are current; host execution, forge actions, memory, and Security Review are conditional or optional integrations and must be reported as unavailable when their capabilities cannot be called.
 
 ## Suggested Governed Delivery Workflow
 
@@ -50,7 +50,7 @@ The check only reads the queue; it never edits `queue.yml`, and `ag-governed-bac
 
 ## Governed Specification Workflow
 
-Architecture Guard can orchestrate specification workflows across `flash-mem`, Security Review, and Architecture Guard validation when companion extensions are installed.
+Architecture Guard can orchestrate specification workflows across `flash-mem`, optional Security Review, and Architecture Guard validation when companion extensions are installed and callable.
 
 The orchestrated workflow is:
 
@@ -69,7 +69,7 @@ The orchestrated workflow is:
 
 ## Governed Planning Workflow
 
-Architecture Guard can orchestrate planning workflows across `flash-mem`, Security Review, and Architecture Guard validation when companion extensions are installed.
+Architecture Guard can orchestrate planning workflows across `flash-mem`, optional Security Review, and Architecture Guard validation when companion extensions are installed and callable.
 
 The orchestrated workflow is:
 
@@ -110,6 +110,8 @@ memory synthesis -> implement (with Ponytail pragmatism) -> security review -> a
 ```
 
 > Companion extensions are optional. Architecture Guard degrades gracefully and does not require `flash-mem` or Security Review to function. It orchestrates workflows only when companion artifacts or extensions are available.
+
+Automated feedback loops are bounded review-and-repair loops, not unrestricted autonomy. Human gates remain required for approved artifacts, implementation evidence, external synchronization, publishing, pushing, posting, approval, and other protected effects.
 
 ## End-to-End Delivery Lifecycles
 

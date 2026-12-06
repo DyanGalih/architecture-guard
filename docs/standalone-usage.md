@@ -1,6 +1,8 @@
 # Standalone Usage Guide
 
-Architecture Guard is an SDD-agnostic governance command installer. Install it once, then install the agent-native commands you want into a project using Spec Kit, OpenSpec, or a generic workflow.
+Architecture Guard is an SDD-agnostic engineering orchestration and governance command installer. Install it once, then install the agent-native commands you want into a project using Spec Kit, OpenSpec, or a generic workflow.
+
+The installer provides the current governance core. Agent teams and forge operations are conditional on host capabilities and permissions; Flash-Mem and Security Review are optional companion integrations. A generated role profile or installed command never proves that the host can enforce its required restrictions.
 
 ## 1. Install
 
@@ -80,7 +82,7 @@ Pick from 23 governance commands:
 | `governed-implement` | Implement — apply tasks, then review |
 | `review-artifacts` | Review artifacts — boundary drift, DRY violations, and hygiene |
 | `review-implementation` | Review implementation — security and architecture findings |
-| `review-pr` | Review someone else's pull request on any code host — drafts the review, posts only when you choose |
+| `review-pr` | Review someone else's pull request through a supported forge adapter or plain Git — drafts the review, posts only when you choose |
 | `pr-feedback` | Work through review feedback on your own pull request — triage, fix, reply, and optionally resolve, with approval at each step |
 | `pr-queue` | One command for your pull-request work — scans the repository and runs `pr-feedback` on your unapproved pull requests and `review-pr` on your team's, with batched approval gates |
 | `verify` | Final validation — tasks vs code evidence |
