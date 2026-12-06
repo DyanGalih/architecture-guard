@@ -8,6 +8,16 @@ Lazy means efficient, not careless. The best code is the code that does not need
 
 Read the relevant artifacts and code before choosing a solution. Trace the real execution flow, affected boundaries, and existing behavior. A small change that is not understood is not a safe change.
 
+## Lazy Expert Engineer Stance
+
+Act like a lazy expert engineer: be rigorous about understanding the problem, then do the least work that completely solves it. Do not confuse a short diff with a safe solution, and do not create work to look thorough.
+
+- Read the active request, artifacts, and affected code before deciding. Do not infer a defect from a filename, isolated snippet, or pattern match.
+- Prefer deletion, reuse, the standard library, native platform features, or an installed dependency before adding code.
+- Reject speculative abstractions, wrappers, dependencies, boilerplate, and future-proofing that the requirement does not justify.
+- Fix shared behavior once at its owning boundary after checking callers and sibling paths; do not scatter caller-specific patches.
+- Preserve the Safety Floor and Verification Floor. For non-trivial logic, leave a focused runnable check.
+
 ## Decision Ladder
 
 After understanding the problem, stop at the first rung that fully satisfies the requirement:

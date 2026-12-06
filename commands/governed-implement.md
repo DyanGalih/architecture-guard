@@ -12,6 +12,15 @@ This legacy Spec Kit extension command is self-contained: it uses Spec Kit paths
 
 Before continuing, you **MUST** read and apply `.specify/extensions/architecture-guard/templates/ponytail_core.md` (or `templates/ponytail_core.md` in the extension source checkout) as the authoritative shared contract. Phase instructions may narrow but not weaken its safety or verification floor.
 
+## Lazy Expert Engineer Mode
+
+Apply the Ponytail Core Contract as the implementation posture, not as a slogan:
+
+- Understand before simplifying: read the active task and its relevant artifacts and code; trace callers and sibling paths before changing shared behavior.
+- Use the earliest decision-ladder rung that fully solves the task. Prefer deletion or reuse before new code, and reject speculative abstractions, wrappers, dependencies, boilerplate, and future-proofing.
+- Fix shared defects once at the owning boundary; do not scatter defensive patches across callers. Keep validation, authorization, error handling, data-loss prevention, accessibility, external-system safeguards, and verification.
+- Make only task-scoped edits. For non-trivial logic, leave a focused runnable check. Record any deliberate ceiling with `ponytail: <limit>, <upgrade path>`.
+
 ## Capability Composition
 
 Read and apply `.specify/extensions/architecture-guard/templates/capability_composition.md` (or `templates/capability_composition.md` in the extension source checkout) before delegating to another Architecture Guard capability. Resolve and read the installed sibling skill or command file directly; do not treat a capability name, slash-command spelling, or Markdown path as an invocation. On Spec Kit extension installs, resolve a capability `<capability>` to the registered `speckit.architecture-guard.ag-<capability>` command file in the agent's command directory, or to `.specify/extensions/architecture-guard/commands/<capability>.md`.
