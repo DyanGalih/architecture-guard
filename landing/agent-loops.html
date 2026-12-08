@@ -584,6 +584,29 @@
         </section>
 
         <!-- 10. HISTORY & EVOLUTION -->
+        <section id="agent-teams" class="space-y-6 scroll-mt-24">
+            <div class="space-y-2">
+                <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">9.5. Governed Agent Teams &amp; Workspace Isolation</h2>
+                <p class="text-slate-600 dark:text-slate-400 max-w-3xl leading-relaxed">
+                    When enabled (<code>agent_teams.activation: auto</code> or explicit selection) and supported by the host harness, Architecture Guard coordinates specialist roles across isolated workspaces while keeping human approval gates in the lead session.
+                </p>
+            </div>
+            <div class="grid md:grid-cols-3 gap-6 text-xs sm:text-sm">
+                <div class="glass-card rounded-2xl p-6 space-y-2">
+                    <div class="font-bold text-slate-900 dark:text-white">Adaptive Execution Modes</div>
+                    <p class="text-slate-600 dark:text-slate-400">Supports sequential fallback (default), read-only reviewer subagents (<code>analyst_reviewer</code>, <code>code_reviewer</code>), and parallel writer roles (<code>[BE]</code>, <code>[FE]</code>, <code>[TEST]</code>, <code>[E2E]</code>).</p>
+                </div>
+                <div class="glass-card rounded-2xl p-6 space-y-2">
+                    <div class="font-bold text-slate-900 dark:text-white">Tiered Workspace Isolation</div>
+                    <p class="text-slate-600 dark:text-slate-400">Uses host-native workspace sharing (e.g., Antigravity <code>share</code>), falling back to per-role Git worktrees (<code>.git/ag-worktrees/agteam-&lt;role&gt;</code>) in the owning repository, or disjoint in-place edits.</p>
+                </div>
+                <div class="glass-card rounded-2xl p-6 space-y-2">
+                    <div class="font-bold text-slate-900 dark:text-white">Verification Boundary</div>
+                    <p class="text-slate-600 dark:text-slate-400">Custom role integration spans <strong>4 of 35</strong> harnesses (Claude Code, Codex, Antigravity, OpenCode). Automated tests verify role/config generation; <strong>0/35</strong> harnesses have live end-to-end AG workflow runtime verification.</p>
+                </div>
+            </div>
+        </section>
+
         <section id="history" class="space-y-6 scroll-mt-24">
             <div class="space-y-2">
                 <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">10. When Agent Loops Were Introduced</h2>
