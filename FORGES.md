@@ -98,3 +98,7 @@ The installer validates the forge before writing anything and lists every missin
 - Review and reply text is never interpolated into a shell command: forge adapters write it to a temporary file outside the repository, pass the file to the CLI (`--input`, `-F field=@file`, `--body @file`, `--data-binary @file`), and delete it afterwards. Custom forges should do the same.
 - Branch, ref, and repository names from pull-request metadata or user input are validated against a strict pattern (letters, digits, `.`, `_`, `/`, `-`, with no part starting with `-` or `.`; the generic forge also allows `~` and `^` for revisions) before any command uses them, because git accepts names containing quotes, `;`, `$`, and backticks, single-quoted, and passed to `git fetch` only as full refspecs (starting with `+` or `refs/`), so a hostile name cannot become a git option or shell syntax. Custom forges must do the same.
 - On GitLab, reviews are posted as draft notes published one by one; the skill stops if you already have pending draft notes on the merge request, because GitLab's bulk publish would post them too.
+
+
+## Related Guides
+- [Pull Request Engineering & Queue Governance](docs/pull-request-engineering.md) (`ag-pr-queue`, `ag-review-pr`, `ag-pr-feedback`, and `architecture-guard pr`)

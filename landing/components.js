@@ -56,7 +56,7 @@
                 <a href="engineering-intelligence.html" class="${navClass(page === 'engineering-intelligence')}"${page === 'engineering-intelligence' ? ' aria-current="page"' : ''}>Intelligence</a>
                 <a href="governance-delivery.html" class="${navClass(page === 'governance-delivery')}"${page === 'governance-delivery' ? ' aria-current="page"' : ''}>Governance</a>
                 <a href="engineering-assurance.html" class="${navClass(page === 'engineering-assurance')}"${page === 'engineering-assurance' ? ' aria-current="page"' : ''}>Assurance</a>
-                <a href="${homePrefix}#ecosystem" class="${navClass(false)}">Hosts</a>
+                <a href="ecosystem.html" class="${navClass(page === 'ecosystem')}"${page === 'ecosystem' ? ' aria-current="page"' : ''}>Ecosystem</a>
                 <a href="${docsHref}"${docsClick} class="${navClass(false)}">Docs</a>
             </nav>
 
@@ -96,7 +96,7 @@
             <a href="engineering-intelligence.html" class="${mobileNavClass(page === 'engineering-intelligence')}"${page === 'engineering-intelligence' ? ' aria-current="page"' : ''}>Intelligence</a>
             <a href="governance-delivery.html" class="${mobileNavClass(page === 'governance-delivery')}"${page === 'governance-delivery' ? ' aria-current="page"' : ''}>Governance &amp; Delivery</a>
             <a href="engineering-assurance.html" class="${mobileNavClass(page === 'engineering-assurance')}"${page === 'engineering-assurance' ? ' aria-current="page"' : ''}>Assurance &amp; PRs</a>
-            <a href="${homePrefix}#ecosystem" class="${mobileNavClass(false)}">Agent Hosts</a>
+            <a href="ecosystem.html" class="${mobileNavClass(page === 'ecosystem')}"${page === 'ecosystem' ? ' aria-current="page"' : ''}>Ecosystem</a>
             <a href="${docsHref}"${docsClick} class="${mobileNavClass(false)}">Documentation</a>
 
             <div class="pt-4 flex flex-col gap-3">

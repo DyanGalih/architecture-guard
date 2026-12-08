@@ -341,3 +341,14 @@ Source Alignment reports each source's retrieval, baseline, mappings, findings a
 Verification uses `Verified`, `Partial`, `Missing`, `Contradicted`, or `Not Applicable` for approved criteria, with code/test evidence or explicit gaps; Not Applicable needs an approved rationale. Latest-source drift stays separate from approved-baseline delivery. Only explicit project policy requiring source access at the applicable gate makes unavailable access blocking. No new sync configuration key is required.
 
 Retrieval uses registered exact-target GitHub/Jira read capabilities or contained local paths, including symlink checks; unsupported providers retain references with unavailable coverage. No arbitrary URL fallback, token request, embedded command execution, tracker write, or automatic scope expansion is authorized. These prompts establish workflow obligations; they do not implement a provider client or guarantee live provider availability.
+
+
+---
+
+## Additional Operational Guides & Configuration Notes
+
+- **Related Guides**: [Pull Request Engineering](pull-request-engineering.md) · [Engineering Assurance](engineering-assurance.md) · [Engineering Intelligence](engineering-intelligence.md) · [Standalone Usage](standalone-usage.md)
+- **Critique Level (`critique.level: high`)**: Configured in `.architecture-guard/config.yml`; runs one upstream artifact critique pass per SDLC layer (`## Upstream Critique`), halting at human gates on `over-building` or `unsafe gap` findings.
+- **GitHub PR Helper (`architecture-guard pr`)**: Subcommands `threads`, `reply --thread <id> --file <path>`, `resolve --thread <id>`, and `comment <number> --file <path>` wrap GitHub GraphQL/REST safely without passing body text inline on the shell.
+- **Multi-Repository Symlink Containment**: Configured `repositories` in `.architecture-guard/config.yml` resolve strictly inside the workspace root. `archive` rejects symlinked source/destination/changes paths escaping the repository, `resolve` rejects traversal and symlinked resource files escaping their owning root (though a symlinked local template override directory itself can still resolve outside), and `hygiene` checks owning-repository containment for cited governance documents rather than every scanned file.
+- **Distribution Boundary**: The npm package (`package.json`) is the authoritative CLI distribution; `extension.yml` provides legacy SpecKit extension metadata and does not govern standalone CLI resolution.
