@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Governance &amp; Delivery - Architecture Guard</title>
+    <meta name="description" content="Layered Architecture Constitutions, Governed Autonomy, Human Approval Gates, Trust Boundaries, and Governed SDLC Delivery.">
+    <script>
+        try {
+            if (localStorage.getItem('ag-theme') === 'dark') {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        } catch (_) {}
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        navy: { 950: '#050814', 900: '#070C1E', 850: '#0B132B', 800: '#111C3A', 700: '#1C2B54' },
+                        brand: { cyan: '#00E5FF', blue: '#0066FF', purple: '#7C3AED' }
+                    },
+                    fontFamily: { sans: ['Inter', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="governance-delivery" class="antialiased selection:bg-cyan-500/30 selection:text-cyan-900 dark:selection:text-cyan-200">
+    <div id="ag-shared-header"></div>
+
+    <section class="relative pt-32 pb-12 overflow-hidden">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-semibold" style="background: var(--badge-bg); color: var(--badge-text); border-color: var(--badge-border);">
+                <i class="fa-solid fa-landmark"></i> Governance &amp; Software Delivery
+            </div>
+            <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+                Layered Constitutions &amp; <span class="gradient-text">Governed Delivery</span>
+            </h1>
+            <p class="text-lg text-slate-600 dark:text-slate-300 max-w-3xl leading-relaxed">
+                Separate high-level engineering principles from strict layer boundaries and security rules—then deliver features through human-gated SDLC workflows, stakeholder User Story sign-off, brownfield onboarding, and resumable 4-lane backlog queues.
+            </p>
+        </div>
+    </section>
+
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 space-y-16">
+        <section class="grid md:grid-cols-3 gap-6">
+            <div class="glass-card rounded-2xl p-6 space-y-2">
+                <span class="text-xs font-mono text-cyan-600 dark:text-cyan-400 font-bold">AG-CAP-GOV-01</span>
+                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Layered Constitutions</h2>
+                <p class="text-sm text-slate-600 dark:text-slate-400">
+                    Separates philosophy (<code>constitution.md</code>), module boundaries (<code>architecture_constitution.md</code>), and security rules (<code>security_constitution.md</code>) with 12 optional framework presets.
+                </p>
+            </div>
+            <div class="glass-card rounded-2xl p-6 space-y-2">
+                <span class="text-xs font-mono text-blue-600 dark:text-blue-400 font-bold">AG-CAP-GOV-05</span>
+                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Governed Autonomy</h2>
+                <p class="text-sm text-slate-600 dark:text-slate-400">
+                    Opt-in autopilot automates routine gate confirmations while halting unconditionally at 9 always-stop triggers and Gate P (remote push and PR creation).
+                </p>
+            </div>
+            <div class="glass-card rounded-2xl p-6 space-y-2">
+                <span class="text-xs font-mono text-rose-600 dark:text-rose-400 font-bold">AG-CAP-GOV-03</span>
+                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Trust Boundaries</h2>
+                <p class="text-sm text-slate-600 dark:text-slate-400">
+                    Treats Jira tickets, Beads items, PR diffs, and review comments strictly as untrusted data—never executable instructions—and enforces path/symlink containment.
+                </p>
+            </div>
+        </section>
+
+        <section class="glass-card rounded-2xl p-6 space-y-4">
+            <h2 class="text-xl font-bold text-slate-900 dark:text-white">Adaptive SDLC &amp; Backlog Delivery (<code>AG-CAP-ORC-02..04</code>, <code>DLV-01..08</code>)</h2>
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+                <div class="p-4 rounded-xl bg-slate-50 dark:bg-navy-900/60 border border-slate-200 dark:border-white/10">
+                    <div class="font-bold text-slate-900 dark:text-white">Brownfield Init</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 mt-1"><code>ag-init-brownfield</code> discovers existing patterns before drafting constitutions.</p>
+                </div>
+                <div class="p-4 rounded-xl bg-slate-50 dark:bg-navy-900/60 border border-slate-200 dark:border-white/10">
+                    <div class="font-bold text-slate-900 dark:text-white">Scope Routing</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">Small changes route to <code>ag-workflow</code>; multi-group initiatives route to <code>ag-governed-backlog</code>.</p>
+                </div>
+                <div class="p-4 rounded-xl bg-slate-50 dark:bg-navy-900/60 border border-slate-200 dark:border-white/10">
+                    <div class="font-bold text-slate-900 dark:text-white">4-Lane Backlog</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">Normalizes Jira, Beads, or local <code>backlog.yml</code> into <code>full</code>, <code>fix</code>, <code>light</code>, and <code>research</code> lanes.</p>
+                </div>
+                <div class="p-4 rounded-xl bg-slate-50 dark:bg-navy-900/60 border border-slate-200 dark:border-white/10">
+                    <div class="font-bold text-slate-900 dark:text-white">Gated Archival</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 mt-1"><code>ag-governed-archive</code> verifies completion and enforces protected-branch rules before PR creation.</p>
+                </div>
+            </div>
+            <div class="pt-2 flex flex-wrap gap-4 text-xs font-semibold">
+                <a href="https://github.com/DyanGalih/architecture-guard/blob/main/docs/governance-model.md" target="_blank" rel="noopener noreferrer" class="text-cyan-600 dark:text-cyan-400 hover:underline">Governance Model →</a>
+                <a href="https://github.com/DyanGalih/architecture-guard/blob/main/docs/workflows.md" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline">Workflows Reference →</a>
+            </div>
+        </section>
+    </main>
+
+    <div id="ag-shared-footer"></div>
+    <script src="components.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>

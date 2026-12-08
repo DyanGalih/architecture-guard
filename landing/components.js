@@ -50,14 +50,13 @@
                 </div>
             </a>
 
-            <nav class="hidden lg:flex items-center gap-7 text-sm font-medium text-slate-600 dark:text-slate-300" aria-label="Primary Navigation">
+            <nav class="hidden lg:flex items-center gap-5 text-sm font-medium text-slate-600 dark:text-slate-300" aria-label="Primary Navigation">
                 <a href="${homePrefix}#overview" class="${navClass(false)}">Overview</a>
-                <a href="${homePrefix}#flagship" class="${navClass(false)}">Flagship Skills</a>
-                <a href="${homePrefix}#pipeline" class="${navClass(false)}">Pipeline</a>
                 <a href="agent-loops.html" class="${navClass(page === 'agent-loops')}"${page === 'agent-loops' ? ' aria-current="page"' : ''}>Agent Loops</a>
-                <a href="${homePrefix}#how-to-use" class="${navClass(false)}">How to Use</a>
-                <a href="${homePrefix}#ecosystem" class="${navClass(false)}">Agent Hosts</a>
-                <a href="${homePrefix}#credits" class="${navClass(false)}">Credits</a>
+                <a href="engineering-intelligence.html" class="${navClass(page === 'engineering-intelligence')}"${page === 'engineering-intelligence' ? ' aria-current="page"' : ''}>Intelligence</a>
+                <a href="governance-delivery.html" class="${navClass(page === 'governance-delivery')}"${page === 'governance-delivery' ? ' aria-current="page"' : ''}>Governance</a>
+                <a href="engineering-assurance.html" class="${navClass(page === 'engineering-assurance')}"${page === 'engineering-assurance' ? ' aria-current="page"' : ''}>Assurance</a>
+                <a href="${homePrefix}#ecosystem" class="${navClass(false)}">Hosts</a>
                 <a href="${docsHref}"${docsClick} class="${navClass(false)}">Docs</a>
             </nav>
 
@@ -93,12 +92,11 @@
 
         <div id="mobile-menu" class="hidden lg:hidden glass-card border-t border-slate-200 dark:border-white/10 px-4 pt-3 pb-6 space-y-3">
             <a href="${homePrefix}#overview" class="${mobileNavClass(false)}">Overview</a>
-            <a href="${homePrefix}#flagship" class="${mobileNavClass(false)}">Flagship Skills</a>
-            <a href="${homePrefix}#pipeline" class="${mobileNavClass(false)}">Pipeline Graph</a>
             <a href="agent-loops.html" class="${mobileNavClass(page === 'agent-loops')}"${page === 'agent-loops' ? ' aria-current="page"' : ''}>Agent Loops</a>
-            <a href="${homePrefix}#how-to-use" class="${mobileNavClass(false)}">How to Use</a>
+            <a href="engineering-intelligence.html" class="${mobileNavClass(page === 'engineering-intelligence')}"${page === 'engineering-intelligence' ? ' aria-current="page"' : ''}>Intelligence</a>
+            <a href="governance-delivery.html" class="${mobileNavClass(page === 'governance-delivery')}"${page === 'governance-delivery' ? ' aria-current="page"' : ''}>Governance &amp; Delivery</a>
+            <a href="engineering-assurance.html" class="${mobileNavClass(page === 'engineering-assurance')}"${page === 'engineering-assurance' ? ' aria-current="page"' : ''}>Assurance &amp; PRs</a>
             <a href="${homePrefix}#ecosystem" class="${mobileNavClass(false)}">Agent Hosts</a>
-            <a href="${homePrefix}#credits" class="${mobileNavClass(false)}">Credits &amp; References</a>
             <a href="${docsHref}"${docsClick} class="${mobileNavClass(false)}">Documentation</a>
 
             <div class="pt-4 flex flex-col gap-3">
