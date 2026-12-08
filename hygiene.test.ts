@@ -224,18 +224,56 @@ test('allows user-facing CLI output while retaining debug detection elsewhere', 
   }
 });
 
-test('does not treat Vitest table tests as deprecated each calls', () => {
+test('still flags non-console debug calls inside CLI directories and nested cli repositories', () => {
+  const target = temporaryProject();
+  try {
+    fs.mkdirSync(path.join(target, 'cli'), { recursive: true });
+    fs.writeFileSync(path.join(target, 'cli', 'command.php'), "<?php\ndd($result);\n");
+
+    const nestedRepo = path.join(target, 'cli-repo');
+    // Also verify a nested repository configured at path "cli" does not exempt non-CLI source files.
+    const workspace = temporaryProject();
+    try {
+      execFileSync('git', ['init', '-q', workspace]);
+      fs.writeFileSync(path.join(workspace, '.gitignore'), 'cli/\n');
+      fs.mkdirSync(path.join(workspace, '.architecture-guard'), { recursive: true });
+      fs.writeFileSync(path.join(workspace, '.architecture-guard', 'config.yml'), "repositories:\n  - name: cli-app\n    path: cli\n");
+      const cliRepo = path.join(workspace, 'cli');
+      fs.mkdirSync(path.join(cliRepo, 'src'), { recursive: true });
+      execFileSync('git', ['init', '-q', cliRepo]);
+      fs.writeFileSync(path.join(cliRepo, 'src', 'service.ts'), "console.log('nested debug');\n");
+
+      const wsReport = scanHygiene({ target: workspace, rules: 'debug-artifacts' });
+      assert.deepEqual(wsReport.findings.map(finding => finding.relativePath), ['cli/src/service.ts']);
+    } finally {
+      fs.rmSync(workspace, { recursive: true, force: true });
+      fs.rmSync(nestedRepo, { recursive: true, force: true });
+    }
+
+    const report = scanHygiene({ target, rules: 'debug-artifacts' });
+    assert.deepEqual(report.findings.map(finding => finding.relativePath), ['cli/command.php']);
+  } finally {
+    fs.rmSync(target, { recursive: true, force: true });
+  }
+});
+
+test('does not treat Vitest table tests as deprecated each calls while preserving PHP concatenation checks', () => {
   const target = temporaryProject();
   try {
     const bareEachCall = ['each', '(values);'].join('');
     fs.writeFileSync(path.join(target, 'table.test.ts'), [
       "it.each([['case']])('%s', () => undefined);",
+      "it . each([['case']])('%s', () => undefined);",
       bareEachCall,
     ].join('\n') + '\n');
+    fs.writeFileSync(path.join(target, 'legacy.php'), "<?php\necho 'prefix'.each($values);\n");
 
     const report = scanHygiene({ target, rules: 'deprecated-and-dangerous-code' });
 
-    assert.deepEqual(report.findings.map(finding => finding.line), [2]);
+    assert.deepEqual(
+      report.findings.map(finding => `${finding.relativePath}:${finding.line}`),
+      ['legacy.php:2', 'table.test.ts:3'],
+    );
   } finally {
     fs.rmSync(target, { recursive: true, force: true });
   }

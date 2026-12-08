@@ -21,6 +21,7 @@ type ExecutionMode = 'builtin' | 'manual';
 
 interface ProjectFile {
   relativePath: string;
+  repoRelativePath?: string;
   absolutePath: string;
   content: string | null;
 }
@@ -267,7 +268,7 @@ function projectFiles(root: string, policy: HygienePolicy) {
   const unfiltered: HygienePolicy = { ...policy, ignore: { paths: [], files: [], patterns: [] } };
   const insideRepository = (file: string) => repositories.some(repository => file === repository.path || file.startsWith(`${repository.path}/`));
   const nested = repositories.flatMap(repository => (gitFiles(repository.absolutePath, unfiltered) ?? [])
-    .map(file => ({ ...file, relativePath: `${repository.path}/${file.relativePath}` }))
+    .map(file => ({ ...file, repoRelativePath: file.relativePath, relativePath: `${repository.path}/${file.relativePath}` }))
     .filter(file => !ignored(file.relativePath, policy)));
   return [...own.filter(file => !insideRepository(toPosix(file.relativePath))), ...nested];
 }
@@ -410,13 +411,12 @@ SeverityDetectors['debug-artifacts'] = (_rule, files) => files.flatMap(file => {
     return [{ relativePath: file.relativePath, message: 'Debug output file detected.' }];
   }
   if (!isSourceFile(file)) return [];
-  // Package CLI modules intentionally write user-facing output; other source remains checked.
-  if (CLI_OUTPUT_PATH.test(file.relativePath)) return [];
-  return lineMatches(
-    file,
-    /\bconsole\.(?:log|debug|info|warn|error)\s*\(|\b(?:print|println|var_dump|dd|dump)\s*\(|\bSystem\.out\.println\s*\(/,
-    'Debug output statement detected.'
-  );
+  // Package CLI modules intentionally write user-facing console output; non-console debug calls and other source remain checked.
+  const cliOutput = CLI_OUTPUT_PATH.test(file.repoRelativePath ?? file.relativePath);
+  const pattern = cliOutput
+    ? /\b(?:print|println|var_dump|dd|dump)\s*\(|\bSystem\.out\.println\s*\(/
+    : /\bconsole\.(?:log|debug|info|warn|error)\s*\(|\b(?:print|println|var_dump|dd|dump)\s*\(|\bSystem\.out\.println\s*\(/;
+  return lineMatches(file, pattern, 'Debug output statement detected.');
 });
 
 SeverityDetectors['empty-files'] = (_rule, files) => files
@@ -546,17 +546,21 @@ SeverityDetectors['unresolved-governance-citations'] = (_rule, files) => {
 };
 
 SeverityDetectors['deprecated-and-dangerous-code'] = (_rule, files) => {
-  const patterns: Array<[RegExp, string]> = [
+  const sharedPatterns: Array<[RegExp, string]> = [
     [/new\s+Buffer\s*\(/, 'Deprecated Buffer constructor detected.'],
     [/\b(?:eval|new\s+Function)\s*\(/, 'Dynamic code execution detected.'],
-    [/\b(?:unserialize|create_function|mysql_query|mysql_connect)\s*\(|(?<!\.)\beach\s*\(/, 'Deprecated or unsafe API detected.'],
+    [/\b(?:unserialize|create_function|mysql_query|mysql_connect)\s*\(/, 'Deprecated or unsafe API detected.'],
     [/\b(?:md5|sha1)\s*\(/, 'Weak hashing API detected.'],
     [/\bMath\.random\s*\(/, 'Insecure random source detected.'],
     [/\b(?:document\.write|fs\.exists|substr)\s*\(/, 'Deprecated or unsafe API detected.'],
   ];
   return files.flatMap(file => {
     if (!isSourceFile(file) || !readableContent(file)) return [];
-    return patterns.flatMap(([pattern, message]) => lineMatches(file, pattern, message));
+    const eachPattern: [RegExp, string] = [
+      /\.php$/i.test(file.relativePath) ? /(?<!->|::)\beach\s*\(/ : /(?<!\.\s*)\beach\s*\(/,
+      'Deprecated or unsafe API detected.',
+    ];
+    return [...sharedPatterns, eachPattern].flatMap(([pattern, message]) => lineMatches(file, pattern, message));
   });
 };
 
