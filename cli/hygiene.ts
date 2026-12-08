@@ -110,6 +110,7 @@ const TEXT_EXTENSIONS = new Set([
 const DEFAULT_IGNORED_PATHS = ['.git/**', 'node_modules/**'];
 
 const SeverityDetectors: Record<string, (rule: HygieneRule, files: ProjectFile[]) => RawFinding[]> = {};
+const CLI_OUTPUT_PATH = /^(?:bin|cli)(?:\/|$)/;
 
 // Detectors that compare files with each other: in a scoped run they still see the whole
 // repository, so a changed file that duplicates an unchanged one is reported.
@@ -409,6 +410,8 @@ SeverityDetectors['debug-artifacts'] = (_rule, files) => files.flatMap(file => {
     return [{ relativePath: file.relativePath, message: 'Debug output file detected.' }];
   }
   if (!isSourceFile(file)) return [];
+  // Package CLI modules intentionally write user-facing output; other source remains checked.
+  if (CLI_OUTPUT_PATH.test(file.relativePath)) return [];
   return lineMatches(
     file,
     /\bconsole\.(?:log|debug|info|warn|error)\s*\(|\b(?:print|println|var_dump|dd|dump)\s*\(|\bSystem\.out\.println\s*\(/,
@@ -546,7 +549,7 @@ SeverityDetectors['deprecated-and-dangerous-code'] = (_rule, files) => {
   const patterns: Array<[RegExp, string]> = [
     [/new\s+Buffer\s*\(/, 'Deprecated Buffer constructor detected.'],
     [/\b(?:eval|new\s+Function)\s*\(/, 'Dynamic code execution detected.'],
-    [/\b(?:unserialize|create_function|each|mysql_query|mysql_connect)\s*\(/, 'Deprecated or unsafe API detected.'],
+    [/\b(?:unserialize|create_function|mysql_query|mysql_connect)\s*\(|(?<!\.)\beach\s*\(/, 'Deprecated or unsafe API detected.'],
     [/\b(?:md5|sha1)\s*\(/, 'Weak hashing API detected.'],
     [/\bMath\.random\s*\(/, 'Insecure random source detected.'],
     [/\b(?:document\.write|fs\.exists|substr)\s*\(/, 'Deprecated or unsafe API detected.'],

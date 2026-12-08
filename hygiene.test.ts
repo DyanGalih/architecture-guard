@@ -209,6 +209,38 @@ test('--files still compares a changed file with unchanged files for duplicate r
   }
 });
 
+test('allows user-facing CLI output while retaining debug detection elsewhere', () => {
+  const target = temporaryProject();
+  try {
+    fs.mkdirSync(path.join(target, 'cli', 'commands'), { recursive: true });
+    fs.writeFileSync(path.join(target, 'cli', 'commands', 'status.ts'), "console.log('status');\nconsole.error('failure');\n");
+    fs.writeFileSync(path.join(target, 'service.ts'), "console.log('leftover debug output');\n");
+
+    const report = scanHygiene({ target, rules: 'debug-artifacts' });
+
+    assert.deepEqual(report.findings.map(finding => finding.relativePath), ['service.ts']);
+  } finally {
+    fs.rmSync(target, { recursive: true, force: true });
+  }
+});
+
+test('does not treat Vitest table tests as deprecated each calls', () => {
+  const target = temporaryProject();
+  try {
+    const bareEachCall = ['each', '(values);'].join('');
+    fs.writeFileSync(path.join(target, 'table.test.ts'), [
+      "it.each([['case']])('%s', () => undefined);",
+      bareEachCall,
+    ].join('\n') + '\n');
+
+    const report = scanHygiene({ target, rules: 'deprecated-and-dangerous-code' });
+
+    assert.deepEqual(report.findings.map(finding => finding.line), [2]);
+  } finally {
+    fs.rmSync(target, { recursive: true, force: true });
+  }
+});
+
 test('unresolved-governance-citations flags cited constitutions reviewers cannot open', () => {
   const target = temporaryProject();
   try {

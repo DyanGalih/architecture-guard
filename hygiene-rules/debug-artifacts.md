@@ -7,4 +7,4 @@
 
 ## Detection Logic
 
-Scan source code for common debugging statements based on language (e.g., `console.log` for JS/TS, `print` for Python, `dd`/`var_dump` for PHP). Also scan for files named `debug.log` or similar. Exclude paths configured in `repository_hygiene.ignore.paths`.
+Scan source code for common debugging statements based on language (e.g., `console.log` for JS/TS, `print` for Python, `dd`/`var_dump` for PHP). Package CLI entrypoints under `bin/` and `cli/` may write user-facing console output; other source remains checked. Also scan for files named `debug.log` or similar. Exclude paths configured in `repository_hygiene.ignore.paths`.
