@@ -1,6 +1,6 @@
 # Workflows
 
-This document covers the governed discovery, specification, planning, task, implementation, and pull-request flows used by Architecture Guard. Core architecture governance and approval gates are current; host execution, forge actions, memory, and Security Review are conditional or optional integrations and must be reported as unavailable when their capabilities cannot be called. For a conceptual overview of how Architecture Guard governs bounded convergence loops, autopilot stop triggers, and backlog recovery across these workflows, see the [Agent Loops documentation](../landing/agent-loops.html).
+This document covers the governed discovery, specification, planning, task, implementation, and pull-request flows used by Architecture Guard. Core architecture governance and approval gates are current; host execution, forge actions, memory, and Security Review are conditional or optional integrations and must be reported as unavailable when their capabilities cannot be called. For a conceptual overview of how Architecture Guard governs bounded convergence loops, autopilot stop triggers, and backlog recovery across these workflows, see the [Agent Loops documentation](https://dyangalih.github.io/architecture-guard/agent-loops.html).
 
 ## Suggested Governed Delivery Workflow
 

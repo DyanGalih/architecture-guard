@@ -27,7 +27,7 @@ Tool-specific output (constitution, config.yaml, etc.)
 
 `architecture-guard init` installs every adapter into `.architecture-guard/adapters/` and records the selection in `.architecture-guard/selected-adapter`.
 
-> **Verification Boundary**: Automated tests verify CLI installation footprints and adapter token materialization across 35 harness targets; `0/35` harnesses currently have live end-to-end Architecture Guard workflow runtime verification, and dedicated custom role integration is limited to Claude Code, Codex, Antigravity (`agy`), and OpenCode. Built-in adapters are refreshed on every init, so do not edit them in place — copy one to a new name instead.
+> **Verification Boundary**: Automated tests verify the 35-target harness registry, adapter token materialization, and representative command installation (OpenCode) in `install.test.ts`; `0/35` harnesses currently have live end-to-end Architecture Guard workflow runtime verification, and dedicated custom role integration is limited to Claude Code, Codex, Antigravity (`agy`), and OpenCode. Built-in adapters are refreshed on every init, so do not edit them in place — copy one to a new name instead.
 
 ## Adapter Contract
 
