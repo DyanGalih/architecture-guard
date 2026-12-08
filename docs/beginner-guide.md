@@ -68,3 +68,9 @@ Best for most features. It automatically chains Spec, Plan, and Task generation 
 - [Workflows](workflows.md)
 - [Reference Manual](reference-manual.md)
 - [Release Notes](release-notes.md)
+
+
+## Next Guides & Public Concept Pages
+- [Standalone Usage](standalone-usage.md) (running without an external SDD CLI)
+- [Engineering Intelligence](engineering-intelligence.md) · [Engineering Assurance](engineering-assurance.md) · [Pull Request Engineering](pull-request-engineering.md)
+- Public concept pages: [Agent Loops](https://dyangalih.github.io/architecture-guard/agent-loops.html) · [Platform & Ecosystem](https://dyangalih.github.io/architecture-guard/ecosystem.html)
