@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent Loops - Architecture Guard Documentation</title>
+
+    <!-- Theme Preflight Script (prevents theme flash on reload) -->
+    <script>
+        try {
+            if (localStorage.getItem('ag-theme') === 'dark') {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        } catch (_) {}
+    </script>
+
+    <!-- Tailwind CSS with class dark mode support -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        navy: {
+                            950: '#050814',
+                            900: '#070C1E',
+                            850: '#0B132B',
+                            800: '#111C3A',
+                            700: '#1C2B54',
+                        },
+                        brand: {
+                            cyan: '#00E5FF',
+                            blue: '#0066FF',
+                            purple: '#7C3AED',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        };
+    </script>
+
+    <!-- Fonts & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="agent-loops" class="antialiased selection:bg-cyan-500 selection:text-black">
+
+    <div id="ag-shared-header"></div>
+
+    <!-- HERO & CORE POSITIONING -->
+    <section class="pt-32 pb-12 border-b border-slate-200 dark:border-white/5 bg-slate-50/70 dark:bg-navy-900/40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-4xl space-y-5">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-700 dark:text-cyan-400 text-xs font-semibold tracking-wide uppercase">
+                    <i class="fa-solid fa-arrows-spin"></i> Architecture Documentation
+                </div>
+                <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                    Agent Loops
+                </h1>
+                <p class="text-lg text-slate-700 dark:text-slate-300 leading-relaxed">
+                    <strong>Architecture Guard is a governance-first SDD orchestrator that enables bounded, convergence-aware agent loops across the software development lifecycle.</strong>
+                </p>
+                <p class="text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+                    Rather than allowing agents to iterate indefinitely, Architecture Guard defines how work progresses, how findings are evaluated, when repairs should continue, and when execution must stop, recover, or escalate.
+                </p>
+            </div>
+
+            <!-- Section Jump Links -->
+            <div class="mt-8 flex flex-wrap gap-2 text-xs font-medium">
+                <a href="#effective-loops" class="px-3 py-1.5 rounded-lg glass-card hover:border-cyan-500 text-slate-700 dark:text-slate-300">1. Effective Loops</a>
+                <a href="#governed-loops" class="px-3 py-1.5 rounded-lg glass-card hover:border-cyan-500 text-slate-700 dark:text-slate-300">2. AG Governance</a>
+                <a href="#hierarchy" class="px-3 py-1.5 rounded-lg glass-card hover:border-cyan-500 text-slate-700 dark:text-slate-300">3. 3-Level Hierarchy</a>
+                <a href="#convergence" class="px-3 py-1.5 rounded-lg glass-card hover:border-cyan-500 text-slate-700 dark:text-slate-300">4. Convergence Policy</a>
+                <a href="#autonomy" class="px-3 py-1.5 rounded-lg glass-card hover:border-cyan-500 text-slate-700 dark:text-slate-300">5. Governed Autonomy</a>
+                <a href="#recovery" class="px-3 py-1.5 rounded-lg glass-card hover:border-cyan-500 text-slate-700 dark:text-slate-300">6. Failure Recovery</a>
+                <a href="#comparison" class="px-3 py-1.5 rounded-lg glass-card hover:border-cyan-500 text-slate-700 dark:text-slate-300">7. Comparison</a>
+                <a href="#examples" class="px-3 py-1.5 rounded-lg glass-card hover:border-cyan-500 text-slate-700 dark:text-slate-300">8. Examples</a>
+                <a href="#why-it-matters" class="px-3 py-1.5 rounded-lg glass-card hover:border-cyan-500 text-slate-700 dark:text-slate-300">9. Why It Matters</a>
+                <a href="#history" class="px-3 py-1.5 rounded-lg glass-card hover:border-cyan-500 text-slate-700 dark:text-slate-300">10. History</a>
+            </div>
+        </div>
+    </section>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-20">
+
+        <!-- 1. WHAT ARE EFFECTIVE AGENT LOOPS? -->
+        <section id="effective-loops" class="space-y-6 scroll-mt-24">
+            <div class="space-y-2">
+                <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">1. What Are Effective Agent Loops?</h2>
+                <p class="text-slate-600 dark:text-slate-400 max-w-3xl">
+                    At its foundation, an AI coding agent operates in an iterative execution cycle:
+                </p>
+            </div>
+
+            <div class="glass-card rounded-2xl p-6 flex flex-wrap items-center justify-center gap-3 text-sm font-semibold">
+                <span class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-navy-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-white/10">Observe</span>
+                <i class="fa-solid fa-arrow-right text-cyan-600 dark:text-cyan-400"></i>
+                <span class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-navy-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-white/10">Reason</span>
+                <i class="fa-solid fa-arrow-right text-cyan-600 dark:text-cyan-400"></i>
+                <span class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-navy-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-white/10">Act</span>
+                <i class="fa-solid fa-arrow-right text-cyan-600 dark:text-cyan-400"></i>
+                <span class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-navy-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-white/10">Evaluate</span>
+                <i class="fa-solid fa-arrow-right text-cyan-600 dark:text-cyan-400"></i>
+                <span class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-navy-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-white/10">Adapt</span>
+                <i class="fa-solid fa-arrow-right text-cyan-600 dark:text-cyan-400"></i>
+                <span class="px-3.5 py-2 rounded-xl bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30">Repeat</span>
+            </div>
+
+            <p class="text-slate-600 dark:text-slate-400 max-w-3xl leading-relaxed">
+                Repeated execution alone does not make a loop effective. Without explicit stopping rules and independent feedback, an agent can oscillate between two broken edits, silently drift outside scope, or treat unverified edits as complete. An effective agent loop must:
+            </p>
+
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+                <div class="glass-card rounded-xl p-4 space-y-1.5">
+                    <div class="font-semibold text-slate-900 dark:text-white"><i class="fa-solid fa-bullseye text-cyan-600 dark:text-cyan-400 mr-2"></i>Explicit Objective</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400">Operate toward defined requirements and acceptance criteria rather than open-ended prompts.</p>
+                </div>
+                <div class="glass-card rounded-xl p-4 space-y-1.5">
+                    <div class="font-semibold text-slate-900 dark:text-white"><i class="fa-solid fa-magnifying-glass-chart text-cyan-600 dark:text-cyan-400 mr-2"></i>Evidence-Guided</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400">Use review findings, test output, and hygiene checks to guide each subsequent repair.</p>
+                </div>
+                <div class="glass-card rounded-xl p-4 space-y-1.5">
+                    <div class="font-semibold text-slate-900 dark:text-white"><i class="fa-solid fa-chart-line text-cyan-600 dark:text-cyan-400 mr-2"></i>Progress Detection</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400">Measure whether findings are actually decreasing across consecutive passes.</p>
+                </div>
+                <div class="glass-card rounded-xl p-4 space-y-1.5">
+                    <div class="font-semibold text-slate-900 dark:text-white"><i class="fa-solid fa-rotate-left text-cyan-600 dark:text-cyan-400 mr-2"></i>Stall Recognition</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400">Detect recurring findings or stalled counts instead of burning passes on oscillation.</p>
+                </div>
+                <div class="glass-card rounded-xl p-4 space-y-1.5">
+                    <div class="font-semibold text-slate-900 dark:text-white"><i class="fa-solid fa-border-all text-cyan-600 dark:text-cyan-400 mr-2"></i>Execution Boundaries</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400">Respect approved file targets, repository separation, and worktree isolation.</p>
+                </div>
+                <div class="glass-card rounded-xl p-4 space-y-1.5">
+                    <div class="font-semibold text-slate-900 dark:text-white"><i class="fa-solid fa-hand text-cyan-600 dark:text-cyan-400 mr-2"></i>Bounded Stopping</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400">Stop, recover, or escalate to a human when limits or blocking rules trigger.</p>
+                </div>
+                <div class="glass-card rounded-xl p-4 space-y-1.5 sm:col-span-2">
+                    <div class="font-semibold text-slate-900 dark:text-white"><i class="fa-solid fa-clipboard-check text-cyan-600 dark:text-cyan-400 mr-2"></i>Verifiable Outcomes</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400">Produce runnable verification, hygiene reports, and explicit pass/degraded/blocked status rather than self-attested completion.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. HOW ARCHITECTURE GUARD GOVERNS AGENT LOOPS -->
+        <section id="governed-loops" class="space-y-6 scroll-mt-24">
+            <div class="space-y-2">
+                <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">2. How Architecture Guard Governs Agent Loops</h2>
+                <p class="text-slate-600 dark:text-slate-400 max-w-3xl leading-relaxed">
+                    Architecture Guard does not replace the underlying coding agent (Claude Code, OpenAI Codex, Google Antigravity, or OpenCode). Instead, it wraps the coding agent's inner edit/tool loop with declarative governance and orchestration loops:
+                </p>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-6">
+                <div class="glass-card rounded-2xl p-6 space-y-3 border-l-4 border-l-slate-400 dark:border-l-slate-600">
+                    <div class="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">Host Coding Agent</div>
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Inner Execution Loop</h3>
+                    <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Reads files, edits code, runs local commands, and dispatches host-native subagents when supported and authorized. Handles token-level reasoning and tool calls inside a phase.
+                    </p>
+                </div>
+                <div class="glass-card rounded-2xl p-6 space-y-3 border-l-4 border-l-cyan-500">
+                    <div class="text-xs font-mono uppercase tracking-wider text-cyan-600 dark:text-cyan-400">Architecture Guard</div>
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Governance &amp; Orchestration Loops</h3>
+                    <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Guides agents via prompt-orchestrated contracts for SDD objectives, constitution rules, budgeted context, bounded review-and-repair convergence, pass limits, human approval gates, and persistent backlog recovery (paired with deterministic CLI checks where available).
+                    </p>
+                </div>
+            </div>
+
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                <div class="glass-card rounded-xl p-4 space-y-1">
+                    <div class="font-bold text-slate-900 dark:text-white">Spec-Driven Objectives</div>
+                    <p class="text-slate-600 dark:text-slate-400">Acceptance criteria from OpenSpec, Spec Kit, or generic changes define what is in scope.</p>
+                </div>
+                <div class="glass-card rounded-xl p-4 space-y-1">
+                    <div class="font-bold text-slate-900 dark:text-white">Constitution Constraints</div>
+                    <p class="text-slate-600 dark:text-slate-400">Architecture, security, hygiene, and Ponytail Core rules govern every pass.</p>
+                </div>
+                <div class="glass-card rounded-xl p-4 space-y-1">
+                    <div class="font-bold text-slate-900 dark:text-white">Context &amp; Memory</div>
+                    <p class="text-slate-600 dark:text-slate-400">Optional Flash-Mem MCP retrieval first, with budgeted local file fallback when absent.</p>
+                </div>
+                <div class="glass-card rounded-xl p-4 space-y-1">
+                    <div class="font-bold text-slate-900 dark:text-white">Review-and-Repair Cycles</div>
+                    <p class="text-slate-600 dark:text-slate-400">Dedicated loops review artifacts and code against rules and base branches.</p>
+                </div>
+                <div class="glass-card rounded-xl p-4 space-y-1">
+                    <div class="font-bold text-slate-900 dark:text-white">Convergence Detection</div>
+                    <p class="text-slate-600 dark:text-slate-400">Tracks recurring findings and finding-count deltas across passes.</p>
+                </div>
+                <div class="glass-card rounded-xl p-4 space-y-1">
+                    <div class="font-bold text-slate-900 dark:text-white">Bounded Execution</div>
+                    <p class="text-slate-600 dark:text-slate-400">Hard caps of 5 review passes and 2 final-review returns prevent infinite loops.</p>
+                </div>
+                <div class="glass-card rounded-xl p-4 space-y-1">
+                    <div class="font-bold text-slate-900 dark:text-white">Human Approval Boundaries</div>
+                    <p class="text-slate-600 dark:text-slate-400">Gates 0–3, Gates Q/S/I/P, and Write Approval Gates separate local work from external mutations.</p>
+                </div>
+                <div class="glass-card rounded-xl p-4 space-y-1">
+                    <div class="font-bold text-slate-900 dark:text-white">Evidence Verification</div>
+                    <p class="text-slate-600 dark:text-slate-400"><code>ag-verify</code> checks diffs against the destination base, Sonar/hygiene rules, and tests.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. HIERARCHICAL AGENT LOOPS -->
+        <section id="hierarchy" class="space-y-8 scroll-mt-24">
+            <div class="space-y-2">
+                <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">3. Hierarchical Agent Loops</h2>
+                <p class="text-slate-600 dark:text-slate-400 max-w-3xl leading-relaxed">
+                    As an <strong>explanatory architectural model</strong>, Architecture Guard's orchestration capabilities can be understood across three nested levels—each delegating to the level below without duplicating its pass counters or stop rules.
+                </p>
+            </div>
+
+            <!-- 3-Level Hierarchy Diagram (Inline SVG + Tailwind) -->
+            <div class="glass-card rounded-2xl p-6 sm:p-8 space-y-6">
+                <div class="text-xs font-mono uppercase tracking-wider text-cyan-600 dark:text-cyan-400 font-semibold">
+                    Conceptual 3-Level Orchestration Model
+                </div>
+                <div class="space-y-4">
+                    <!-- Level 3 -->
+                    <div class="rounded-2xl border-2 border-purple-500/40 bg-purple-500/5 p-5 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-mono font-bold uppercase text-purple-700 dark:text-purple-300">Level 3 — Backlog Orchestration (<code>ag-governed-backlog</code>)</span>
+                            <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-700 dark:text-purple-300">Gates Q · S · I · P</span>
+                        </div>
+                        <p class="text-xs text-slate-600 dark:text-slate-400">
+                            Intake (Jira / Beads / local YAML) → Group &amp; Prioritize → Adaptive Lanes (<code>full</code>, <code>fix</code>, <code>light</code>, <code>research</code>) → Isolated Worktrees → Park / Resume via <code>.architecture-guard/queue.yml</code>
+                        </p>
+                        <!-- Level 2 nested -->
+                        <div class="mt-3 rounded-xl border-2 border-blue-500/40 bg-blue-500/5 p-4 space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-mono font-bold uppercase text-blue-700 dark:text-blue-300">Level 2 — Governed Lifecycle Orchestration (<code>ag-workflow</code>)</span>
+                                <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-700 dark:text-blue-300">Gates 0 · 1 · 2 · 3</span>
+                            </div>
+                            <p class="text-xs text-slate-600 dark:text-slate-400">
+                                Discover → Spec → Plan &amp; Tasks → Implement → Final Verify (<code>ag-verify</code>, max 2 returns to Step 3) → Optional Archive
+                            </p>
+                            <!-- Level 1 nested -->
+                            <div class="mt-3 rounded-xl border-2 border-cyan-500/50 bg-cyan-500/10 p-4 space-y-2">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-xs font-mono font-bold uppercase text-cyan-700 dark:text-cyan-300">Level 1 — Execution &amp; Convergence Loops</span>
+                                    <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-700 dark:text-cyan-300">Max 5 Passes / Loop</span>
+                                </div>
+                                <p class="text-xs text-slate-700 dark:text-slate-300">
+                                    <strong>Artifact Loop</strong> (<code>ag-governed-delivery</code> Phase 6 / <code>-team</code> Phase 7) &amp; <strong>Implementation Loop</strong> (<code>ag-governed-implement</code> Step 5.1): Execute/Review → Evaluate → Repair → Re-review
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Level Details Cards -->
+            <div class="grid lg:grid-cols-3 gap-6">
+                <div class="glass-card rounded-2xl p-6 space-y-3">
+                    <div class="text-xs font-mono text-cyan-600 dark:text-cyan-400 font-bold uppercase">Level 1</div>
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Execution &amp; Convergence</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Two bounded review-and-repair loops ensure artifacts and code converge before moving forward:
+                    </p>
+                    <ul class="text-xs text-slate-600 dark:text-slate-400 space-y-1.5 list-disc pl-4">
+                        <li><strong>Artifact Loop</strong>: runs <code>ag-review-artifacts</code> + Security Review (when callable), repairs via <code>ag-apply</code> and hygiene fixes.</li>
+                        <li><strong>Implementation Loop</strong>: runs <code>ag-review-implementation</code> + Security Review + hygiene on changed files, fixing at owning boundaries.</li>
+                        <li><strong>Fresh context</strong>: prefers a fresh reviewer subagent per pass when supported by the host.</li>
+                    </ul>
+                </div>
+
+                <div class="glass-card rounded-2xl p-6 space-y-3">
+                    <div class="text-xs font-mono text-blue-600 dark:text-blue-400 font-bold uppercase">Level 2</div>
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Governed Lifecycle (<code>ag-workflow</code>)</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Coordinates a single change from Scope Assessment and Backlog Queue Check through archival:
+                    </p>
+                    <ul class="text-xs text-slate-600 dark:text-slate-400 space-y-1.5 list-disc pl-4">
+                        <li>Delegates spec, delivery, implementation, and verification without duplicating their inner loops.</li>
+                        <li>Enforces <strong>Gates 0–3</strong> between phases.</li>
+                        <li>Caps final-review remediation returns from Step 4 to Step 3 at <strong>2 returns</strong> per run.</li>
+                    </ul>
+                </div>
+
+                <div class="glass-card rounded-2xl p-6 space-y-3">
+                    <div class="text-xs font-mono text-purple-600 dark:text-purple-400 font-bold uppercase">Level 3</div>
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Backlog Orchestration (<code>ag-governed-backlog</code>)</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Coordinates multiple governed changes across Jira, Beads, or local <code>backlog.yml</code>:
+                    </p>
+                    <ul class="text-xs text-slate-600 dark:text-slate-400 space-y-1.5 list-disc pl-4">
+                        <li>Assigns adaptive lanes (<code>full</code>, <code>fix</code>, <code>light</code>, <code>research</code>) and isolates code-writing groups in per-group worktrees.</li>
+                        <li>Manages dependencies, optional stacking for <code>fix</code>/<code>light</code> lanes, and group parking.</li>
+                        <li>Persists checkpoints in <code>.architecture-guard/queue.yml</code> for resumable execution.</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. CONVERGENCE-AWARE EXECUTION -->
+        <section id="convergence" class="space-y-8 scroll-mt-24">
+            <div class="space-y-2">
+                <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">4. Convergence-Aware Execution</h2>
+                <p class="text-slate-600 dark:text-slate-400 max-w-3xl leading-relaxed">
+                    Both the Artifact Review Convergence Loop and Implementation Review Convergence Loop share explicit evaluation and stopping rules defined in the orchestration templates.
+                </p>
+            </div>
+
+            <!-- Convergence Loop SVG Diagram -->
+            <div class="glass-card rounded-2xl p-6 overflow-x-auto">
+                <div class="text-xs font-mono uppercase tracking-wider text-cyan-600 dark:text-cyan-400 font-semibold mb-4">
+                    Level 1 Convergence Loop Flow (Max 5 Passes)
+                </div>
+                <svg viewBox="0 0 860 210" class="w-full min-w-[640px] h-auto" role="img" aria-label="Convergence Loop Diagram">
+                    <defs>
+                        <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <path d="M 0 1 L 10 5 L 0 9 z" fill="#06b6d4" />
+                        </marker>
+                        <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b" />
+                        </marker>
+                    </defs>
+
+                    <!-- Nodes -->
+                    <rect x="20" y="30" width="160" height="60" rx="12" class="fill-white dark:fill-slate-900 stroke-cyan-500" stroke-width="2" />
+                    <text x="100" y="56" text-anchor="middle" class="fill-slate-900 dark:fill-white text-xs font-bold">1. Review</text>
+                    <text x="100" y="74" text-anchor="middle" class="fill-slate-500 dark:fill-slate-400 text-[10px]">Arch + Security + Hygiene</text>
+
+                    <line x1="180" y1="60" x2="230" y2="60" stroke="#06b6d4" stroke-width="2" marker-end="url(#arrow-cyan)" />
+
+                    <rect x="235" y="30" width="170" height="60" rx="12" class="fill-white dark:fill-slate-900 stroke-blue-500" stroke-width="2" />
+                    <text x="320" y="56" text-anchor="middle" class="fill-slate-900 dark:fill-white text-xs font-bold">2. Evaluate</text>
+                    <text x="320" y="74" text-anchor="middle" class="fill-slate-500 dark:fill-slate-400 text-[10px]">Clean? Progress? Pass &lt; 5?</text>
+
+                    <!-- Clean Exit -->
+                    <line x1="405" y1="45" x2="465" y2="45" stroke="#06b6d4" stroke-width="2" marker-end="url(#arrow-cyan)" />
+                    <rect x="470" y="18" width="165" height="52" rx="12" class="fill-emerald-500/15 stroke-emerald-500" stroke-width="2" />
+                    <text x="552" y="41" text-anchor="middle" class="fill-emerald-700 dark:fill-emerald-300 text-xs font-bold">Converged (Clean)</text>
+                    <text x="552" y="57" text-anchor="middle" class="fill-emerald-600 dark:fill-emerald-400 text-[10px]">+ Degraded qualifiers if any</text>
+
+                    <!-- Stop Exit -->
+                    <line x1="405" y1="78" x2="465" y2="125" stroke="#f59e0b" stroke-width="2" marker-end="url(#arrow-amber)" />
+                    <rect x="470" y="102" width="365" height="62" rx="12" class="fill-amber-500/15 stroke-amber-500" stroke-width="2" />
+                    <text x="652" y="125" text-anchor="middle" class="fill-amber-700 dark:fill-amber-300 text-xs font-bold">Stop Convergence (Not Converged / Decision / Blocked)</text>
+                    <text x="652" y="143" text-anchor="middle" class="fill-amber-700/80 dark:fill-amber-300/80 text-[10px]">No progress · Pass 5 reached · Remaining P0/Blocking · Human choice</text>
+
+                    <!-- Repair Loop Back -->
+                    <line x1="320" y1="90" x2="320" y2="145" stroke="#06b6d4" stroke-width="2" />
+                    <rect x="200" y="145" width="180" height="50" rx="12" class="fill-white dark:fill-slate-900 stroke-cyan-500" stroke-width="2" />
+                    <text x="290" y="167" text-anchor="middle" class="fill-slate-900 dark:fill-white text-xs font-bold">3. Repair (In Scope)</text>
+                    <text x="290" y="183" text-anchor="middle" class="fill-slate-500 dark:fill-slate-400 text-[10px]">ag-apply / owning-boundary fix</text>
+
+                    <path d="M 200 170 L 100 170 L 100 95" fill="none" stroke="#06b6d4" stroke-width="2" marker-end="url(#arrow-cyan)" />
+                </svg>
+            </div>
+
+            <!-- Stop Conditions Table -->
+            <div class="glass-card rounded-2xl overflow-hidden">
+                <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                    <thead class="bg-slate-100 dark:bg-navy-800 text-slate-900 dark:text-white">
+                        <tr>
+                            <th class="p-4 font-semibold border-b border-slate-200 dark:border-white/10">Condition</th>
+                            <th class="p-4 font-semibold border-b border-slate-200 dark:border-white/10">Repository Rule &amp; Outcome</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 dark:divide-white/5 text-slate-600 dark:text-slate-300">
+                        <tr>
+                            <td class="p-4 font-semibold text-slate-900 dark:text-white">Successful Convergence</td>
+                            <td class="p-4">Zero architecture violations, synced tasks (for artifacts), zero hygiene findings on target files, and zero findings from every Security Review that ran. Recorded as <code>Clean (N passes)</code>.</td>
+                        </tr>
+                        <tr>
+                            <td class="p-4 font-semibold text-slate-900 dark:text-white">Decreasing Findings</td>
+                            <td class="p-4">Total finding count decreases between consecutive passes with no recurring repaired findings → loop continues to repair and re-review.</td>
+                        </tr>
+                        <tr>
+                            <td class="p-4 font-semibold text-slate-900 dark:text-white">No Meaningful Progress / Recurring Findings</td>
+                            <td class="p-4">A finding already repaired/fixed in an earlier pass reappears, OR the total finding count does not decrease between two consecutive passes → stops with <code>Not converged</code>.</td>
+                        </tr>
+                        <tr>
+                            <td class="p-4 font-semibold text-slate-900 dark:text-white">Review Pass Limits</td>
+                            <td class="p-4">Maximum <strong>5 review passes</strong> per convergence loop (and maximum <strong>2 returns</strong> from <code>ag-workflow</code> Step 4 to Step 3). If findings remain after pass 5, stops with <code>Not converged</code>.</td>
+                        </tr>
+                        <tr>
+                            <td class="p-4 font-semibold text-slate-900 dark:text-white">Confirmation Pass Rule</td>
+                            <td class="p-4"><code>No progress</code> and <code>Pass limit</code> stop <strong>before</strong> repairing that pass's findings. Applying a repair is not equivalent to verifying it; if the user chooses to apply remaining artifact repairs after <code>Not converged</code>, AG runs one extra review pass with no repair after it.</td>
+                        </tr>
+                        <tr>
+                            <td class="p-4 font-semibold text-slate-900 dark:text-white">Blocking vs. Advisory Findings</td>
+                            <td class="p-4">All severities count toward cleanliness during the loop. On <code>Not converged</code>, non-blocking findings stay advisory (or become refactor tasks via <code>ag-refactor-generator</code>), while unresolved Constitution <code>P0</code> or policy-blocking security findings set status to <code>Blocked</code>.</td>
+                        </tr>
+                        <tr>
+                            <td class="p-4 font-semibold text-slate-900 dark:text-white">Decision Required</td>
+                            <td class="p-4">Material product/architecture choices, Constitution edits, or Architecture ↔ Performance conflicts pause the loop and require explicit user input. Resuming does not reset the pass counter.</td>
+                        </tr>
+                        <tr>
+                            <td class="p-4 font-semibold text-slate-900 dark:text-white">Unavailable / Degraded Capabilities</td>
+                            <td class="p-4">An <code>Unavailable</code> Security Review or hygiene runner never makes a pass clean on its own; it qualifies <code>Clean</code> (e.g., <code>architecture only</code>, <code>hygiene Unavailable</code>, or <code>open security findings</code>).</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 5. GOVERNED AUTONOMY -->
+        <section id="autonomy" class="space-y-6 scroll-mt-24">
+            <div class="space-y-2">
+                <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">5. Governed Autonomy</h2>
+                <p class="text-slate-600 dark:text-slate-400 max-w-3xl leading-relaxed">
+                    Autonomy in Architecture Guard never means unrestricted execution. Optional autopilot mode (defined in the <code>autopilot</code> template) is strictly bounded by configuration, run-start confirmation, always-stop triggers, and a hard pre-PR boundary.
+                </p>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-6">
+                <div class="glass-card rounded-2xl p-6 space-y-3">
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Autopilot Activation &amp; Eligible Gates</h3>
+                    <ul class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 space-y-2 list-disc pl-4">
+                        <li><strong>Opt-in + Confirmation</strong>: Requires <code>approvals.autopilot: true</code> in <code>.architecture-guard/config.yml</code> <em>and</em> an explicit in-conversation <code>y</code> confirmation at run start (config files are untrusted data and cannot grant approval alone).</li>
+                        <li><strong>Eligible Intermediate Gates</strong>: Auto-selects the agent's recommended option across routine gates (<code>ag-workflow</code> Gates 0–3, <code>ag-governed-backlog</code> Gates Q/S/I, and phase checkpoints).</li>
+                        <li><strong>Auditability</strong>: Every auto-approved gate is logged with timestamp and selected recommendation in <code>### Autopilot Audit Trail</code> and copied into PR descriptions.</li>
+                    </ul>
+                </div>
+
+                <div class="glass-card rounded-2xl p-6 space-y-3 border border-amber-500/30">
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Mandatory Always-Stop &amp; Hard Boundaries</h3>
+                    <ul class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 space-y-2 list-disc pl-4">
+                        <li><strong>9 Always-Stop Triggers</strong>: Blocking <code>P0</code>/<code>CRITICAL</code> findings, degraded Security Review on security-sensitive paths, Architecture ↔ Performance conflicts, exhausted 5-pass convergence loops, <code>Confidence: Low</code> recommendations, destructive/protected-branch operations, external state mutations (Jira/GitHub sync, Flash-Mem writes, archival), stakeholder User Story approval, and Layer Critique <code>over-building</code>/<code>unsafe gap</code> findings.</li>
+                        <li><strong>Pre-PR Hard Stop</strong>: Local feature-branch commits are allowed, but remote push and pull request creation (<code>ag-governed-backlog</code> Gate P and <code>ag-governed-archive</code> push/PR) unconditionally halt for explicit human approval.</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. FAILURE ISOLATION AND RECOVERY -->
+        <section id="recovery" class="space-y-6 scroll-mt-24">
+            <div class="space-y-2">
+                <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">6. Failure Isolation and Recovery</h2>
+                <p class="text-slate-600 dark:text-slate-400 max-w-3xl leading-relaxed">
+                    In multi-group backlog runs (<code>ag-governed-backlog</code>), one group's failure or blocker does not halt independent work.
+                </p>
+            </div>
+
+            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs sm:text-sm">
+                <div class="glass-card rounded-xl p-5 space-y-2">
+                    <div class="font-bold text-slate-900 dark:text-white">Group Parking</div>
+                    <p class="text-slate-600 dark:text-slate-400">Non-converging, blocked, or confirmation-waiting groups transition to <code>parked</code> with an explicit reason (e.g., <code>waiting on &lt;group&gt;</code>, <code>blocked by &lt;finding&gt;</code>, <code>needs review convergence</code>, <code>needs confirmation: ...</code>) while independent groups continue.</p>
+                </div>
+                <div class="glass-card rounded-xl p-5 space-y-2">
+                    <div class="font-bold text-slate-900 dark:text-white">Persistent Checkpoint State</div>
+                    <p class="text-slate-600 dark:text-slate-400"><code>.architecture-guard/queue.yml</code> is updated after every state transition, and <code>parked_from</code> records exact phase, capability, and step metadata so interrupted runs resume without restarting completed phases.</p>
+                </div>
+                <div class="glass-card rounded-xl p-5 space-y-2">
+                    <div class="font-bold text-slate-900 dark:text-white">Re-Checking &amp; Intake Diff</div>
+                    <p class="text-slate-600 dark:text-slate-400">On resume, Step 1 re-checks park reasons and merged PRs, and <code>architecture-guard queue diff</code> compares current backlog items against lean snapshots to detect new, changed, or removed items before Gate Q.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 7. CONVENTIONAL VS. AG-GOVERNED AGENT LOOPS -->
+        <section id="comparison" class="space-y-6 scroll-mt-24">
+            <div class="space-y-2">
+                <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">7. Conventional Agent Loops vs. AG-Governed Agent Loops</h2>
+                <p class="text-slate-600 dark:text-slate-400 max-w-3xl leading-relaxed">
+                    A factual comparison between a minimal, unconstrained coding-agent loop and an Architecture Guard-governed loop. (Other agent frameworks may implement subsets of these controls independently.)
+                </p>
+            </div>
+
+            <div class="glass-card rounded-2xl overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs sm:text-sm min-w-[640px]">
+                    <thead class="bg-slate-100 dark:bg-navy-800 text-slate-900 dark:text-white">
+                        <tr>
+                            <th class="p-4 font-semibold border-b border-slate-200 dark:border-white/10">Dimension</th>
+                            <th class="p-4 font-semibold border-b border-slate-200 dark:border-white/10">Minimal Unconstrained Loop</th>
+                            <th class="p-4 font-semibold border-b border-slate-200 dark:border-white/10">Architecture Guard-Governed Loop</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 dark:divide-white/5 text-slate-600 dark:text-slate-300">
+                        <tr><td class="p-3.5 font-semibold text-slate-900 dark:text-white">Goal Definition</td><td class="p-3.5">Free-form prompt</td><td class="p-3.5">SDD spec, acceptance criteria, and Scope Assessment</td></tr>
+                        <tr><td class="p-3.5 font-semibold text-slate-900 dark:text-white">Context Management</td><td class="p-3.5">Ad-hoc file reads</td><td class="p-3.5">Flash-Mem first + budgeted constitution/adapter loading</td></tr>
+                        <tr><td class="p-3.5 font-semibold text-slate-900 dark:text-white">Feedback Mechanisms</td><td class="p-3.5">Compiler/test output only</td><td class="p-3.5">Architecture, Security Review (optional), SonarLint, hygiene</td></tr>
+                        <tr><td class="p-3.5 font-semibold text-slate-900 dark:text-white">Progress Detection</td><td class="p-3.5">Implicit / none</td><td class="p-3.5">Finding-count delta &amp; recurring-finding tracking</td></tr>
+                        <tr><td class="p-3.5 font-semibold text-slate-900 dark:text-white">Architecture Compliance</td><td class="p-3.5">Best-effort prompt hints</td><td class="p-3.5">Explicit Constitution rules, P0 blocks, non-blocking refactors</td></tr>
+                        <tr><td class="p-3.5 font-semibold text-slate-900 dark:text-white">Verification</td><td class="p-3.5">Agent self-assertion</td><td class="p-3.5"><code>ag-verify</code> against destination base; repairs invalidate prior evidence</td></tr>
+                        <tr><td class="p-3.5 font-semibold text-slate-900 dark:text-white">Termination Conditions</td><td class="p-3.5">Agent stops or hits token limit</td><td class="p-3.5">Clean pass, 5-pass cap, no-progress stop, or P0/decision stop</td></tr>
+                        <tr><td class="p-3.5 font-semibold text-slate-900 dark:text-white">Failure Recovery</td><td class="p-3.5">Manual restart</td><td class="p-3.5"><code>queue.yml</code> state, group parking, <code>parked_from</code> resume</td></tr>
+                        <tr><td class="p-3.5 font-semibold text-slate-900 dark:text-white">Human Oversight</td><td class="p-3.5">Per-tool prompt or none</td><td class="p-3.5">Gates 0–3 / Q–P, Write Approval Gates, Pre-PR hard stop</td></tr>
+                        <tr><td class="p-3.5 font-semibold text-slate-900 dark:text-white">Multi-Change Orchestration</td><td class="p-3.5">Single-task session</td><td class="p-3.5"><code>ag-governed-backlog</code> with lanes, dependencies, and worktrees</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 8. PRACTICAL EXECUTION EXAMPLES -->
+        <section id="examples" class="space-y-8 scroll-mt-24">
+            <div class="space-y-2">
+                <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">8. Practical Execution Examples</h2>
+            </div>
+
+            <div class="grid lg:grid-cols-2 gap-6">
+                <!-- Single-Change Example -->
+                <div class="glass-card rounded-2xl p-6 space-y-4">
+                    <div class="text-xs font-mono uppercase tracking-wider text-cyan-600 dark:text-cyan-400 font-bold">Example A — Single-Change Delivery (<code>/ag-workflow</code>)</div>
+                    <ol class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 space-y-2 list-decimal pl-4">
+                        <li><strong>Discover &amp; Specify</strong>: Feature is explored via <code>ag-governed-discover</code> and formalized via <code>ag-governed-spec</code>; Gate 0 approves the spec.</li>
+                        <li><strong>Artifact Convergence Loop</strong>: <code>ag-governed-delivery</code> plans tasks and runs <code>ag-review-artifacts</code>. Pass 1 flags a missing boundary check; <code>ag-apply</code> updates tasks; Pass 2 returns <code>Clean (2 passes)</code>.</li>
+                        <li><strong>Gate 1 &amp; Implementation</strong>: Gate 1 approves plan/tasks; <code>ag-governed-implement</code> executes code changes.</li>
+                        <li><strong>Implementation Convergence Loop</strong>: Pass 1 finds an architectural boundary violation and a hygiene issue; fixes are applied at the owning boundary; Pass 2 returns <code>Clean (2 passes)</code>.</li>
+                        <li><strong>Verification &amp; Gate 3</strong>: <code>ag-verify</code> checks the branch diff against <code>main</code>; Gate 3 approves readiness for optional <code>ag-governed-archive</code>.</li>
+                    </ol>
+                </div>
+
+                <!-- Backlog Isolation Example -->
+                <div class="glass-card rounded-2xl p-6 space-y-4">
+                    <div class="text-xs font-mono uppercase tracking-wider text-purple-600 dark:text-purple-400 font-bold">Example B — Backlog Failure Isolation (<code>/ag-governed-backlog</code>)</div>
+                    <ol class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 space-y-2 list-decimal pl-4">
+                        <li><strong>Gate Q Approves Two Groups</strong>: <code>auth-session</code> (<code>full</code> lane) and <code>docs-update</code> (<code>light</code> lane) in separate worktrees.</li>
+                        <li><strong>Non-Convergence in Group 1</strong>: During Step 5, <code>auth-session</code> hits a recurring finding on Pass 3 of its Artifact Review Convergence Loop.</li>
+                        <li><strong>Park &amp; Continue</strong>: The loop stops before repairing Pass 3 with <code>Not converged</code>. <code>ag-governed-backlog</code> sets <code>auth-session</code> to <code>parked</code> (<code>needs review convergence</code>) and continues to <code>docs-update</code>.</li>
+                        <li><strong>Independent Delivery</strong>: <code>docs-update</code> converges cleanly, passes Gate I and <code>ag-verify</code>, and reaches Gate P for explicit publishing approval.</li>
+                        <li><strong>Later Resume</strong>: After the user updates <code>auth-session</code>'s plan, the next <code>ag-governed-backlog</code> run unparks it and resumes from <code>in-progress</code>.</li>
+                    </ol>
+                </div>
+            </div>
+        </section>
+
+        <!-- 9. WHY THIS MATTERS -->
+        <section id="why-it-matters" class="space-y-6 scroll-mt-24">
+            <div class="space-y-2">
+                <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">9. Why This Matters</h2>
+                <p class="text-slate-600 dark:text-slate-400 max-w-3xl leading-relaxed">
+                    Architecture Guard's governed loop model is designed around the following engineering objectives and architectural benefits (presented as design goals rather than benchmarked performance metrics):
+                </p>
+            </div>
+
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs sm:text-sm">
+                <div class="glass-card rounded-xl p-4 space-y-1">
+                    <div class="font-bold text-slate-900 dark:text-white">Fewer Unproductive Iterations</div>
+                    <p class="text-slate-600 dark:text-slate-400">No-progress detection and 5-pass caps stop oscillating repairs early.</p>
+                </div>
+                <div class="glass-card rounded-xl p-4 space-y-1">
+                    <div class="font-bold text-slate-900 dark:text-white">Architectural Consistency</div>
+                    <p class="text-slate-600 dark:text-slate-400">Constitutions and hygiene rules are checked on every artifact and implementation pass.</p>
+                </div>
+                <div class="glass-card rounded-xl p-4 space-y-1">
+                    <div class="font-bold text-slate-900 dark:text-white">Controlled Autonomy</div>
+                    <p class="text-slate-600 dark:text-slate-400">Autopilot automates routine gates while preserving always-stop triggers and Gate P.</p>
+                </div>
+                <div class="glass-card rounded-xl p-4 space-y-1">
+                    <div class="font-bold text-slate-900 dark:text-white">Transparent Failure Handling</div>
+                    <p class="text-slate-600 dark:text-slate-400">Degraded or unavailable checks are reported explicitly, never masked as passes.</p>
+                </div>
+                <div class="glass-card rounded-xl p-4 space-y-1">
+                    <div class="font-bold text-slate-900 dark:text-white">Improved Traceability</div>
+                    <p class="text-slate-600 dark:text-slate-400">Autopilot audit trails, pass counts, and source provenance travel into PR summaries.</p>
+                </div>
+                <div class="glass-card rounded-xl p-4 space-y-1">
+                    <div class="font-bold text-slate-900 dark:text-white">Recoverable Long-Running Work</div>
+                    <p class="text-slate-600 dark:text-slate-400"><code>queue.yml</code> state and <code>parked_from</code> checkpoints allow safe interruption and resume.</p>
+                </div>
+                <div class="glass-card rounded-xl p-4 space-y-1 sm:col-span-2">
+                    <div class="font-bold text-slate-900 dark:text-white">Confidence in Verified Outcomes</div>
+                    <p class="text-slate-600 dark:text-slate-400">Separating repair from verification ensures final checks validate the actual final diff.</p>
+                </div>
+            </div>
+
+            <!-- Cross References -->
+            <div class="glass-card rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div class="space-y-1">
+                    <div class="text-sm font-bold text-slate-900 dark:text-white">Detailed Command &amp; Policy Reference</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400">For full CLI commands, workflow options, and constitution layouts, see the repository documentation.</p>
+                </div>
+                <div class="flex flex-wrap gap-3 text-xs font-semibold">
+                    <a href="https://github.com/DyanGalih/architecture-guard/blob/main/docs/workflows.md" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white transition-colors">Workflows Guide</a>
+                    <a href="https://github.com/DyanGalih/architecture-guard/blob/main/docs/governance-model.md" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl glass-card border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-cyan-500 transition-colors">Governance Model</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- 10. HISTORY & EVOLUTION -->
+        <section id="history" class="space-y-6 scroll-mt-24">
+            <div class="space-y-2">
+                <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">10. When Agent Loops Were Introduced</h2>
+                <p class="text-slate-600 dark:text-slate-400 max-w-3xl leading-relaxed">
+                    Architecture Guard's loop architecture evolved incrementally across 2026 releases (traced to the repository commit history and <a href="https://github.com/DyanGalih/architecture-guard/blob/main/docs/release-notes.md" target="_blank" rel="noopener noreferrer" class="text-cyan-600 dark:text-cyan-400 hover:underline">release notes</a>):
+                </p>
+            </div>
+
+            <div class="glass-card rounded-2xl p-6 space-y-4">
+                <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs sm:text-sm">
+                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-navy-900/60 border border-slate-200 dark:border-white/10 space-y-1">
+                        <div class="font-mono text-xs font-bold text-cyan-600 dark:text-cyan-400">2026-06-23 · Early Analyst Loop</div>
+                        <div class="font-semibold text-slate-900 dark:text-white"><code>governed-spec</code> Analyst Loop</div>
+                        <p class="text-xs text-slate-600 dark:text-slate-400">Formalized iterative specification clarification before planning (commit <code>b6d3f58</code>).</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-navy-900/60 border border-slate-200 dark:border-white/10 space-y-1">
+                        <div class="font-mono text-xs font-bold text-cyan-600 dark:text-cyan-400">2026-10-15 · v3.1.0</div>
+                        <div class="font-semibold text-slate-900 dark:text-white">Review Convergence Loops</div>
+                        <p class="text-xs text-slate-600 dark:text-slate-400">Introduced the 5-pass Artifact and Implementation Review Convergence Loops with no-progress stopping (commit <code>47fba84</code>, PR #35).</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-navy-900/60 border border-slate-200 dark:border-white/10 space-y-1">
+                        <div class="font-mono text-xs font-bold text-cyan-600 dark:text-cyan-400">2026-10-28 · v3.3.0</div>
+                        <div class="font-semibold text-slate-900 dark:text-white"><code>ag-workflow</code> Final Review Loop</div>
+                        <p class="text-xs text-slate-600 dark:text-slate-400">Added Gate 0–3 lifecycle orchestration, delegated loop reporting, and final review against the destination branch (commit <code>261dce1</code>, PR #39).</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-navy-900/60 border border-slate-200 dark:border-white/10 space-y-1">
+                        <div class="font-mono text-xs font-bold text-cyan-600 dark:text-cyan-400">2026-10-30 · v3.4.0</div>
+                        <div class="font-semibold text-slate-900 dark:text-white"><code>ag-governed-backlog</code> Queue</div>
+                        <p class="text-xs text-slate-600 dark:text-slate-400">Introduced multi-group backlog orchestration with adaptive lanes, isolated worktrees, parking, and <code>queue.yml</code> recovery (commit <code>74a2cf3</code>, PR #43).</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-navy-900/60 border border-slate-200 dark:border-white/10 space-y-1">
+                        <div class="font-mono text-xs font-bold text-cyan-600 dark:text-cyan-400">2026-11 · v3.5.0 – v3.11.0</div>
+                        <div class="font-semibold text-slate-900 dark:text-white">Confirmation Pass &amp; Triage</div>
+                        <p class="text-xs text-slate-600 dark:text-slate-400">Added the confirmation-pass rule (v3.5.0), multi-host teams (PR #54), and <code>fix-now</code> / <code>defer</code> review triage (v3.11.0).</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-navy-900/60 border border-slate-200 dark:border-white/10 space-y-1">
+                        <div class="font-mono text-xs font-bold text-cyan-600 dark:text-cyan-400">2026-11-30 · v3.12.0</div>
+                        <div class="font-semibold text-slate-900 dark:text-white">Autopilot Governance Contract</div>
+                        <p class="text-xs text-slate-600 dark:text-slate-400">Formalized opt-in autopilot with 9 always-stop triggers, Gate P hard stop, and PR audit trails (commit <code>072898f</code>, PR #67).</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <div id="ag-shared-footer"></div>
+
+    <script src="components.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>

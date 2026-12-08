@@ -9,7 +9,7 @@ A preset does not automatically require every pattern or dependency it mentions.
 | Preset | File | Init interview focus | Review focus |
 | --- | --- | --- | --- |
 | Angular | [`angular.md`](../presets/angular.md) | Component style, Signals and state ownership, DI pattern, OnPush change detection, HTTP/DTO contracts, deep Angular flow concerns | Standalone components, Signals discipline, subscription safety, DI injection, presentation isolation |
-| CodeIgniter | [`codeigniter.md`](../presets/codeigniter.md) | Application style (MVC vs REST vs Hybrid), CI3 vs CI4 PSR-4 naming, API conventions, tooling rules | MVC structure, controller thinness, model boundaries, PSR-4 naming consistency |
+| CodeIgniter | [`codeigniter.md`](../presets/codeigniter.md) | Application style (MVC, REST API, Hybrid) and API conventions / tooling (with CI3/CI4 naming standards) | Baseline CI3/CI4 naming standards and selected API/tooling conventions |
 | Django | [`django.md`](../presets/django.md) | MVT organization, view and contract style, dependency wiring, ORM ownership, transactions, async workers | Thin views, model boundaries, Forms and Serializers, QuerySets, signals |
 | Express.js | [`expressjs.md`](../presets/expressjs.md) | Route and service structure, dependency wiring, schema validation, persistence, workers | Route handlers, middleware, validation, errors, service boundaries |
 | Laravel | [`laravel.md`](../presets/laravel.md) | Application style, MVC and use-case structure, Actions, DTOs, authorization, container usage, Eloquent, queues | Controllers, Form Requests, Resources, Actions and Services, models, policies, Spatie packages when adopted |
