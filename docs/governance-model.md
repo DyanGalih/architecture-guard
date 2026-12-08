@@ -51,3 +51,26 @@ Below the thresholds execute inline. Explicit inline/delegate preferences affect
 Handoffs include the workspace, owning repository, adapter/change, artifact paths, trusted rule sources, constraints, approval scope, and expected evidence; reviews also need changed files, review root, and destination base. The lead assigns files before parallel implementation, serializes overlaps, respects concurrency limits, and merges findings. Unavailable external Security Review remains unavailable.
 
 Context is reused only while current content and trust roots match. Context loss requires reloading; a missing memory store uses repository fallback without repeated identical probes or implicit initialization. Caller approval is reusable only for the identical action, phase, exact targets, and repository. Distinct human gates, expanded scope, memory writes, and external effects still require approval.
+
+
+## Enforcement Boundary Architecture (`DIAG-01`)
+
+```mermaid
+flowchart LR
+    CLI[Deterministic CLI Checks
+hygiene, validate-setup, validate-backlog, pr.ts] -->|Hard Exit Code| Pass[Verified Deterministically]
+    Prompts[Prompt-Orchestrated Contracts
+Ponytail Core, 5-pass loops, stop triggers] -->|Agent Adherence| Review[Human Approval Gates]
+    Ext[Optional External Tools
+Flash-Mem, Security Review, Forge APIs] -->|Unavailable| Degrade[Graceful Degradation / Qualified Status]
+```
+
+| Layer | Mechanism | Enforcement Type |
+|---|---|---|
+| Deterministic CLI | `hygiene`, `validate-setup`, `validate-backlog`, `pr`, `queue` | Deterministic exit codes & JSON schemas |
+| Prompt Contracts | Ponytail 7-rung ladder, Safety/Verification/Evidence-First floors, convergence pass caps | Agent instruction-driven + human gates |
+| External Tools | Flash-Mem MCP, `sr-*`, Playwright, Git forge APIs | Conditional / optional (`Degraded` when absent) |
+
+## Ponytail Core 7-Rung Decision Ladder & Unified Severity Scale
+- **Decision Ladder**: (1) YAGNI -> (2) reuse existing code -> (3) language stdlib -> (4) native framework -> (5) installed dependency -> (6) one-line readable fix -> (7) minimal new code.
+- **Unified Severity Scale**: Architecture `P0` blocks progression; advisory `P1`/`P2` become refactor tasks via `ag-refactor-generator`. Security severities (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`) block only when governing policy designates them blocking.
