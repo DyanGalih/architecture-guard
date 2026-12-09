@@ -66,7 +66,14 @@ Create a reliable current-state baseline before any architectural or delivery gu
 - System boundaries and dependency map
 - Existing conventions and exceptions
 - Migration or refactor candidates
+- **In-Conversation Findings Log**: Structured table (`Domain`, `Severity`, `Evidence / Location`, `Unknowns`, `Recommended ag-init Follow-Up`) covering architecture boundaries, security entrypoints/trust boundaries, DRY risks, and repository hygiene—logged directly in the response without writing any file
 - First-pass recommendation outline for bringing the project under governance (not the canonical plan)
+
+## Guardrails
+
+- **Strictly Read-Only & Analyst-Only**: Modify no file, create no file, stage nothing, commit nothing, and write no `.architecture-guard/` configuration, constitution, fallback index, or `flash-mem` entry.
+- **No Writer Subagents**: Under `agent_execution`, execute only in-session read-only analysis or dispatch strictly read-only analyst/researcher roles; never dispatch writer roles or enable write tools even when `agent_teams.activation: auto`.
+- **Log In-Conversation Only**: Report all findings and the `Brownfield Recommendation Outline` in the conversation response only; hand off to `ag-init` for any file or constitution creation.
 
 ## Guidance
 
