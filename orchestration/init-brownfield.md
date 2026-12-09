@@ -52,28 +52,29 @@ Create a reliable current-state baseline before any architectural or delivery gu
 ## What it should do
 
 1. Identify the actual application root and primary entrypoints.
-2. Map the existing architecture, boundaries, and integration points.
+2. Map the existing architecture, **design patterns** (e.g., MVC, Repository, Service Layer, CQRS, DI), framework/language stack, boundaries, and integration points.
 3. Note any current conventions, constraints, and risky areas.
 4. Capture known gaps between the current codebase and the desired governance model.
 5. Identify existing pragmatic patterns (Ponytail principles: YAGNI, standard library preference, minimal abstractions) to preserve in the constitution.
-6. Produce a recommendation outline for bringing the project under governance, not the canonical `{adapter_path:plan}`.
+6. Produce a `Brownfield Recommendation Outline` for bringing the project under governance (not the canonical `{adapter_path:plan}`), including concrete suggestions and best-practice recommendations grounded in the review for `ag-init`—with **no unresolved Open Questions**.
 7. Use {adapter_command:list-specs} to count and estimate active `{adapter_path:spec}` artifacts, excluding generated or explicitly archived artifacts.
 8. Offer Budgeted Architecture Context Retrieval when repeated historical-spec loading is likely to be material.
 
 ## Good outputs
 
-- Current-state summary
-- System boundaries and dependency map
+- Current-state summary (application root, entrypoints, framework/language stack)
+- System boundaries, **identified design patterns**, and dependency map
 - Existing conventions and exceptions
 - Migration or refactor candidates
 - **In-Conversation Findings Log**: Structured table (`Domain`, `Severity`, `Evidence / Location`, `Unknowns`, `Recommended ag-init Follow-Up`) covering architecture boundaries, security entrypoints/trust boundaries, DRY risks, and repository hygiene—logged directly in the response without writing any file
-- First-pass recommendation outline for bringing the project under governance (not the canonical plan)
+- **Brownfield Recommendation Outline** (ag-init seed): Concrete best-practice suggestions and recommended governance stance (`follow-current` vs. `refactor-to-best-practice`) grounded in the review, with **zero unresolved Open Questions**
 
 ## Guardrails
 
 - **Strictly Read-Only & Analyst-Only**: Modify no file, create no file, stage nothing, commit nothing, and write no `.architecture-guard/` configuration, constitution, fallback index, or `flash-mem` entry.
 - **No Writer Subagents**: Under `agent_execution`, execute only in-session read-only analysis or dispatch strictly read-only analyst/researcher roles; never dispatch writer roles or enable write tools even when `agent_teams.activation: auto`.
 - **Log In-Conversation Only**: Report all findings and the `Brownfield Recommendation Outline` in the conversation response only; hand off to `ag-init` for any file or constitution creation.
+- **No Open Questions (Zero OQ)**: Do not leave unanswered questions for the user; provide concrete observations and recommended best practices ready for `ag-init`.
 
 ## Guidance
 
