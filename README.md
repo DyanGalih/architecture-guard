@@ -127,6 +127,7 @@ architecture-guard/
     ├── presets.md               ← Supported framework presets (Angular, React, Vue, Next.js, Laravel, NestJS, etc.)
     ├── dry-cleanup.md           ← Brownfield DRY cleanup flow and duplication signals
     ├── repository-hygiene.md    ← Repository Hygiene rules and configuration
+    ├── research-agenda.md       ← Research motivation, 7 investigation areas, and evaluation principles
     └── release-notes.md         ← Change history and workflow updates
 ```
 
@@ -145,6 +146,7 @@ architecture-guard/
 - [Framework Presets](docs/presets.md)
 - [DRY Cleanup Guide](docs/dry-cleanup.md)
 - [Repository Hygiene](docs/repository-hygiene.md)
+- [Research & Evaluation Agenda](docs/research-agenda.md)
 - [SonarLint Rules Bundle](sonar-rules/README.md)
 - [Release Notes](docs/release-notes.md)
 

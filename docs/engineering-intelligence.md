@@ -36,4 +36,4 @@ flowchart LR
 ## 4. Benchmark Fixture Harness (`AG-CAP-CTX-05`)
 - `src/docs/context-budget-benchmark.md` and `src/docs/layer-critique-measurement.md` define evaluation fixtures and rubrics; empirical measurements remain unrecorded (`0` runs).
 
-See [Architecture Overview](architecture-overview.md) and [Governance Model](governance-model.md).
+See [Research & Evaluation Agenda](research-agenda.md), [Architecture Overview](architecture-overview.md), and [Governance Model](governance-model.md).
