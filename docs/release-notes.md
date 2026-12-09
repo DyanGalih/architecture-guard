@@ -1,8 +1,12 @@
-## Unreleased · Documentation-only
+## 3.13.1
 
-- **Engineering orchestration positioning:** Aligns README, landing-page copy, metadata, workflow documentation, and release language around Architecture Guard as a spec-driven engineering orchestration and governance layer for coordinated AI coding teams.
-- **Capability status vocabulary:** Public documentation now distinguishes Current, Conditional, Optional companion, Beta/experimental, Planned, and Unsupported behavior.
-- **Safety wording:** Multi-agent execution, forge operations, Security Review, queues, and pull-request workflows now state their host or integration prerequisites and preserve explicit human approval for external effects. No runtime behavior, configuration key, dependency, or approval gate changed.
+- **Analyst-only `init-brownfield` guardrails** (`#87`): Hardens `orchestration/init-brownfield.md` and `commands/init-brownfield.md` with explicit `## Guardrails` enforcing strictly read-only, analyst-only execution (zero file, config, constitution, git, or `flash-mem` writes; no writer subagents) and an in-conversation **Findings Log** table inside `Brownfield Recommendation Outline`.
+- **Research and Evaluation Agenda** (`#86`): Adds `docs/research-agenda.md` documenting Architecture Guard's research motivation, 7 interconnected research areas, implemented-vs-hypothesis baseline (`0` recorded measurements disclosure), empirical evaluation principles, neutral reproducibility/resource requirements, and expected OSS contributions, cross-linked from `README.md`, `docs/engineering-intelligence.md`, and `landing/engineering-intelligence.html`.
+- **Documentation & Website Expansion** (`#78`, `#79`, `#81`, `#82`, `#83`, `#85`):
+  - Aligns README, landing-page copy, metadata, workflow documentation, and release language around Architecture Guard as a spec-driven engineering orchestration and governance layer for coordinated AI coding teams, distinguishing capability statuses and safety prerequisites.
+  - Extracts shared header/footer navigation (`landing/components.js`) and adds dedicated landing and documentation guides for Intelligence (`docs/engineering-intelligence.md`), Governance & Delivery (`landing/governance-delivery.html`), Assurance (`docs/engineering-assurance.md`), Pull-Request Engineering (`docs/pull-request-engineering.md`), and Platform & Ecosystem (`landing/ecosystem.html`).
+  - Improves `Read the Documentation` button contrast in light/active states (`#85`).
+- **Fix: hygiene false positives & CI** (`#80`, `#84`): Fixes repository hygiene false positives (`#80`) and upgrades GitHub Pages workflow actions to Node 24 versions (`#84`).
 
 ## 3.13.0
 
