@@ -62,6 +62,8 @@ Run this command once per project or whenever the constitution files need refine
 
 See the README quick start for brownfield and greenfield entrypoints.
 
+**Brownfield Handoff (`ag-init-brownfield`)**: When a `Brownfield Recommendation Outline` and `In-Conversation Findings Log` from `ag-init-brownfield` are present in the conversation, use their identified stack, architecture, design patterns, conventions, and best-practice recommendations to pre-populate interview defaults. Never leave an interview question as an unanswered Open Question: always pair each choice with a concrete recommendation grounded in the brownfield review (or codebase inspection).
+
 After init, the usual next step is to run the applicable governance command for the active SDD tool (planning or task generation) via the orchestration flow.
 
 When Flash-Mem is available, call `get_project_summary`, then `search_memory`; prefer summaries and metadata and load full entries only as needed. The repository files remain the source of truth for constitution content, and the legacy `memory-hub` name is reference-only and should not be treated as the runtime backend. If Flash-Mem is unavailable or the context is incomplete, resolve the selected adapter project configuration first (`{adapter_path:project-config}`), inspect it for references to further governance and constitution Markdown files (for example a `context` block), then explicitly read every declared or present constitution, architecture, security, and layout Markdown file and treat those repository files as canonical. Check {adapter_path:constitution-set} when present, plus every corresponding path resolved by the adapter path map, including any layout or UI constitution path. Never silently omit an existing file. After refinement, propose `capture_artifact_memory` calls for changed constitution artifacts and validated `add_memory` or `update_memory` entries, and execute only those the user explicitly approves. Ask permission before any `update_project_summary` call.
@@ -416,6 +418,15 @@ Examples:
 - Express + React
 - React Native + Expo
 ```
+
+### Brownfield Governance Strategy (Existing Codebases)
+
+When initializing an existing (brownfield) codebase, present both options with a concrete recommendation grounded in the brownfield review (no open-ended OQs):
+
+1. **Follow current implementation**: Codify the existing codebase's architecture, design patterns, and conventions (from `Brownfield Recommendation Outline`) as the baseline constitution.
+2. **Refactor toward framework/language best practices**: Adopt the matching built-in preset below—or language/framework-idiomatic best practices plus Ponytail Core universal boundaries when no built-in preset exists—as the target constitution, recording existing code deviations as non-blocking migration/refactor targets rather than day-1 blockers.
+
+Record the user's chosen stance (`follow-current` or `refactor-to-best-practice`) in `{adapter_path:arch-constitution}` so downstream reviews and refactor tasks distinguish intentional baseline from migration targets.
 
 ### Framework Preset
 
