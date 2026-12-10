@@ -3598,6 +3598,33 @@ test('e2e-testing decides UI, API, or Skip from the spec and uses Playwright for
   assert.match(profiles, /CI video stays off/);
   assert.match(profiles, /failure-only screenshots and traces/);
   assert.match(profiles, /can contain secrets or personal data/);
+  assert.match(profiles, /CI[^.\n]*configured short bounded(?: readiness and settling)? budgets/i);
+  assert.match(profiles, /local[^.\n]*explicitly configured longer bounded budgets/i);
+  assert.match(profiles, /for every selected profile[^.\n]*configured readiness and settling budgets/i);
+  assert.match(profiles, /(?:condition-based readiness and settling checks|readiness and settling (?:remain )?condition-based and bounded)/);
+  assert.match(profiles, /absent or ambiguous profile must not (?:silently )?enable local evidence/);
+  assert.match(prompt, /Never use fixed waits such as `waitForTimeout`/);
+
+  const analyst = prompt.search(/read-only analyst pass/i);
+  assert.ok(analyst >= 0, 'the E2E contract must define a read-only analyst pass');
+  assert.ok(analyst < prompt.indexOf('## Step 2 — Decide the E2E Scope'), 'analysis must precede E2E scope design');
+  assert.ok(analyst < prompt.indexOf('## Step 3 — Design Scenarios'), 'analysis must precede scenario design');
+  assert.match(prompt, /read-only analyst pass before deciding E2E scope, scenarios, or flow structure/i);
+  assert.match(prompt, /standard critique[^.]*records scope and risks/i);
+  assert.match(prompt, /high critique[^.]*Layer Critique[^.]*over-building[^.]*unsafe gaps/i);
+  assert.match(prompt, /analyst pass[^.]*does not edit reviewed artifacts/is);
+  assert.match(prompt, /before flow creation/i);
+
+  assert.match(profiles, /explicit local evidence (?:request|opt-in)/i);
+  assert.match(profiles, /without (?:the explicit evidence request|the request), no recording is enabled/i);
+  assert.match(prompt, /HD preset[^.]*at least 1280\s*[×x]\s*720/i);
+  assert.match(prompt, /warn that recordings[^.]*credentials, tokens, email contents, or personal data/i);
+  assert.match(prompt, /only the evidence needed to prove each criterion/i);
+  assert.match(prompt, /local, ephemeral, or dedicated (?:test )?substitute/i);
+  assert.match(prompt, /identif(?:y|ies|ying)[\s\S]*observable evidence[\s\S]*criterion/i);
+  assert.match(prompt, /Mailpit/);
+  assert.match(prompt, /pause[^.]*safe-endpoint decision/is);
+  assert.match(prompt, /neither exercises nor records the production or arbitrary third-party service/i);
 
   assert.match(setup, /only after the Write Approval Gate, in the owning real-world application repository/);
   assert.match(setup, /do not write Playwright configuration into the Architecture Guard source repository/);
