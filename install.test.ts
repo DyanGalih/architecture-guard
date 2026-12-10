@@ -2411,8 +2411,16 @@ test('pr-feedback re-reads threads before posting and stops on a failed resolve'
   const post = prompt.slice(prompt.indexOf('## Step 8 — Post'));
   assert.ok(post.indexOf('{forge_command:pr-threads}') < post.indexOf('{forge_command:thread-reply}'), 'threads are re-read before replying');
   const resolveRead = post.indexOf('immediately before resolving each chosen eligible thread');
-  assert.ok(resolveRead !== -1 && resolveRead < post.indexOf('{forge_command:thread-resolve}'), 'feedback is re-read before resolving');
-  assert.match(post.slice(resolveRead), /\{forge_command:pr-threads\}[\s\S]*\{forge_command:pr-reviews\}[\s\S]*\{forge_command:pr-comments\}[\s\S]*\{forge_command:checks-status\}/);
+  const resolveCommand = post.indexOf('{forge_command:thread-resolve}', resolveRead);
+  assert.ok(resolveRead !== -1 && resolveCommand !== -1 && resolveRead < resolveCommand, 'feedback is re-read before resolving');
+  assert.match(post.slice(resolveRead, resolveCommand), /\{forge_command:pr-threads\}[\s\S]*\{forge_command:pr-reviews\}[\s\S]*\{forge_command:pr-comments\}[\s\S]*\{forge_command:checks-status\}/);
+  assert.match(post, /If any read fails, stop before posting/);
+  assert.match(post, /made a thread outdated/);
+  assert.match(post, /If any read fails, stop resolving/);
+  assert.match(post, /skip already posted replies, already posted general comments, and already resolved threads/);
+  assert.match(post, /exclude the reply\/comment ids recorded from this run/);
+  assert.match(post, /thread-state changes \(including a selected thread becoming resolved or outdated\)/);
+  assert.match(post, /treat the latest accepted reads as the new comparison baseline/);
   assert.match(post, /If a resolve fails, stop/);
   assert.match(prompt, /draft that reply without commit references/);
   assert.match(prompt, /\*\*Review root\*\*/);
