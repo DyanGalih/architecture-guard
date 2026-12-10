@@ -3572,6 +3572,26 @@ test('e2e-testing decides UI, API, or Skip from the spec and uses Playwright for
   assert.match(setup, /MUST NOT write tests on a protected branch/);
   assert.match(setup, /Do not run the interactive initializer/);
 
+  const profiles = section('## Execution Mode and Profile');
+  assert.match(profiles, /Standalone mode/);
+  assert.match(profiles, /Workflow-bound mode/);
+  assert.match(profiles, /Do not establish a second change scope, restart discovery/);
+  assert.match(profiles, /Select the \*\*`ci` profile\*\* when the host CI signal is present/);
+  assert.match(profiles, /\*\*`local` profile\*\* otherwise/);
+  assert.match(profiles, /Record the selected profile and its source as an assumption/);
+  assert.match(profiles, /explicit `profile=ci` or `profile=local` override/);
+  assert.match(profiles, /Do not ask an open profile-selection question/);
+  assert.match(profiles, /deterministic acceptance-critical scenarios only/);
+  assert.match(profiles, /exploratory, bug-finding, and performance scenarios/);
+  assert.match(profiles, /explicit `evidence` setting/);
+  assert.match(profiles, /CI video stays off/);
+  assert.match(profiles, /failure-only screenshots and traces/);
+  assert.match(profiles, /can contain secrets or personal data/);
+
+  assert.match(setup, /only after the Write Approval Gate, in the owning real-world application repository/);
+  assert.match(setup, /do not write Playwright configuration into the Architecture Guard source repository/);
+  assert.match(setup, /Initialization is responsible only for selecting and validating the E2E location/);
+
   const run = section('## Step 6 — Run and Classify Results');
   assert.match(run, /--retries=0/);
   assert.match(run, /hygiene --json --target <owning repository> --files/);
