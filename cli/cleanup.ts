@@ -141,6 +141,7 @@ function worktreeCleanup(options: CleanupOptions, cwd: string): CleanupResult {
   if (isDirty(worktreePath)) throw new Error(`Worktree has uncommitted changes: ${worktreePath}`);
 
   const base = assertRef(options.base ?? '', 'base branch');
+  if (record.branch === base) throw new Error(`The base branch ${base} cannot be removed as cleanup work`);
   const evidence = verifyEvidence(target, record.branch, options.mergedRef, options.confirmMerged === true);
   const baseInfo: CleanupResult = {
     status: 'success',
@@ -187,6 +188,16 @@ function directCleanup(options: CleanupOptions, cwd: string): CleanupResult {
   if (isDirty(target)) throw new Error(`Direct checkout has uncommitted changes: ${target}`);
   const current = git(target, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
   if (current !== base) throw new Error(`Direct checkout is on ${current}, not the base branch ${base}`);
+  let fetched = false;
+  if (!options.dryRun && options.confirmMerged !== true) {
+    if (!options.featureRef || !options.mergedRef) {
+      throw new Error('Merged evidence is required: provide --feature-ref and --merged-ref, or --confirm-merged');
+    }
+    assertRef(options.featureRef, 'feature ref');
+    assertRef(options.mergedRef, 'merged ref');
+    git(target, ['fetch', '--no-tags', remote, base]);
+    fetched = true;
+  }
   const evidence = verifyEvidence(target, options.featureRef, options.mergedRef, options.confirmMerged === true);
   const result: CleanupResult = {
     status: 'success',
@@ -204,7 +215,7 @@ function directCleanup(options: CleanupOptions, cwd: string): CleanupResult {
   }
 
   try {
-    git(target, ['fetch', '--no-tags', remote, base]);
+    if (!fetched) git(target, ['fetch', '--no-tags', remote, base]);
     git(target, ['merge', '--ff-only', `${remote}/${base}`]);
   } catch (error) {
     return {

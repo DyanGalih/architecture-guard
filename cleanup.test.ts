@@ -187,6 +187,28 @@ test('refuses an unregistered or unsafe worktree path', () => {
   }
 });
 
+test('refuses to remove a registered worktree holding the named base branch', () => {
+  const root = repo();
+  const target = `${root}-target`;
+  git(root, 'worktree', 'add', '-b', 'feat/cleanup', target);
+  try {
+    const result = cleanup({
+      target,
+      worktree: root,
+      base: 'main',
+      confirmMerged: true,
+    });
+
+    assert.equal(result.status, 'error');
+    assert.match(result.message, /base branch main cannot be removed/);
+    assert.equal(fs.existsSync(root), true);
+    assert.match(git(target, 'show-ref', '--verify', 'refs/heads/main'), /main/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(target, { recursive: true, force: true });
+  }
+});
+
 test('direct mode fetches and fast-forwards only the named base branch', () => {
   const remote = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cleanup-remote-'));
   const seed = repo('ag-cleanup-seed-');
@@ -216,6 +238,44 @@ test('direct mode fetches and fast-forwards only the named base branch', () => {
     assert.notEqual(git(client, 'rev-parse', 'main'), before);
     assert.equal(fs.existsSync(path.join(client, 'remote.txt')), true);
     assert.equal(git(client, 'branch', '--show-current'), 'main');
+  } finally {
+    fs.rmSync(remote, { recursive: true, force: true });
+    fs.rmSync(seed, { recursive: true, force: true });
+    fs.rmSync(client, { recursive: true, force: true });
+  }
+});
+
+test('direct mode refreshes remote merge evidence before checking ancestry', () => {
+  const remote = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cleanup-remote-'));
+  const seed = repo('ag-cleanup-seed-');
+  const client = `${seed}-client`;
+  try {
+    git(remote, 'init', '--bare', '-b', 'main');
+    git(seed, 'remote', 'add', 'origin', remote);
+    git(seed, 'push', '-u', 'origin', 'main');
+    git(seed, 'clone', remote, client);
+    git(client, 'config', 'user.email', 'test@example.com');
+    git(client, 'config', 'user.name', 'Test User');
+    git(seed, 'switch', '-c', 'feat/merged');
+    fs.writeFileSync(path.join(seed, 'feature.txt'), 'feature\n');
+    git(seed, 'add', 'feature.txt');
+    git(seed, 'commit', '-m', 'feature');
+    git(seed, 'push', '-u', 'origin', 'feat/merged');
+    git(seed, 'switch', 'main');
+    git(seed, 'merge', '--ff-only', 'feat/merged');
+    git(seed, 'push', 'origin', 'main');
+    git(client, 'fetch', 'origin', 'feat/merged');
+
+    const result = cleanup({
+      target: client,
+      base: 'main',
+      featureRef: 'origin/feat/merged',
+      mergedRef: 'origin/main',
+      remote: 'origin',
+    });
+
+    assert.equal(result.status, 'success');
+    assert.equal(fs.existsSync(path.join(client, 'feature.txt')), true);
   } finally {
     fs.rmSync(remote, { recursive: true, force: true });
     fs.rmSync(seed, { recursive: true, force: true });
