@@ -2410,6 +2410,9 @@ test('pr-feedback re-reads threads before posting and stops on a failed resolve'
   const prompt = orchestrationPrompt('pr-feedback.md');
   const post = prompt.slice(prompt.indexOf('## Step 8 — Post'));
   assert.ok(post.indexOf('{forge_command:pr-threads}') < post.indexOf('{forge_command:thread-reply}'), 'threads are re-read before replying');
+  const resolveRead = post.indexOf('immediately before resolving each chosen eligible thread');
+  assert.ok(resolveRead !== -1 && resolveRead < post.indexOf('{forge_command:thread-resolve}'), 'feedback is re-read before resolving');
+  assert.match(post.slice(resolveRead), /\{forge_command:pr-threads\}[\s\S]*\{forge_command:pr-reviews\}[\s\S]*\{forge_command:pr-comments\}[\s\S]*\{forge_command:checks-status\}/);
   assert.match(post, /If a resolve fails, stop/);
   assert.match(prompt, /draft that reply without commit references/);
   assert.match(prompt, /\*\*Review root\*\*/);
