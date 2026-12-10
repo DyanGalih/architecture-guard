@@ -1,0 +1,17 @@
+adapter: openspec
+presets: []
+agent_teams:
+  enabled_hosts:
+    - codex
+    - antigravity
+    - opencode
+  activation: auto
+  isolation: auto
+approvals:
+  autopilot: true
+critique:
+  level: high
+repositories:
+  - name: src
+    path: src
+    roles: [code]

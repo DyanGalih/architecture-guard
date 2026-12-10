@@ -1,0 +1,38 @@
+schema: spec-driven
+
+context: |
+  ## Engineering Philosophy & Ponytail Principles
+  - Lazy senior developer mindset: Lazy means efficient, not careless. The best code is code that does not need to be written.
+  - Apply the Decision Ladder: YAGNI -> Standard library first -> Framework native -> Minimal new code.
+  - Prefer deletion over addition, boring over clever, and fewer files over unnecessary fragmentation.
+  - Zero tolerance for leftover temporary/scratch files, commented-out code, or unverified schema clones.
+
+  ## Delivery & Architecture Style
+  - Topology: Dual-Repository Setup (Root Spec Repository + `src/` Codebase Target)
+  - Architecture: Modular Monolith CLI & Governance Orchestration Framework
+  - Primary Stack: Node.js (>=18) + TypeScript + Commander + Zod
+  - Constitution Split: Dedicated files for Architecture (`openspec/architecture.md`) and Security (`openspec/security.md`).
+
+  ## Dual-Repository Governance
+  - Root Repository: Dedicated to specifications, change management, and architectural constitutions.
+  - Codebase Sub-Repository (`src/`): Dedicated to runtime code, compilation, testing, and production artifacts.
+  - Repository Separation: Spec artifacts must never leak into `src/`, and code changes must not commit to the spec repo without validation.
+
+  ## Testing & Verification Standards
+  - Non-trivial changes must leave at least one runnable focused test or equivalent verification check.
+  - Relevant Node tests, strict TypeScript compilation, and ESLint checks are required before completion.
+  - Verification failures block completion.
+
+  ## Code Quality & Tooling
+  - Strict TypeScript compilation (`tsc`) and ESLint checks.
+  - Structured CLI output: machine-readable JSON via `--json` and clean terminal output on stdout/stderr.
+
+rules:
+  proposal:
+    - Keep proposals concise and focused on problem scope and non-goals.
+  specs:
+    - Include measurable acceptance criteria and user story mapping where applicable.
+  design:
+    - Explicitly trace affected boundaries, including the `src/` code repository boundary, and confirm zero unnecessary dependencies.
+  tasks:
+    - Ensure all non-trivial implementation tasks include verification checks and respect repository boundaries.
