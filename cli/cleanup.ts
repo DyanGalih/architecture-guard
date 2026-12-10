@@ -1,0 +1,268 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { archiveGroups, queueRoot } from './queue';
+import { gitToplevel, insideWorkspace, locateWorkspace } from './repositories';
+
+export type CleanupOptions = {
+  target?: string;
+  worktree?: string;
+  base?: string;
+  remote?: string;
+  featureRef?: string;
+  mergedRef?: string;
+  confirmMerged?: boolean;
+  archiveGroup?: string[];
+  dryRun?: boolean;
+  json?: boolean;
+};
+
+export type CleanupResult = {
+  status: 'success' | 'partial' | 'error';
+  mode: 'worktree' | 'direct' | 'unknown';
+  dryRun: boolean;
+  target: string | null;
+  branch?: string;
+  worktree?: string;
+  base?: string;
+  evidence?: 'ancestor' | 'explicit-confirmation';
+  archive?: ReturnType<typeof archiveGroups>;
+  message: string;
+};
+
+type Worktree = { path: string; branch: string | null };
+
+function git(root: string, args: string[]): string {
+  try {
+    return execFileSync('git', ['-C', root, ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+  } catch (error) {
+    const stderr = error && typeof error === 'object' && 'stderr' in error ? String((error as { stderr?: unknown }).stderr ?? '').trim() : '';
+    const detail = stderr || (error instanceof Error ? error.message : String(error));
+    throw new Error(`Git ${args.join(' ')} failed: ${detail}`, { cause: error });
+  }
+}
+
+function assertRef(value: string, label: string): string {
+  if (!value || !/^[A-Za-z0-9._/-]+$/.test(value) || value.startsWith('-') || value.includes('..')
+    || value.split('/').some(part => part === '' || part.startsWith('.') || part.startsWith('-'))) {
+    throw new Error(`Invalid ${label}: ${value}`);
+  }
+  return value;
+}
+
+function assertRemote(value: string): string {
+  if (!value || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value) || value.includes('..')) {
+    throw new Error(`Invalid remote: ${value}`);
+  }
+  return value;
+}
+
+function realPath(value: string): string {
+  try {
+    return fs.realpathSync(value);
+  } catch {
+    return path.resolve(value);
+  }
+}
+
+function repositoryFor(cwd: string, target: string | undefined): string {
+  const requested = path.resolve(cwd, target ?? '.');
+  const root = gitToplevel(requested);
+  const workspace = path.resolve(locateWorkspace(root).workspace);
+  if (workspace !== root) {
+    const relative = path.relative(workspace, root);
+    if (!insideWorkspace(workspace, relative)) {
+      throw new Error(`Target repository is outside the trusted workspace: ${requested}`);
+    }
+  }
+  return root;
+}
+
+function isDirty(root: string): boolean {
+  return git(root, ['status', '--porcelain=v1', '--untracked-files=all', '--ignored']).length > 0;
+}
+
+function worktrees(root: string): Worktree[] {
+  const output = git(root, ['worktree', 'list', '--porcelain']);
+  const result: Worktree[] = [];
+  let current: Worktree | null = null;
+  for (const line of output.split('\n')) {
+    if (line.startsWith('worktree ')) {
+      if (current) result.push(current);
+      current = { path: line.slice('worktree '.length), branch: null };
+    } else if (current && line.startsWith('branch refs/heads/')) {
+      current.branch = line.slice('branch refs/heads/'.length);
+    }
+  }
+  if (current) result.push(current);
+  return result;
+}
+
+function ancestor(root: string, featureRef: string, mergedRef: string): boolean {
+  const result = spawnSync('git', ['-C', root, 'merge-base', '--is-ancestor', featureRef, mergedRef], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (result.status === 0) return true;
+  if (result.status === 1) return false;
+  throw new Error(`Git merge verification failed: ${(result.stderr || '').trim() || `exit ${result.status}`}`);
+}
+
+function verifyEvidence(root: string, featureRef: string | undefined, mergedRef: string | undefined, confirmed: boolean): 'ancestor' | 'explicit-confirmation' {
+  if (confirmed) return 'explicit-confirmation';
+  if (!featureRef || !mergedRef) throw new Error('Merged evidence is required: provide --feature-ref and --merged-ref, or --confirm-merged');
+  assertRef(featureRef, 'feature ref');
+  assertRef(mergedRef, 'merged ref');
+  if (!ancestor(root, featureRef, mergedRef)) {
+    throw new Error(`Feature ref ${featureRef} is not verified as merged into ${mergedRef}`);
+  }
+  return 'ancestor';
+}
+
+function archiveIfRequested(
+  target: string,
+  groups: string[] | undefined,
+  dryRun: boolean,
+): ReturnType<typeof archiveGroups> | undefined {
+  if (!groups?.length) return undefined;
+  return archiveGroups(queueRoot(target), groups, { dryRun });
+}
+
+function worktreeCleanup(options: CleanupOptions, cwd: string): CleanupResult {
+  const target = repositoryFor(cwd, options.target);
+  const worktreePath = realPath(path.resolve(cwd, options.worktree!));
+  const record = worktrees(target).find(entry => realPath(entry.path) === worktreePath);
+  if (!record || !record.branch) throw new Error(`Path is not a registered worktree with a local branch: ${options.worktree}`);
+  if (worktreePath === realPath(target)) throw new Error('The target repository worktree cannot be removed');
+  if (!fs.existsSync(worktreePath) || !fs.statSync(worktreePath).isDirectory()) throw new Error(`Worktree directory is not available: ${worktreePath}`);
+  if (isDirty(worktreePath)) throw new Error(`Worktree has uncommitted changes: ${worktreePath}`);
+
+  const base = assertRef(options.base ?? '', 'base branch');
+  if (record.branch === base) throw new Error(`The base branch ${base} cannot be removed as cleanup work`);
+  const evidence = verifyEvidence(target, record.branch, options.mergedRef, options.confirmMerged === true);
+  const baseInfo: CleanupResult = {
+    status: 'success',
+    mode: 'worktree',
+    dryRun: options.dryRun === true,
+    target,
+    branch: record.branch,
+    worktree: worktreePath,
+    base,
+    evidence,
+    message: options.dryRun ? `Would remove worktree ${worktreePath} and local branch ${record.branch}` : `Removed worktree ${worktreePath} and local branch ${record.branch}`,
+  };
+  if (options.dryRun) {
+    baseInfo.archive = archiveIfRequested(target, options.archiveGroup, true);
+    return baseInfo;
+  }
+
+  git(target, ['worktree', 'remove', worktreePath]);
+  try {
+    git(target, ['branch', '-d', record.branch]);
+  } catch (error) {
+    return {
+      ...baseInfo,
+      status: 'partial',
+      message: `Removed worktree ${worktreePath}, but local branch ${record.branch} remains: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+  try {
+    baseInfo.archive = archiveIfRequested(target, options.archiveGroup, false);
+    return baseInfo;
+  } catch (error) {
+    return {
+      ...baseInfo,
+      status: 'partial',
+      message: `Git cleanup completed, but queue archival failed: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+}
+
+function directCleanup(options: CleanupOptions, cwd: string): CleanupResult {
+  const target = repositoryFor(cwd, options.target);
+  const base = assertRef(options.base ?? '', 'base branch');
+  const remote = assertRemote(options.remote ?? 'origin');
+  if (isDirty(target)) throw new Error(`Direct checkout has uncommitted changes: ${target}`);
+  const current = git(target, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
+  if (current !== base) throw new Error(`Direct checkout is on ${current}, not the base branch ${base}`);
+  let fetched = false;
+  if (!options.dryRun && options.confirmMerged !== true) {
+    if (!options.featureRef || !options.mergedRef) {
+      throw new Error('Merged evidence is required: provide --feature-ref and --merged-ref, or --confirm-merged');
+    }
+    assertRef(options.featureRef, 'feature ref');
+    assertRef(options.mergedRef, 'merged ref');
+    git(target, ['fetch', '--no-tags', remote, base]);
+    fetched = true;
+  }
+  const evidence = verifyEvidence(target, options.featureRef, options.mergedRef, options.confirmMerged === true);
+  const result: CleanupResult = {
+    status: 'success',
+    mode: 'direct',
+    dryRun: options.dryRun === true,
+    target,
+    branch: current,
+    base,
+    evidence,
+    message: options.dryRun ? `Would fast-forward ${base} from ${remote}/${base}` : `Fast-forwarded ${base} from ${remote}/${base}`,
+  };
+  if (options.dryRun) {
+    result.archive = archiveIfRequested(target, options.archiveGroup, true);
+    return result;
+  }
+
+  try {
+    if (!fetched) git(target, ['fetch', '--no-tags', remote, base]);
+    git(target, ['merge', '--ff-only', `${remote}/${base}`]);
+  } catch (error) {
+    return {
+      ...result,
+      status: 'error',
+      message: `Direct base synchronization failed without reset or force update: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+  try {
+    result.archive = archiveIfRequested(target, options.archiveGroup, false);
+    return result;
+  } catch (error) {
+    return {
+      ...result,
+      status: 'partial',
+      message: `Direct base synchronization completed, but queue archival failed: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+}
+
+export function cleanup(options: CleanupOptions, cwd = process.cwd()): CleanupResult {
+  try {
+    if (!options.base) throw new Error('Base branch is required: provide --base <branch>');
+    if (options.worktree && options.target && realPath(path.resolve(cwd, options.target)) === realPath(path.resolve(cwd, options.worktree))) {
+      throw new Error('Target repository and worktree must be different paths');
+    }
+    return options.worktree ? worktreeCleanup(options, cwd) : directCleanup(options, cwd);
+  } catch (error) {
+    return {
+      status: 'error',
+      mode: options.worktree ? 'worktree' : 'direct',
+      dryRun: options.dryRun === true,
+      target: options.target ? path.resolve(cwd, options.target) : null,
+      message: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+export function runCleanup(options: CleanupOptions, cwd = process.cwd()): CleanupResult {
+  const result = cleanup(options, cwd);
+  if (options.json) {
+    process.stdout.write(`${JSON.stringify(result)}\n`);
+  } else if (result.status === 'error' || result.status === 'partial') {
+    process.stderr.write(`Cleanup ${result.status}: ${result.message}\n`);
+  } else {
+    process.stdout.write(`${result.message}\n`);
+  }
+  if (result.status !== 'success') process.exitCode = 1;
+  return result;
+}
