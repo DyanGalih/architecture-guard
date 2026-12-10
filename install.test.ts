@@ -3600,7 +3600,7 @@ test('e2e-testing decides UI, API, or Skip from the spec and uses Playwright for
   assert.match(profiles, /can contain secrets or personal data/);
   assert.match(profiles, /CI[^.\n]*configured short bounded(?: readiness and settling)? budgets/i);
   assert.match(profiles, /local[^.\n]*explicitly configured longer bounded budgets/i);
-  assert.match(profiles, /(?:each (?:selected )?profile|both profiles)[^.\n]*configured readiness and settling budgets/i);
+  assert.match(profiles, /for every selected profile[^.\n]*configured readiness and settling budgets/i);
   assert.match(profiles, /(?:condition-based readiness and settling checks|readiness and settling (?:remain )?condition-based and bounded)/);
   assert.match(profiles, /absent or ambiguous profile must not (?:silently )?enable local evidence/);
   assert.match(prompt, /Never use fixed waits such as `waitForTimeout`/);

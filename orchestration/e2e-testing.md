@@ -72,11 +72,11 @@ Use the host command's native argument text as an optional explicit feature or a
 - Select the **`ci` profile** when the host CI signal is present (for example, `CI=true`) and select the **`local` profile** otherwise. Record the selected profile and its source as an assumption in the summary.
 - An explicit `profile=ci` or `profile=local` override is allowed. Do not ask an open profile-selection question; ask only when an explicit override conflicts with project policy.
 - The `ci` profile runs deterministic acceptance-critical scenarios only. The `local` profile keeps exploratory, bug-finding, and performance scenarios available without silently hiding them from the plan.
-- For the selected profile, require and report explicitly configured, finite readiness and settling budgets. CI uses its configured short bounded budgets; local may use explicitly configured longer bounded budgets. Both checks are condition-based and bounded, never fixed sleeps or waits such as `waitForTimeout`; do not invent numeric timing values.
-- If the profile is absent or ambiguous, do not infer `local` or enable local evidence; keep recording disabled until an explicit profile decision is supplied.
-- Evidence defaults to no local recordings. An explicit local `evidence` setting may opt local runs into screenshots, traces, video, or a documented combination. CI video stays off and remains recording-free by default; CI may retain failure-only screenshots and traces for diagnostics.
-- Without that explicit opt-in, a local run records no video or equivalent evidence solely because it is local.
-- An explicit local HD evidence request must use an HD preset producing at least **1280×720**. Warn before capture that recordings, traces, screenshots, authentication state, and integration evidence may contain credentials, tokens, email contents, or personal data, and collect only evidence required to prove each criterion.
+- For every selected profile, require and report explicitly configured readiness and settling budgets, each finite. CI uses its configured short bounded budgets; local may use explicitly configured longer bounded budgets. Both readiness and settling remain condition-based and bounded, never fixed sleeps or waits such as `waitForTimeout`; do not invent numeric timing values.
+- An absent or ambiguous profile must not enable local evidence; do not infer `local`, and keep recording disabled until an explicit profile decision is supplied.
+- Evidence defaults to no local recordings. An explicit `evidence` setting may opt local runs into screenshots, traces, video, or a documented combination. CI video stays off and remains recording-free by default; CI may retain failure-only screenshots and traces for diagnostics.
+- Without the explicit evidence request, no recording is enabled solely because the run is local.
+- An explicit local evidence request for HD must use an HD preset producing at least 1280×720. Before capture, warn that recordings, traces, screenshots, authentication state, and integration evidence may contain credentials, tokens, email contents, or personal data, and collect only the evidence needed to prove each criterion.
 - Before running, warn that recordings, traces, screenshots, and authentication state can contain secrets or personal data. Keep `test-results/`, `playwright-report/`, `blob-report/`, and `playwright/.auth/` ignored by the owning application repository.
 
 ## Operating Constraints
@@ -100,10 +100,10 @@ Use the host command's native argument text as an optional explicit feature or a
 
 ## Step 1.5 — Read-Only Analyst Pass
 
-After Step 1 loads the inputs and before deciding E2E scope, designing scenarios, or creating flow structure, run one read-only analyst pass over the active artifacts and relevant repository context. The pass records the proposed scope and risks and does not edit the reviewed artifacts.
+After Step 1 loads the inputs, run a read-only analyst pass before deciding E2E scope, scenarios, or flow structure; review the active artifacts and relevant repository context, record the proposed scope and risks. The analyst pass does not edit reviewed artifacts.
 
-- At **standard** critique, record the scope and risks before flow creation.
-- At **high** critique, also run the upstream **Layer Critique** checks before flow creation and report any `over-building` or `unsafe gap` finding.
+- At standard critique, the analyst records scope and risks before flow creation.
+- At high critique, also run the upstream **Layer Critique** checks before flow creation and report any `over-building` or `unsafe gaps` finding.
 
 ## Step 2 — Decide the E2E Scope
 
@@ -135,7 +135,7 @@ For each criterion marked UI or API:
 3. Define the data each scenario needs and how it is created and removed: through the public API, a factory, or a fixture scoped to the test. Each scenario must run on its own and in any order.
 4. Identify authentication needs: which roles, and whether a shared signed-in state is enough.
 5. For every external integration, require a configured local, ephemeral, or dedicated test substitute and identify the observable evidence needed to prove each criterion. For email, use a safe mailbox substitute such as **Mailpit** and identify the message view or API result required.
-6. If no safe substitute is configured, pause for an explicit safe-endpoint decision before flow creation or execution; do not exercise or record production or an arbitrary third-party service.
+6. If no safe substitute is configured, pause for an explicit safe-endpoint decision before flow creation or execution; neither exercises nor records the production or arbitrary third-party service.
 
 Present the decision and the scenario table to the user. Stop here and go to the Output when `plan-only` was given, or when a calling skill asked only for a plan: in that case return each scenario as proposed test-task text (scenario ID, criterion, type, file) for the caller to write into `{adapter_path:tasks}`; do not write the tasks file yourself.
 
