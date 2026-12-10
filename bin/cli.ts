@@ -27,6 +27,7 @@ import { runReviewArtifacts } from '../cli/review-artifacts';
 import { runReviewImplementation } from '../cli/review-implementation';
 import { runArchive } from '../cli/archive';
 import { createRoleWorktree, mergeRoleWorktree, cleanupRoleWorktrees } from '../cli/repositories';
+import { runCleanup } from '../cli/cleanup';
 
 program
   .command('init [target]')
@@ -216,6 +217,22 @@ program
       console.error("Error: " + message);
       process.exitCode = 1;
     }
+  });
+
+program
+  .command('cleanup [target]')
+  .description('Safely clean verified merged work or fast-forward a direct base checkout')
+  .option('--worktree <path>', 'Registered worktree to remove instead of direct-checkout mode')
+  .option('--base <branch>', 'Base branch to verify or fast-forward')
+  .option('--remote <name>', 'Remote to fetch in direct-checkout mode', 'origin')
+  .option('--feature-ref <ref>', 'Feature ref used for merged-ref verification in direct-checkout mode')
+  .option('--merged-ref <ref>', 'Ref containing the merged feature')
+  .option('--confirm-merged', 'Explicitly confirm that the work has merged')
+  .option('--archive-group <ids...>', 'Queue groups to archive after successful cleanup')
+  .option('--dry-run', 'Report planned actions without changing Git or queue state')
+  .option('--json', 'Output a machine-readable result')
+  .action((target, options) => {
+    runCleanup({ ...options, target });
   });
 
 import { runHygiene } from '../cli/hygiene';
