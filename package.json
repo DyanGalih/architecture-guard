@@ -1,6 +1,6 @@
 {
   "name": "architecture-guard",
-  "version": "3.13.1",
+  "version": "3.14.0",
   "description": "Engineering orchestration and governance layer for AI coding agents using spec-driven workflows, architectural guardrails, independent reviews, bounded feedback loops, and configurable human oversight.",
   "bin": {
     "architecture-guard": "./dist/bin/cli.js"

@@ -1,3 +1,9 @@
+## 3.14.0
+
+- **Profile-aware E2E evidence** (`#91`, `#94`): Adds explicit CI/local execution profiles with bounded readiness and settling budgets, analyst-first E2E flow design, opt-in local HD evidence, sensitive-data warnings, and safe external-integration substitutes.
+- **Safe merged-work cleanup** (`#92`): Adds guarded cleanup for registered worktrees and direct checkouts with merge evidence, retry-safe queue archival, and protected-branch safeguards.
+- **PR feedback freshness** (`#93`): Rechecks review state and source freshness before posting feedback or resolving threads.
+
 ## 3.13.1
 
 - **Analyst-only `init-brownfield` guardrails** (`#87`): Hardens `orchestration/init-brownfield.md` and `commands/init-brownfield.md` with explicit `## Guardrails` enforcing strictly read-only, analyst-only execution (zero file, config, constitution, git, or `flash-mem` writes; no writer subagents) and an in-conversation **Findings Log** table inside `Brownfield Recommendation Outline`.
