@@ -65,6 +65,16 @@ Help an engineer, or a calling skill, get the right end-to-end coverage for one 
 
 Use the host command's native argument text as an optional explicit feature or artifact path, a scope hint (`ui`, `api`, or `skip`), or `plan-only` to stop after the test plan. A calling skill may pass the active change, artifact paths, and changed files.
 
+## Execution Mode and Profile
+
+- **Standalone mode**: when no caller supplies an active change and approved scope, establish the change scope and load the specification, plan, and tasks as described below.
+- **Workflow-bound mode**: when a calling workflow supplies the active change, specification, tasks, owning repository, and approved scope, reuse those inputs directly. Do not establish a second change scope, restart discovery, or ask the caller to repeat already approved decisions.
+- Select the **`ci` profile** when the host CI signal is present (for example, `CI=true`) and select the **`local` profile** otherwise. Record the selected profile and its source as an assumption in the summary.
+- An explicit `profile=ci` or `profile=local` override is allowed. Do not ask an open profile-selection question; ask only when an explicit override conflicts with project policy.
+- The `ci` profile runs deterministic acceptance-critical scenarios only. The `local` profile keeps exploratory, bug-finding, and performance scenarios available without silently hiding them from the plan.
+- Evidence defaults to no local recordings. An explicit `evidence` setting may opt local runs into screenshots, traces, video, or a documented combination. CI video stays off; CI may retain failure-only screenshots and traces for diagnostics.
+- Before running, warn that recordings, traces, screenshots, and authentication state can contain secrets or personal data. Keep `test-results/`, `playwright-report/`, `blob-report/`, and `playwright/.auth/` ignored by the owning application repository.
+
 ## Operating Constraints
 
 - **Decision first**: Steps 1–3 are read-only. Do not install anything, create files, or run tests before the Write Approval Gate in Step 4.
@@ -146,6 +156,8 @@ Configuration rules:
 - Keep Playwright's output directories (`test-results/`, `playwright-report/`, `blob-report/`) in `.gitignore`: traces and screenshots can hold session data.
 - **API E2E**: send authentication through `use.extraHTTPHeaders` or a per-test API request context built from environment variables.
 - Default to one browser project (Chromium) unless the spec or a constitution requires more.
+- Configure Playwright only after the Write Approval Gate, in the owning real-world application repository. Preserve existing project configuration and do not write Playwright configuration into the Architecture Guard source repository.
+- Initialization is responsible only for selecting and validating the E2E location; it must not configure Playwright or create a suite. Add the location's evidence output directories and authentication state to the owning application's ignore rules without overwriting existing entries.
 
 ## Step 5 — Write the Tests
 
