@@ -59,6 +59,7 @@ Create a reliable current-state baseline before any architectural or delivery gu
 6. Produce a `Brownfield Recommendation Outline` for bringing the project under governance (not the canonical `{adapter_path:plan}`), including concrete suggestions and best-practice recommendations grounded in the review for `ag-init`—with **no unresolved Open Questions**.
 7. Use {adapter_command:list-specs} to count and estimate active `{adapter_path:spec}` artifacts, excluding generated or explicitly archived artifacts.
 8. Offer Budgeted Architecture Context Retrieval when repeated historical-spec loading is likely to be material.
+9. When a web frontend stack is detected and no `layout.md` exists, note available UI templates from `architecture-guard resolve ui-template --list` (e.g., `ant`) in the `Brownfield Recommendation Outline` for `ag-init` to scaffold.
 
 ## Good outputs
 

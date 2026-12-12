@@ -6,6 +6,7 @@ import type { HostRoleDescriptor } from './role-setup';
 
 import { roleAgentName, installCodexRoles, planCodexRoles, validateProfile, assertRolePath, CODEX_ROLES, AGY_ROLES, OPENCODE_ROLES, planRoles, installRoles } from './role-setup';
 import { planCodexConfig, applyCodexConfig } from './codex-config';
+import { listCategoryResources, resolveResource } from './resolve';
 
 const ROOT_DIR = path.join(__dirname, '..', '..');
 const { resolveForge, installForges, materializeForgeTokens } = require('./forge');
@@ -711,9 +712,7 @@ async function installRuntimeResources(runtimeDir: string, opts: any = {}) {
 }
 
 function validateRuntimeResources() {
-  const required = [
-    ...['templates', 'presets', 'hygiene-rules', 'sonar-rules'].map(dir => path.join(ROOT_DIR, dir))
-  ];
+  const required = REQUIRED_RESOURCES.map(dir => path.join(ROOT_DIR, dir));
   const missing = required.filter(resource => !fs.existsSync(resource));
   if (missing.length) {
     throw new Error(`Required installer resources are missing:\n${missing.map(resource => `  - ${resource}`).join('\n')}\nRestore the complete src runtime resource bundle before installing.`);
@@ -1007,7 +1006,7 @@ export function runSyncTeamRoles(target?: string, options: { agent?: string } = 
   return result;
 }
 
-const REQUIRED_RESOURCES = ['templates', 'presets', 'hygiene-rules', 'sonar-rules'];
+const REQUIRED_RESOURCES = ['templates', 'presets', 'ui-templates', 'hygiene-rules', 'sonar-rules'];
 
 function readPersistedAdapter(targetDir: string) {
   const markerPath = path.join(targetDir, ".architecture-guard", "selected-adapter");
@@ -1112,7 +1111,7 @@ function pruneVendoredCopies(runtimeDir: string, overwrite: string | undefined) 
     return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
   };
   const kept = [];
-  for (const dir of ['templates', 'presets', 'sonar-rules']) {
+  for (const dir of ['templates', 'presets', 'sonar-rules', 'ui-templates']) {
     const localDir = path.join(runtimeDir, dir);
     const stat = fs.lstatSync(localDir, { throwIfNoEntry: false });
     if (!stat) continue;
@@ -1396,6 +1395,41 @@ async function configureMultiHostTeamRoles(targetDir: string, selectedAgents: st
   };
 }
 
+function resolveLayoutConstitutionPath(targetDir: string, adapter: string): string {
+  if (adapter === 'openspec') return path.join(targetDir, 'openspec', 'layout.md');
+  if (adapter === 'spec-kit') return path.join(targetDir, '.specify', 'memory', 'layout.md');
+  return path.join(targetDir, '.architecture-guard', 'layout.md');
+}
+
+function validateUiTemplateOption(targetDir: string, templateName: string): void {
+  const trimmed = typeof templateName === 'string' ? templateName.trim() : '';
+  if (!trimmed) {
+    throw new Error('--ui-template requires a template name. Run `architecture-guard resolve ui-template --list` to see available templates.');
+  }
+  try {
+    resolveResource('ui-template', trimmed, { target: targetDir });
+  } catch (err) {
+    const available = listCategoryResources('ui-template', { target: targetDir })
+      .map(name => name.replace(/\.md$/, ''))
+      .join(', ');
+    const message = err instanceof Error ? err.message : String(err);
+    throw new Error(`${message}${available ? ` (available: ${available})` : ''}`, { cause: err });
+  }
+}
+
+function scaffoldUiTemplate(targetDir: string, adapter: string, templateName: string, overwrite?: string): void {
+  const resolved = resolveResource('ui-template', templateName, { target: targetDir });
+  const destPath = resolveLayoutConstitutionPath(targetDir, adapter);
+  const relDest = path.relative(targetDir, destPath);
+  if (fs.existsSync(destPath) && overwrite !== 'replace') {
+    console.log(`  - Preserved existing ${relDest} (pass --overwrite replace to overwrite with ui-template "${templateName}")`);
+    return;
+  }
+  fs.mkdirSync(path.dirname(destPath), { recursive: true });
+  fs.writeFileSync(destPath, resolved.content);
+  console.log(`  + Scaffolded ${relDest} from ui-template "${templateName}"`);
+}
+
 async function finalizeWorkspaceInstall(
   targetDir: string,
   selectedAgents: string[],
@@ -1441,6 +1475,10 @@ async function finalizeWorkspaceInstall(
   }
 
   appendAgentsMd(targetDir, selectedAgents);
+
+  if (opts.uiTemplate) {
+    scaffoldUiTemplate(targetDir, adapter, opts.uiTemplate, opts.overwrite);
+  }
 
   console.log('\nInstallation complete!');
   console.log(`Target: ${targetDir}`);
@@ -1543,6 +1581,9 @@ export async function runInstallCommand(target: any, opts: any) {
   // Checked before anything is read or written, so an invalid level changes nothing.
   if (opts.critique !== undefined && !isCritiqueLevel(opts.critique)) {
     throw new Error(`--critique must be standard or high (got "${opts.critique}")`);
+  }
+  if (opts.uiTemplate !== undefined) {
+    validateUiTemplateOption(targetDir, opts.uiTemplate);
   }
   // --yes never prompts, so never wait on stdin (it may stay open in shells and CI runners).
   if (!opts.yes) await readAllStdin();

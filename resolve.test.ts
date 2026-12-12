@@ -220,3 +220,33 @@ test('resource and manifest resolution and listing reject symlink escapes', () =
     fs.rmSync(base, { recursive: true, force: true });
   }
 });
+
+test('lists and resolves bundled ui-template ant with local override and traversal protection', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ui-template-'));
+  try {
+    const listed = listCategoryResources('ui-template', { target: root });
+    assert.ok(listed.includes('ant.md'));
+
+    const bundled = resolveResource('ui-template', 'ant', { target: root });
+    assert.strictEqual(bundled.source, 'bundled');
+    assert.strictEqual(bundled.category, 'ui-templates');
+    assert.match(bundled.content, /Ant Design/);
+
+    const localDir = path.join(root, '.architecture-guard', 'ui-templates');
+    fs.mkdirSync(localDir, { recursive: true });
+    fs.writeFileSync(path.join(localDir, 'ant.md'), '# Custom Ant Override');
+    fs.writeFileSync(path.join(localDir, 'material.md'), '# Material Template');
+
+    const overridden = resolveResource('ui-template', 'ant', { target: root });
+    assert.strictEqual(overridden.source, 'local');
+    assert.strictEqual(overridden.content, '# Custom Ant Override');
+
+    const updatedList = listCategoryResources('ui-template', { target: root });
+    assert.ok(updatedList.includes('material.md'));
+    assert.strictEqual(updatedList.filter(name => name === 'ant.md').length, 1);
+
+    assert.throws(() => resolveResource('ui-template', '../secret', { target: root }), /path traversal detected/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

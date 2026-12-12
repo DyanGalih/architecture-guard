@@ -41,6 +41,7 @@
     "templates/",
     "flow/",
     "presets/",
+    "ui-templates/",
     "hygiene-rules/",
     "sonar-rules/",
     "commands/",

@@ -632,6 +632,14 @@ Keep the normalized decisions portable, including use-case invocation style, DTO
 
 If the user selects no enforced convention, preserve that choice and do not turn the preference into an architecture violation.
 
+## Frontend UI & Layout Template (Web Applications)
+
+When the project is a web application (for example using `react`, `nextjs`, `vue`, `nuxtjs`, or `angular`) and no `layout.md` constitution exists yet:
+
+1. List available UI templates via `architecture-guard resolve ui-template --list`.
+2. Offer the user to seed `layout.md` from one of the listed templates (e.g., `ant`) or skip.
+3. If selected, resolve the chosen template with `architecture-guard resolve ui-template <name>` and write its frontend-only layout and palette rules to the adapter's `layout.md` path after explicit write approval. Never overwrite an existing `layout.md` without confirmation.
+
 ---
 
 # Phase 2 — Business Logic & Boundaries
