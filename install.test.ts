@@ -5458,3 +5458,45 @@ test('the layer critique measurement ships seeded fixtures and an unrun manual p
   assert.match(fs.readFileSync(path.join(repoRoot, 'docs/reference-manual.md'), 'utf8'), /layer-critique-measurement\.md/);
   assert.match(fs.readFileSync(path.join(repoRoot, 'docs/release-notes.md'), 'utf8'), /Layer critique/);
 });
+
+test('init --ui-template scaffolds layout.md, preserves existing without replace, and rejects unknown templates', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ui-init-'));
+  try {
+    const ok = spawnSync(
+      process.execPath,
+      [installer, 'init', '.', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init', '--ui-template', 'ant'],
+      { cwd, encoding: 'utf8' }
+    );
+    assert.strictEqual(ok.status, 0, ok.stderr);
+    const layoutPath = path.join(cwd, 'openspec', 'layout.md');
+    assert.ok(fs.existsSync(layoutPath), 'openspec/layout.md should be scaffolded');
+    assert.match(fs.readFileSync(layoutPath, 'utf8'), /Ant Design/);
+
+    fs.writeFileSync(layoutPath, '# Custom Layout\nKeep me');
+    const preserved = spawnSync(
+      process.execPath,
+      [installer, 'init', '.', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init', '--ui-template', 'ant'],
+      { cwd, encoding: 'utf8' }
+    );
+    assert.strictEqual(preserved.status, 0, preserved.stderr);
+    assert.strictEqual(fs.readFileSync(layoutPath, 'utf8'), '# Custom Layout\nKeep me');
+
+    const replaced = spawnSync(
+      process.execPath,
+      [installer, 'init', '.', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init', '--ui-template', 'ant', '--overwrite', 'replace'],
+      { cwd, encoding: 'utf8' }
+    );
+    assert.strictEqual(replaced.status, 0, replaced.stderr);
+    assert.match(fs.readFileSync(layoutPath, 'utf8'), /Ant Design/);
+
+    const bad = spawnSync(
+      process.execPath,
+      [installer, 'init', '.', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init', '--ui-template', 'nonexistent-ui'],
+      { cwd, encoding: 'utf8' }
+    );
+    assert.notStrictEqual(bad.status, 0);
+    assert.match(bad.stderr, /ant/);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});

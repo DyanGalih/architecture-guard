@@ -29,6 +29,8 @@ const CATEGORY_MAP: Record<string, string> = {
   'sonar-rules': 'sonar-rules',
   flow: 'flow',
   flows: 'flow',
+  'ui-template': 'ui-templates',
+  'ui-templates': 'ui-templates',
   manifest: 'manifest',
   config: 'manifest',
 };
