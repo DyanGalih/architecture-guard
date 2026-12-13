@@ -6,23 +6,17 @@ import test from 'node:test';
 import { spawnSync as spawnChild, execFileSync, SpawnSyncOptions, SpawnSyncOptionsWithStringEncoding, SpawnSyncReturns } from 'node:child_process';
 
 // Installer tests must never mutate the developer's global Codex configuration.
+const testTempDirs = new Set<string>();
+const originalMkdtempSync = fs.mkdtempSync.bind(fs);
+const trackedMkdtempSync = (prefix: string, options?: Parameters<typeof fs.mkdtempSync>[1]) => {
+  const dir = options === undefined ? originalMkdtempSync(prefix) : originalMkdtempSync(prefix, options);
+  if (typeof dir === 'string') testTempDirs.add(dir);
+  return dir;
+};
+fs.mkdtempSync = trackedMkdtempSync as typeof fs.mkdtempSync;
 const testCodexHome = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ag-test-codex-home-')));
 test.after(() => {
-  fs.rmSync(testCodexHome, { recursive: true, force: true });
-  try {
-    const tmp = os.tmpdir();
-    for (const name of fs.readdirSync(tmp)) {
-      if (name.startsWith('architecture-guard-') || name.startsWith('ag-')) {
-        try {
-          fs.rmSync(path.join(tmp, name), { recursive: true, force: true });
-        } catch {
-          continue;
-        }
-      }
-    }
-  } catch {
-    return;
-  }
+  for (const tempDir of testTempDirs) fs.rmSync(tempDir, { recursive: true, force: true });
 });
 function spawnSync(command: string, args: string[], options: SpawnSyncOptionsWithStringEncoding): SpawnSyncReturns<string>;
 function spawnSync(command: string, args: string[], options?: SpawnSyncOptions): SpawnSyncReturns<Buffer>;
@@ -195,6 +189,23 @@ test('installer exposes every orchestration skill and legacy Spec Kit commands a
     assert.ok(description, `Missing prompt description: ${command.file}`);
     assert.equal(command.description, description[1].trim(), `Manifest description drift: ${command.file}`);
   }
+});
+
+test('housekeeping is registered with bounded, approval-gated cleanup rules', () => {
+  const root = path.join(__dirname, '..');
+  const prompt = fs.readFileSync(path.join(root, 'orchestration', 'housekeeping.md'), 'utf8');
+
+  assert.ok(require('./cli/install').COMMANDS.includes('housekeeping'));
+  assert.match(prompt, /configured repositories/);
+  assert.match(prompt, /registered Git worktrees/);
+  assert.match(prompt, /workspace repository when .* no `repositories` key/);
+  assert.match(prompt, /workspace repository plus those configured repositories/);
+  assert.match(prompt, /workspace repository and configured repositories/);
+  assert.match(prompt, /only when all tasks are complete and `\{adapter_command:validate-spec\}` passes/);
+  assert.match(prompt, /dirty, unmerged, current, protected, or ambiguous worktrees/);
+  assert.match(prompt, /Remote deletion or pull-request closure requires separate per-item approval/);
+  assert.match(prompt, /Do not perform any archive, deletion, branch removal, pull-request closure, commit, push/);
+  assert.match(prompt, /never report the action as independently security-reviewed/);
 });
 
 test('every command loads the shared capability composition contract', () => {
