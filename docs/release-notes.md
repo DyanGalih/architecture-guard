@@ -1,3 +1,9 @@
+## 3.15.1
+
+- **Global CLI documentation**: Documents global installation and direct
+  `architecture-guard` invocation, and synchronizes the patch release
+  metadata and public version surfaces.
+
 ## 3.15.0
 
 - **UI templates and governance** (`#95`): Adds adapter-aware frontend layout

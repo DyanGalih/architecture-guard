@@ -102,7 +102,7 @@ Any SDD tool — including an in-house one — is supported by writing an adapte
 4. Describe gaps, constitution layout, and hook events for your tool. Any git, file, or memory write in a gap fill must require explicit user approval.
 5. Select it:
    ```bash
-   npx architecture-guard init . --framework my-sdd
+   architecture-guard init . --framework my-sdd
    ```
 
 The adapter name must use lowercase letters, digits, and hyphens, and must not collide with a built-in name. The installer validates the adapter against the Required Keys before writing anything and lists every missing key. Custom adapters are never overwritten by later installs, and the interactive installer offers every custom adapter it finds. Filesystem markers only detect built-in adapters, so custom adapters are always selected explicitly.

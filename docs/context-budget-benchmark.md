@@ -7,7 +7,7 @@ Use this protocol before describing Budgeted Architecture Context Retrieval as a
 Generate reproducible baseline fixtures into an empty temporary directory:
 
 ```bash
-npx architecture-guard create-fixtures /tmp/architecture-guard-context-fixtures
+architecture-guard create-fixtures /tmp/architecture-guard-context-fixtures
 ```
 
 The generator creates:
