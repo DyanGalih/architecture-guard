@@ -56,6 +56,15 @@ Provide a single command that ensures:
 4. Security boundaries and architectural drift are checked.
 5. The user is offered an interactive loop to automatically fix any discovered architectural gaps.
 
+## Frontend UI Governance
+
+When the Discovery Summary Draft or requested change includes a web frontend or
+rendered UI surface, resolve and apply `ui_governance` with
+`architecture-guard resolve template ui_governance` while clarifying the
+specification. Carry forward its discovered project conventions, applicable
+state matrix, accessibility obligations, and rendered-evidence requirements.
+For non-UI work, record the contract as **Not applicable**.
+
 ## Orchestration Flow
 
 ### Write Approval Gate

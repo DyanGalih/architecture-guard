@@ -186,6 +186,17 @@ Use these core principles to detect drift:
 - **Ponytail Pragmatism (YAGNI)**: Apply the shared decision ladder in order. Implementations must be minimal without weakening correctness, safety, accessibility, or verification.
 - **Non-Blocking**: Identify drift without converting style preferences into hard failures.
 
+## Frontend UI Governance
+
+When changed files include a web frontend or rendered UI surface, resolve and
+apply `ui_governance` with
+`architecture-guard resolve template ui_governance` before scanning the
+implementation. Verify the implementation reuses discovered tokens and
+primitives, covers only applicable states, preserves native keyboard and
+accessibility behavior, honors reduced motion and zoom/reflow, and has honest
+rendered evidence. Keep unverified browser or assistive-technology checks
+explicitly unverified. For non-UI changes, record **Not applicable**.
+
 ## Detection Scope
 
 Detect violations such as:

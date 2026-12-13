@@ -56,6 +56,15 @@ Provide a single command that ensures:
 4. Non-blocking architecture concerns are recorded as risks and alternatives; only explicitly blocking or P0 rules should stop the discovery path.
 5. The final, agreed-upon idea is drafted into a clean format ready for the adapter-registered governed-spec capability.
 
+## Frontend UI Governance
+
+When the idea includes a web frontend or rendered UI surface, resolve and
+apply `ui_governance` with
+`architecture-guard resolve template ui_governance` during discovery. Use its
+codebase discovery checklist and state/accessibility boundaries to shape the
+Discovery Summary Draft. When the idea has no rendered UI, record UI governance
+as **Not applicable** and do not invent frontend scope.
+
 ## Orchestration Flow
 
 ### Step 1 — Detect Optional Integrations

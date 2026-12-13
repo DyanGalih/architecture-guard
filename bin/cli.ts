@@ -50,6 +50,7 @@ program
   .option('--autopilot', 'Enable autopilot approval for workflow runs up to PR creation')
   .option('--no-autopilot', 'Disable autopilot approval for workflow runs (default)')
   .option('--critique <level>', 'standard | high: how critically each phase reviews the work it receives (default: standard)')
+  .option('--ui-template <name>', 'Scaffold frontend layout.md from a ui-template (e.g., ant)')
   .action(async (target, options) => {
     try {
       if (options.claudeTeams) {

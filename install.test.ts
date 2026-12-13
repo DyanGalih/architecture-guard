@@ -5458,3 +5458,136 @@ test('the layer critique measurement ships seeded fixtures and an unrun manual p
   assert.match(fs.readFileSync(path.join(repoRoot, 'docs/reference-manual.md'), 'utf8'), /layer-critique-measurement\.md/);
   assert.match(fs.readFileSync(path.join(repoRoot, 'docs/release-notes.md'), 'utf8'), /Layer critique/);
 });
+
+test('init --ui-template scaffolds layout.md, preserves existing without replace, and rejects unknown templates', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ui-init-'));
+  try {
+    const ok = spawnSync(
+      process.execPath,
+      [installer, 'init', '.', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init', '--ui-template', 'ant'],
+      { cwd, encoding: 'utf8' }
+    );
+    assert.strictEqual(ok.status, 0, ok.stderr);
+    const layoutPath = path.join(cwd, 'openspec', 'layout.md');
+    assert.ok(fs.existsSync(layoutPath), 'openspec/layout.md should be scaffolded');
+    assert.match(fs.readFileSync(layoutPath, 'utf8'), /Ant Design/);
+
+    fs.writeFileSync(layoutPath, '# Custom Layout\nKeep me');
+    const preserved = spawnSync(
+      process.execPath,
+      [installer, 'init', '.', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init', '--ui-template', 'ant'],
+      { cwd, encoding: 'utf8' }
+    );
+    assert.strictEqual(preserved.status, 0, preserved.stderr);
+    assert.strictEqual(fs.readFileSync(layoutPath, 'utf8'), '# Custom Layout\nKeep me');
+
+    const replaced = spawnSync(
+      process.execPath,
+      [installer, 'init', '.', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init', '--ui-template', 'ant', '--overwrite', 'replace'],
+      { cwd, encoding: 'utf8' }
+    );
+    assert.strictEqual(replaced.status, 0, replaced.stderr);
+    assert.match(fs.readFileSync(layoutPath, 'utf8'), /Ant Design/);
+
+    const bad = spawnSync(
+      process.execPath,
+      [installer, 'init', '.', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init', '--ui-template', 'nonexistent-ui'],
+      { cwd, encoding: 'utf8' }
+    );
+    assert.notStrictEqual(bad.status, 0);
+    assert.match(bad.stderr, /ant/);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test('UI governance contract is shared, framework-neutral, and wired to frontend phases', () => {
+  const contract = fs.readFileSync(path.join(repoRoot, 'templates/ui_governance.md'), 'utf8');
+  for (const section of [
+    '## 1. Codebase Discovery',
+    '## 2. Preservation Invariants',
+    '## 3. Applicable State Matrix',
+    '## 4. Accessibility Baseline',
+    '## 5. Rendered Verification',
+    '## Evidence Summary',
+  ]) {
+    assert.match(contract, new RegExp(section.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), section);
+  }
+  assert.match(contract, /Do not add a competing dependency/);
+  assert.match(contract, /prefers-reduced-motion/);
+  assert.match(contract, /Not verified/);
+  assert.doesNotMatch(contract, /npm (?:install|i) |pnpm add|yarn add/);
+
+  const consumers = [
+    'governed-discover.md',
+    'governed-spec.md',
+    'governed-tasks.md',
+    'governed-implement.md',
+    'review-artifacts.md',
+    'review-implementation.md',
+    'e2e-testing.md',
+  ];
+  for (const file of consumers) {
+    const prompt = fs.readFileSync(path.join(repoRoot, 'orchestration', file), 'utf8');
+    assert.match(prompt, /architecture-guard resolve template ui_governance/, file);
+  }
+
+  for (const adapter of ['openspec', 'spec-kit', 'generic']) {
+    const rendered = require('./cli/install').materializeAdapterTokens(contract, adapter);
+    assert.doesNotMatch(rendered, /\{adapter_(?:path|command):[^}]+\}/, adapter);
+  }
+});
+
+test('vendor mode preserves differing local ui-template overrides', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ui-vendor-override-'));
+  try {
+    runArgs(['init', '--vendor', '--yes', '--agent', 'opencode', '--framework', 'spec-kit'], cwd);
+    const localDir = path.join(cwd, '.architecture-guard/ui-templates');
+    const localTemplate = path.join(localDir, 'ant.md');
+    fs.writeFileSync(localTemplate, '# Local Ant Override');
+    fs.writeFileSync(path.join(localDir, 'local-only.md'), '# Local Only');
+    runArgs(['init', '--vendor', '--yes', '--agent', 'opencode', '--framework', 'spec-kit'], cwd);
+    assert.equal(fs.readFileSync(localTemplate, 'utf8'), '# Local Ant Override');
+    assert.equal(fs.readFileSync(path.join(localDir, 'local-only.md'), 'utf8'), '# Local Only');
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test('ui-template scaffolding follows a custom adapter layout mapping', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ui-custom-layout-'));
+  try {
+    const adapterDir = path.join(cwd, '.architecture-guard/adapters');
+    fs.mkdirSync(adapterDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(adapterDir, 'custom.md'),
+      fs.readFileSync(path.join(repoRoot, 'adapters/openspec.md'), 'utf8').replace('# OpenSpec Adapter', '# Custom Adapter')
+    );
+    runArgs(['init', '--yes', '--agent', 'codex', '--framework', 'custom', '--commands', 'init', '--ui-template', 'ant'], cwd);
+    assert.ok(fs.existsSync(path.join(cwd, 'openspec/layout.md')));
+    assert.equal(fs.existsSync(path.join(cwd, '.architecture-guard/layout.md')), false);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test('ui-template scaffolding rejects symlinked layout destinations', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ui-layout-symlink-'));
+  const external = path.join(tmp, 'external');
+  const cwd = path.join(tmp, 'project');
+  try {
+    fs.mkdirSync(external);
+    fs.mkdirSync(cwd);
+    fs.symlinkSync(external, path.join(cwd, 'openspec'), 'dir');
+    const result = spawnSync(
+      process.execPath,
+      [installer, 'init', '.', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init', '--ui-template', 'ant'],
+      { cwd, encoding: 'utf8' }
+    );
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Symlink role path is not allowed/);
+    assert.equal(fs.existsSync(path.join(external, 'layout.md')), false);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

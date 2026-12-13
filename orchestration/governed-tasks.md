@@ -61,6 +61,16 @@ Provide a single command that ensures:
 5. The tasks are formally analyzed for gaps and severities ({adapter_command:analyze}).
 6. An automatic loop is offered to clarify and revise tasks if gaps are found.
 
+## Frontend UI Governance
+
+When the active specification or plan includes a web frontend or rendered UI,
+resolve and apply `ui_governance` with
+`architecture-guard resolve template ui_governance` before generating tasks.
+Translate its applicable discovery, state, accessibility, and rendered
+verification checks into task coverage without adding a new dependency or
+requiring irrelevant component states. Record **Not applicable** for non-UI
+changes.
+
 ## Orchestration Flow
 
 ### Write Approval Gate
