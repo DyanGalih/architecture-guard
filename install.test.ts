@@ -2482,7 +2482,9 @@ test('pr-feedback gates every write and only resolves eligible threads when aske
   assert.match(prompt, /Only \*\*Fix\*\* threads whose fix is pushed and \*\*Already addressed\*\* threads are eligible/);
   assert.match(prompt, /Never resolve a thread whose reply failed/);
   assert.match(prompt, /never force-push/i);
-  assert.match(prompt, /Ask separately before pushing/);
+  assert.doesNotMatch(prompt, /Ask separately before pushing/, 'publishing is one gate');
+  assert.match(prompt, /An approval here covers exactly the commits, the push, the replies, and the resolutions shown/);
+  assert.match(prompt, /\*\*Three routine gates\*\*/);
   assert.match(prompt, /`ag-review-implementation`/);
 });
 
@@ -3806,7 +3808,85 @@ test('review-pr and pr-feedback accept the queue gates without weakening their o
   assert.match(feedbackMode, /is this skill's approval for that action only/);
   assert.match(feedbackMode, /a fix that grows beyond its preview still stops and asks/);
   assert.match(feedbackMode, /Step 8 runs unchanged/);
-  assert.match(feedback, /Each of fix, commit, push, reply, and resolve needs its own explicit approval/, 'the guardrail stays');
+  assert.match(feedbackMode, /\*\*Gates\*\*: the queue owns the approval points/);
+  assert.doesNotMatch(feedback, /Each of fix, commit, push, reply, and resolve needs its own explicit approval/, 'the per-action guardrail is replaced by gates');
+  assert.match(feedback, /only at Step 9 after you approve that exact merge/);
+});
+
+test('pr-feedback batches its approvals into three gates', () => {
+  const prompt = orchestrationPrompt('pr-feedback.md');
+  assert.match(prompt, /^description: .*three routine approval gates/m);
+  const apply = prompt.slice(prompt.indexOf('## Step 4 — Apply Approved Fixes'), prompt.indexOf('## Step 5 — Commit and Push'));
+  assert.match(apply, /Show the \*\*local gate\*\*: the approved triage, the exact files and changes for every \*\*Fix\*\* item, and the test plan/);
+  const gate = prompt.slice(prompt.indexOf('## Step 7 — Show Replies and Ask the Next Action'), prompt.indexOf('## Step 8 — Post'));
+  assert.match(gate, /Show the \*\*remote gate\*\* in one place: the proposed commits with their files, the push target, and every reply/);
+  assert.match(prompt, /Show the \*\*merge gate\*\*/);
+});
+
+test('pr-feedback merges only a green own pull request and cleans up after merging', () => {
+  const prompt = orchestrationPrompt('pr-feedback.md');
+  const merge = prompt.slice(prompt.indexOf('## Step 9 — Merge and Post-Merge Routine'), prompt.indexOf('## Output Format'));
+  assert.match(prompt, /If it is merged, report the merge and run Step 9's post-merge routine only, skipping Steps 2 to 8/);
+  const step1 = prompt.slice(prompt.indexOf('## Step 1 —'), prompt.indexOf('## Step 2 —'));
+  assert.ok(step1.indexOf('If it is merged') < step1.indexOf('otherwise not open'), 'the merged branch is checked before the closed stop');
+  assert.match(merge, /Offer the merge only in a direct run/);
+  assert.match(merge, /A queue-mode run never merges/);
+  assert.match(merge, /\{forge_command:current-user\}/);
+  assert.match(merge, /never merge on an assumption/);
+  assert.match(merge, /Require an approval that names the base/);
+  assert.match(merge, /Treat the base as protected when protection metadata is unsupported or unavailable/);
+  assert.match(merge, /require a second explicit confirmation before merging/);
+  assert.match(merge, /\{forge_command:pr-update-branch\}/);
+  assert.match(merge, /Immediately before merging, re-read \{forge_command:checks-status\}, \{forge_command:pr-reviews\}, \{forge_command:pr-threads\}, and \{forge_command:pr-comments\}/);
+  assert.match(merge, /\{forge_command:pr-merge\}/);
+  assert.match(merge, /Never pass a force or bypass option/);
+  assert.equal((merge.match(/git worktree list --porcelain/g) || []).length, 1, 'worktrees are detected once');
+  assert.ok(merge.indexOf('git worktree list --porcelain') < merge.indexOf('git branch -d'), 'detection precedes local deletion');
+  assert.match(merge, /git pull --ff-only/);
+  assert.match(merge, /return the switch, sync, and deletion to the caller/);
+  assert.match(merge, /git push '<remote>' --delete '<head>'/);
+  assert.match(merge, /git branch -d/);
+  assert.match(merge, /offer `git branch -D` only after the user confirms/);
+  assert.match(merge, /Skip a worktree with uncommitted or unpushed work/);
+  assert.match(merge, /Never remove the main worktree/);
+  assert.match(merge, /Do not pass `--force` unless the user explicitly confirms it/);
+  assert.match(merge, /report the command to run from the main checkout/);
+  assert.match(merge, /Single-quote every value passed to `git switch`, `git pull`, `git push --delete`, and `git worktree remove`/);
+  const guardrails = prompt.slice(prompt.indexOf('## Guardrails'));
+  assert.match(guardrails, /Never merge in `ag-review-pr`, in `ag-pr-queue`, in a queue-mode run/);
+});
+
+test('queue mode keeps Gate P and the post-merge handoff executable', () => {
+  const feedback = orchestrationPrompt('pr-feedback.md');
+  const step5 = feedback.slice(feedback.indexOf('## Step 5 —'), feedback.indexOf('## Step 6 —'));
+  assert.match(step5, /this step is the caller's Gate P executor/);
+  assert.match(step5, /a commit-only choice commits without pushing/);
+  const queue = orchestrationPrompt('pr-queue.md');
+  assert.match(queue, /\*\*Commit only\*\* commits and stops/);
+  assert.match(queue, /For every entry already merged, report the base branch and offer/);
+  assert.match(queue, /git pull --ff-only/);
+  assert.match(queue, /never switch or pull when the checkout has uncommitted changes/);
+  assert.match(queue, /unless `git worktree list --porcelain` shows the head checked out in a linked worktree/);
+  assert.match(feedback, /never push a commit Gate P left unpushed; that needs a push approval the caller must name explicitly/);
+});
+
+test('forge adapters fail closed on protection and never bypass merge guards', () => {
+  for (const name of ['github', 'gitlab', 'bitbucket', 'azure-devops', 'generic']) {
+    const content = fs.readFileSync(path.join(repoRoot, 'adapters/forges', `${name}.md`), 'utf8');
+    assert.doesNotMatch(content, /--force(?!-)/, `${name} never force-pushes`);
+    for (const flag of ['--admin', '--bypass-policy', '--force-with-lease']) {
+      for (let index = content.indexOf(flag); index !== -1; index = content.indexOf(flag, index + flag.length)) {
+        assert.match(content.slice(Math.max(0, index - 40), index), /never|no |not /, `${name} only names ${flag} as forbidden`);
+      }
+    }
+  }
+  assert.match(fs.readFileSync(path.join(repoRoot, 'adapters/forges/github.md'), 'utf8'), /otherwise treat it as protected/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'adapters/forges/gitlab.md'), 'utf8'), /including wildcard entries/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'adapters/forges/azure-devops.md'), 'utf8'), /covers the base branch or all branches/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'adapters/forges/generic.md'), 'utf8'), /writes to the host only for an approved branch deletion/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'adapters/forges/generic.md'), 'utf8'), /`<remote>` is the repository owner's `origin` remote/);
+  assert.match(orchestrationPrompt('pr-feedback.md'), /never rebase locally to fake the update/);
+  assert.doesNotMatch(orchestrationPrompt('pr-feedback.md'), /per-action approval gates/);
 });
 
 test('pr-queue asks instead of guessing on a forge without current-user', () => {
