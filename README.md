@@ -6,7 +6,7 @@
 
 > Keep AI-generated code aligned with your architecture, specs, and delivery workflow.
 
-[![Version](https://img.shields.io/badge/version-3.15.0-22c55e)](extension.yml)
+[![Version](https://img.shields.io/badge/version-3.15.1-22c55e)](extension.yml)
 [![OpenSpec](https://img.shields.io/badge/OpenSpec-compatible-8b5cf6)](https://github.com/Fission-AI/OpenSpec)
 [![Spec Kit](https://img.shields.io/badge/Spec%20Kit-compatible-2563eb)](https://spec-kit.dev)
 [![Non-blocking](https://img.shields.io/badge/style-non--blocking-10b981)](https://spec-kit.dev)
@@ -43,13 +43,7 @@ Architecture Guard doesn't just manage files; it actively constraints AI behavio
 
 ## 🚀 Installation & Setup
 
-Architecture Guard is published on npm as a standalone SDD orchestration tool and installer for agent-native workflows. The simplest way to use it is directly via `npx`:
-
-```bash
-npx architecture-guard
-```
-
-Or, if you prefer to install it globally on your machine:
+Architecture Guard is published on npm as a standalone SDD orchestration tool and installer for agent-native workflows. Install it globally before use:
 
 ```bash
 npm install -g architecture-guard

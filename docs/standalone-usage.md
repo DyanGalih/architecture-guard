@@ -7,12 +7,6 @@ The installer provides the current governance core. Agent teams and forge operat
 ## 1. Install
 
 ```bash
-npx architecture-guard
-```
-
-Or install globally:
-
-```bash
 npm install -g architecture-guard
 architecture-guard
 ```

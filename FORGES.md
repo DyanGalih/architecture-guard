@@ -87,7 +87,7 @@ For a code host without a built-in forge (Gitea, Forgejo, Gerrit, a self-hosted 
 2. Fill in the Command Map with your host's MCP tools, CLI commands, or fallbacks.
 3. Select it:
    ```bash
-   npx architecture-guard init . --forge gitea
+   architecture-guard init . --forge gitea
    ```
 
 The installer validates the forge before writing anything and lists every missing key. Custom forges are never overwritten by later installs.

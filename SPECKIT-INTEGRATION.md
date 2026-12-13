@@ -10,7 +10,7 @@ Architecture Guard supports Spec Kit in two ways:
 From the project root:
 
 ```bash
-npx architecture-guard init . --agent opencode --framework spec-kit --commands all
+architecture-guard init . --agent opencode --framework spec-kit --commands all
 ```
 
 The installer adds:
