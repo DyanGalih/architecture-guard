@@ -138,6 +138,7 @@ const COMMANDS = [
   'refactor-generator',
   'consolidate-specs',
   'governed-archive',
+  'housekeeping',
 ];
 
 const COMMAND_ALIASES: Record<string, string[]> = {

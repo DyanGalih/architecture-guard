@@ -197,6 +197,19 @@ test('installer exposes every orchestration skill and legacy Spec Kit commands a
   }
 });
 
+test('housekeeping is registered with bounded, approval-gated cleanup rules', () => {
+  const root = path.join(__dirname, '..');
+  const prompt = fs.readFileSync(path.join(root, 'orchestration', 'housekeeping.md'), 'utf8');
+
+  assert.ok(require('./cli/install').COMMANDS.includes('housekeeping'));
+  assert.match(prompt, /configured repositories and registered worktrees/);
+  assert.match(prompt, /only when all tasks are complete and \{adapter_command:validate-spec\} passes/);
+  assert.match(prompt, /dirty, unmerged, current, protected, or ambiguous worktrees/);
+  assert.match(prompt, /Remote deletion or pull-request closure requires separate per-item approval/);
+  assert.match(prompt, /Do not perform any archive, deletion, branch removal, pull-request closure, commit, push/);
+  assert.match(prompt, /never report the action as independently security-reviewed/);
+});
+
 test('every command loads the shared capability composition contract', () => {
   const root = path.join(__dirname, '..');
   const contract = fs.readFileSync(path.join(root, 'templates', 'capability_composition.md'), 'utf8');
