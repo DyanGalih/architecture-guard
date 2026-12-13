@@ -707,7 +707,10 @@ async function installRuntimeResources(runtimeDir: string, opts: any = {}) {
         continue;
       }
     }
-    fs.cpSync(path.join(ROOT_DIR, dir), destination, { recursive: true, force: true });
+    fs.cpSync(path.join(ROOT_DIR, dir), destination, {
+      recursive: true,
+      force: dir !== 'ui-templates' || overwrite === 'replace',
+    });
   }
 }
 
@@ -1396,6 +1399,10 @@ async function configureMultiHostTeamRoles(targetDir: string, selectedAgents: st
 }
 
 function resolveLayoutConstitutionPath(targetDir: string, adapter: string): string {
+  const configured = resolveAdapterBindings(adapter, targetDir).path.get('layout');
+  if (configured && !configured.startsWith('Unsupported')) {
+    return path.resolve(targetDir, configured);
+  }
   if (adapter === 'openspec') return path.join(targetDir, 'openspec', 'layout.md');
   if (adapter === 'spec-kit') return path.join(targetDir, '.specify', 'memory', 'layout.md');
   return path.join(targetDir, '.architecture-guard', 'layout.md');
@@ -1418,9 +1425,11 @@ function validateUiTemplateOption(targetDir: string, templateName: string): void
 }
 
 function scaffoldUiTemplate(targetDir: string, adapter: string, templateName: string, overwrite?: string): void {
-  const resolved = resolveResource('ui-template', templateName, { target: targetDir });
-  const destPath = resolveLayoutConstitutionPath(targetDir, adapter);
-  const relDest = path.relative(targetDir, destPath);
+  const root = fs.realpathSync(targetDir);
+  const resolved = resolveResource('ui-template', templateName, { target: root });
+  const destPath = resolveLayoutConstitutionPath(root, adapter);
+  assertRolePath(root, destPath);
+  const relDest = path.relative(root, destPath);
   if (fs.existsSync(destPath) && overwrite !== 'replace') {
     console.log(`  - Preserved existing ${relDest} (pass --overwrite replace to overwrite with ui-template "${templateName}")`);
     return;

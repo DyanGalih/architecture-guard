@@ -5537,3 +5537,57 @@ test('UI governance contract is shared, framework-neutral, and wired to frontend
     assert.doesNotMatch(rendered, /\{adapter_(?:path|command):[^}]+\}/, adapter);
   }
 });
+
+test('vendor mode preserves differing local ui-template overrides', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ui-vendor-override-'));
+  try {
+    runArgs(['init', '--vendor', '--yes', '--agent', 'opencode', '--framework', 'spec-kit'], cwd);
+    const localDir = path.join(cwd, '.architecture-guard/ui-templates');
+    const localTemplate = path.join(localDir, 'ant.md');
+    fs.writeFileSync(localTemplate, '# Local Ant Override');
+    fs.writeFileSync(path.join(localDir, 'local-only.md'), '# Local Only');
+    runArgs(['init', '--vendor', '--yes', '--agent', 'opencode', '--framework', 'spec-kit'], cwd);
+    assert.equal(fs.readFileSync(localTemplate, 'utf8'), '# Local Ant Override');
+    assert.equal(fs.readFileSync(path.join(localDir, 'local-only.md'), 'utf8'), '# Local Only');
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test('ui-template scaffolding follows a custom adapter layout mapping', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ui-custom-layout-'));
+  try {
+    const adapterDir = path.join(cwd, '.architecture-guard/adapters');
+    fs.mkdirSync(adapterDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(adapterDir, 'custom.md'),
+      fs.readFileSync(path.join(repoRoot, 'adapters/openspec.md'), 'utf8').replace('# OpenSpec Adapter', '# Custom Adapter')
+    );
+    runArgs(['init', '--yes', '--agent', 'codex', '--framework', 'custom', '--commands', 'init', '--ui-template', 'ant'], cwd);
+    assert.ok(fs.existsSync(path.join(cwd, 'openspec/layout.md')));
+    assert.equal(fs.existsSync(path.join(cwd, '.architecture-guard/layout.md')), false);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test('ui-template scaffolding rejects symlinked layout destinations', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ui-layout-symlink-'));
+  const external = path.join(tmp, 'external');
+  const cwd = path.join(tmp, 'project');
+  try {
+    fs.mkdirSync(external);
+    fs.mkdirSync(cwd);
+    fs.symlinkSync(external, path.join(cwd, 'openspec'), 'dir');
+    const result = spawnSync(
+      process.execPath,
+      [installer, 'init', '.', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init', '--ui-template', 'ant'],
+      { cwd, encoding: 'utf8' }
+    );
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Symlink role path is not allowed/);
+    assert.equal(fs.existsSync(path.join(external, 'layout.md')), false);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

@@ -634,11 +634,11 @@ If the user selects no enforced convention, preserve that choice and do not turn
 
 ## Frontend UI & Layout Template (Web Applications)
 
-When the project is a web application (for example using `react`, `nextjs`, `vue`, `nuxtjs`, or `angular`) and no `layout.md` constitution exists yet:
+When the project is a web application (for example using `react`, `nextjs`, `vue`, `nuxtjs`, or `angular`) and the selected adapter's constitution set contains no layout constitution:
 
 1. List available UI templates via `architecture-guard resolve ui-template --list`.
 2. Offer the user to seed `layout.md` from one of the listed templates (e.g., `ant`) or skip.
-3. If selected, resolve the chosen template with `architecture-guard resolve ui-template <name>` and write its frontend-only layout and palette rules to the adapter's `layout.md` path after explicit write approval. Never overwrite an existing `layout.md` without confirmation.
+3. If selected, resolve the chosen template with `architecture-guard resolve ui-template <name>` and write its frontend-only layout and palette rules to the selected adapter's layout constitution path after explicit write approval. Never overwrite an existing layout constitution without confirmation.
 
 ---
 
