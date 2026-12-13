@@ -172,7 +172,7 @@ function closeDocsModal() {
 
 // Copy Code Snippet Handler
 function copyCode() {
-    const codeText = "npx architecture-guard";
+    const codeText = "architecture-guard";
     copyToClipboard(codeText, "CLI setup command copied!");
 }
 

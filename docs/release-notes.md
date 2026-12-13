@@ -1,3 +1,16 @@
+## 3.15.1
+
+- **Global CLI documentation**: Documents global installation and direct
+  `architecture-guard` invocation, and synchronizes the patch release
+  metadata and public version surfaces.
+
+## 3.15.0
+
+- **UI templates and governance** (`#95`): Adds adapter-aware frontend layout
+  scaffolding, an Ant Design template, local template override preservation,
+  and framework-neutral UI governance for discovery, implementation,
+  accessibility, and rendered verification.
+
 ## 3.14.0
 
 - **Profile-aware E2E evidence** (`#91`, `#94`): Adds explicit CI/local execution profiles with bounded readiness and settling budgets, analyst-first E2E flow design, opt-in local HD evidence, sensitive-data warnings, and safe external-integration substitutes.

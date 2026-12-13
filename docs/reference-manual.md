@@ -15,11 +15,7 @@ Without architecture rules, the orchestrator has nothing meaningful to validate 
 Before running governed workflows, verify prerequisites with the included setup validator:
 
 ```bash
-npx architecture-guard validate-setup
-```
-
-```powershell
-pnpx architecture-guard validate-setup
+architecture-guard validate-setup
 ```
 
 Run it after `architecture-guard init`. The validator reads the selected adapter (built-in or custom) and checks that it defines every required key, that shared resources (Ponytail Core template, hygiene rules, Sonar rules) resolve from the CLI bundle or a local override, that the constitution files the adapter maps exist, that the governance config parses, that every constitution and every path declared under `governance` in `.architecture-guard/config.yml` is readable by reviewers (inside the repository, present, not gitignored), whether `security_sensitive_paths` is configured, that each repository under `repositories` is a git repository inside the workspace and which code host its `origin` uses (warning when it differs from the installed forge), and that `AGENTS.md` points at the adapter resolver. Pass a path to validate another project (`validate-setup ./path`). It exits non-zero when errors are present, which makes it safe to use in CI. Flash-Mem and Security Review are host capabilities, so the skills detect them at run time rather than the validator.
@@ -285,11 +281,11 @@ specify extension add architecture-guard
 
 ### From a Release Artifact (ZIP)
 
-These examples use the `v3.14.0` release tag.
+These examples use the `v3.15.1` release tag.
 
 ```text
 specify extension add architecture-guard --from \
-  https://github.com/DyanGalih/architecture-guard/archive/refs/tags/v3.14.0.zip
+  https://github.com/DyanGalih/architecture-guard/archive/refs/tags/v3.15.1.zip
 ```
 
 ### Global Preset Usage
@@ -305,7 +301,7 @@ If you manage multiple projects using the same framework (e.g., Laravel), you ca
 
 ```bash
 specify extension add architecture-guard --from \
-  https://github.com/DyanGalih/architecture-guard/archive/refs/tags/v3.14.0.zip
+  https://github.com/DyanGalih/architecture-guard/archive/refs/tags/v3.15.1.zip
 ```
 
 ### From a Local Developer Artifact
@@ -318,7 +314,7 @@ specify extension add architecture-guard --dev /path/to/architecture-guard
 
 ```text
 specify extension add architecture-guard --from \
-  https://github.com/DyanGalih/architecture-guard/archive/refs/tags/v3.14.0.zip
+  https://github.com/DyanGalih/architecture-guard/archive/refs/tags/v3.15.1.zip
 ```
 
 ## Source provenance

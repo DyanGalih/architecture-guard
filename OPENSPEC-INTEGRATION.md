@@ -24,8 +24,6 @@ Architecture Guard runs at each intersection:
 ## Installation
 
 ```bash
-npx architecture-guard
-# or
 npm install -g architecture-guard
 architecture-guard
 ```
