@@ -2479,7 +2479,8 @@ test('pr-feedback gates every write and only resolves eligible threads when aske
   assert.ok(positions.every(position => position !== -1), 'all steps present');
   assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'steps in order');
   for (const choice of ['**Reply only**', '**Reply and resolve**', '**Adjust first**', "**Don't post**"]) assert.ok(prompt.includes(choice), choice);
-  assert.match(prompt, /Only \*\*Fix\*\* threads whose fix is pushed and \*\*Already addressed\*\* threads are eligible/);
+  assert.match(prompt, /\*\*Fix\*\* threads are conditionally eligible pending the approved push; \*\*Already addressed\*\* threads are eligible/);
+  assert.match(prompt, /Confirm each conditionally eligible \*\*Fix\*\* thread's approved commit was pushed successfully before resolving it/);
   assert.match(prompt, /Never resolve a thread whose reply failed/);
   assert.match(prompt, /never force-push/i);
   assert.doesNotMatch(prompt, /Ask separately before pushing/, 'publishing is one gate');
@@ -3837,8 +3838,10 @@ test('pr-feedback merges only a green own pull request and cleans up after mergi
   assert.match(merge, /Treat the base as protected when protection metadata is unsupported or unavailable/);
   assert.match(merge, /require a second explicit confirmation before merging/);
   assert.match(merge, /\{forge_command:pr-update-branch\}/);
-  assert.match(merge, /Immediately before merging, re-read \{forge_command:checks-status\}, \{forge_command:pr-reviews\}, \{forge_command:pr-threads\}, and \{forge_command:pr-comments\}/);
+  assert.match(merge, /head SHA differs from the approved SHA/);
+  assert.match(merge, /Immediately before merging, re-read \{forge_command:pr-view\}, \{forge_command:checks-status\}, \{forge_command:pr-reviews\}, \{forge_command:pr-threads\}, and \{forge_command:pr-comments\}/);
   assert.match(merge, /\{forge_command:pr-merge\}/);
+  assert.match(merge, /only when the host reports the pull request as merged/);
   assert.match(merge, /Never pass a force or bypass option/);
   assert.equal((merge.match(/git worktree list --porcelain/g) || []).length, 1, 'worktrees are detected once');
   assert.ok(merge.indexOf('git worktree list --porcelain') < merge.indexOf('git branch -d'), 'detection precedes local deletion');
@@ -3885,6 +3888,9 @@ test('forge adapters fail closed on protection and never bypass merge guards', (
   assert.match(fs.readFileSync(path.join(repoRoot, 'adapters/forges/azure-devops.md'), 'utf8'), /covers the base branch or all branches/);
   assert.match(fs.readFileSync(path.join(repoRoot, 'adapters/forges/generic.md'), 'utf8'), /writes to the host only for an approved branch deletion/);
   assert.match(fs.readFileSync(path.join(repoRoot, 'adapters/forges/generic.md'), 'utf8'), /`<remote>` is the repository owner's `origin` remote/);
+  const github = fs.readFileSync(path.join(repoRoot, 'adapters/forges/github.md'), 'utf8');
+  assert.match(github, /expectedHeadSha/);
+  assert.match(github, /--match-head-commit <approved head SHA>/);
   assert.match(orchestrationPrompt('pr-feedback.md'), /never rebase locally to fake the update/);
   assert.doesNotMatch(orchestrationPrompt('pr-feedback.md'), /per-action approval gates/);
 });
