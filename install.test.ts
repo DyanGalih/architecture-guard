@@ -3850,6 +3850,9 @@ test('pr-feedback merges only a green own pull request and cleans up after mergi
   assert.match(merge, /If the tip contains later work/);
   assert.match(merge, /for the generic forge, a successful local merge of the approved SHA is the completion signal/);
   assert.match(merge, /report `Locally merged`/);
+  assert.match(merge, /do not offer the branch-cleanup portion/);
+  assert.match(merge, /approved SHA is confirmed on the remote base/);
+  assert.match(merge, /publication is a separate approved action and is never implicit/);
   assert.match(merge, /only when the host reports the pull request as merged/);
   assert.match(merge, /Never pass a force or bypass option/);
   assert.equal((merge.match(/git worktree list --porcelain/g) || []).length, 1, 'worktrees are detected once');
@@ -3875,8 +3878,11 @@ test('queue mode keeps Gate P and the post-merge handoff executable', () => {
   assert.match(step5, /a commit-only choice commits without pushing/);
   const queue = orchestrationPrompt('pr-queue.md');
   assert.match(queue, /\*\*Commit only\*\* commits and stops/);
-  assert.match(queue, /For every entry already merged, report the base branch and offer/);
+  assert.match(queue, /For every entry already merged, including a cleanup-only `review` entry/);
   assert.match(queue, /retain it as a cleanup-only entry/);
+  assert.match(queue, /including a cleanup-only `review` entry/);
+  assert.match(queue, /guarded branch-cleanup checks from `ag-pr-feedback` Step 9/);
+  assert.match(queue, /keep the branch when later work exists or that SHA is unavailable/);
   assert.match(queue, /Never change the user's checkout other than the run-state files and the explicitly approved post-merge switch and `git pull --ff-only`/);
   assert.match(queue, /git pull --ff-only/);
   assert.match(queue, /never switch or pull when the checkout has uncommitted changes/);
