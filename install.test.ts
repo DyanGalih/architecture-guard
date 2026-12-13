@@ -2447,6 +2447,7 @@ test('pr-feedback reads review summaries, verdicts, and general comments, not on
   assert.match(collect, /A point that restates an inline thread is the same feedback item as that thread/, 'summary points are merged with their threads');
   assert.match(collect, /Never report that there is no feedback when a source was not read/);
   assert.match(collect, /Stop only when there are no unresolved threads, no open review-summary or general-comment items, no failing checks, and no reviewer whose latest verdict requests changes/);
+  assert.match(collect, /In a direct run with an open pull request, continue to Step 9's eligibility checks/);
   assert.match(prompt, /posted with \{forge_command:pr-comment\}/, 'summary points are answered in a general comment');
   assert.match(prompt, /never dismiss a review or request a re-review on the user's behalf/);
   const post = prompt.slice(prompt.indexOf('## Step 8 — Post'));
@@ -3732,6 +3733,9 @@ test('pr-queue scans a repository and filters only what it listed', () => {
   assert.match(choose, /When a source cannot be read, keep the entry/, 'a failed read never hides a pull request');
   assert.match(choose, /the user's own pull requests and everyone else's in turn/, 'neither side uses up the cap');
   assert.match(choose, /it is the user's own and nothing is open/, 'nothing-open pull requests take no slot and no worktree');
+  assert.match(prompt, /retain an explicitly named merged pull request for cleanup/);
+  assert.match(choose, /it is explicitly named and already merged/);
+  assert.match(choose, /it is closed without merging; do not retain it for cleanup/);
   assert.match(choose, /absent or empty/, 'an empty review decision is not a decision');
   assert.match(choose, /An empty-body comment-only review does not count as a review/);
   assert.match(choose, /Leaving an entry out of an approval is not a skip/);
@@ -3841,6 +3845,11 @@ test('pr-feedback merges only a green own pull request and cleans up after mergi
   assert.match(merge, /head SHA differs from the approved SHA/);
   assert.match(merge, /Immediately before merging, re-read \{forge_command:pr-view\}, \{forge_command:checks-status\}, \{forge_command:pr-reviews\}, \{forge_command:pr-threads\}, and \{forge_command:pr-comments\}/);
   assert.match(merge, /\{forge_command:pr-merge\}/);
+  assert.match(merge, /Pass the approved head SHA to \{forge_command:pr-merge\}/);
+  assert.match(merge, /Before offering head-branch deletion, re-read \{forge_command:pr-view\}/);
+  assert.match(merge, /If the tip contains later work/);
+  assert.match(merge, /for the generic forge, a successful local merge of the approved SHA is the completion signal/);
+  assert.match(merge, /report `Locally merged`/);
   assert.match(merge, /only when the host reports the pull request as merged/);
   assert.match(merge, /Never pass a force or bypass option/);
   assert.equal((merge.match(/git worktree list --porcelain/g) || []).length, 1, 'worktrees are detected once');
@@ -3867,6 +3876,8 @@ test('queue mode keeps Gate P and the post-merge handoff executable', () => {
   const queue = orchestrationPrompt('pr-queue.md');
   assert.match(queue, /\*\*Commit only\*\* commits and stops/);
   assert.match(queue, /For every entry already merged, report the base branch and offer/);
+  assert.match(queue, /retain it as a cleanup-only entry/);
+  assert.match(queue, /Never change the user's checkout other than the run-state files and the explicitly approved post-merge switch and `git pull --ff-only`/);
   assert.match(queue, /git pull --ff-only/);
   assert.match(queue, /never switch or pull when the checkout has uncommitted changes/);
   assert.match(queue, /unless `git worktree list --porcelain` shows the head checked out in a linked worktree/);
@@ -3891,6 +3902,11 @@ test('forge adapters fail closed on protection and never bypass merge guards', (
   const github = fs.readFileSync(path.join(repoRoot, 'adapters/forges/github.md'), 'utf8');
   assert.match(github, /expectedHeadSha/);
   assert.match(github, /--match-head-commit <approved head SHA>/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'adapters/forges/gitlab.md'), 'utf8'), /--sha <approved head SHA>/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'adapters/forges/azure-devops.md'), 'utf8'), /lastMergeSourceCommit.*approved head SHA/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'adapters/forges/azure-devops.md'), 'utf8'), /az rest/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'adapters/forges/bitbucket.md'), 'utf8'), /Unsupported by this forge adapter.*approved-source-commit precondition/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'adapters/forges/generic.md'), 'utf8'), /equals the approved head SHA/);
   assert.match(orchestrationPrompt('pr-feedback.md'), /never rebase locally to fake the update/);
   assert.doesNotMatch(orchestrationPrompt('pr-feedback.md'), /per-action approval gates/);
 });
