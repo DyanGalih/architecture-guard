@@ -35,6 +35,7 @@ Architecture Guard doesn't just manage files; it actively constraints AI behavio
 * **Correctness Review:** `ag-review-implementation` also hunts logic defects in the changed code and its callers, on every host. Each finding gives a concrete failure scenario, the smallest fix, and the test that proves it, and only findings that survive a verification pass are reported. It is read-only, never runs the reviewed code, and never blocks by itself. Set `review.correctness.depth` in `.architecture-guard/config.yml` to `off`, `quick` (default), `standard`, or `deep`.
 * **Flash-Mem Context Injection (Optional companion):** When [Flash-Mem](https://github.com/DyanGalih/flash-mem) is available, queries it first to inject historical architectural decisions before the AI generates any new plans or specs; repository fallback remains available.
 * **Repository Hygiene Guard:** Deterministically scans for built-in hygiene issues (such as stray `*-copy.ts` drafts and debug artifacts) before they hit your main branch; rules without an automated detector (such as orphaned-code review) are reported as `manual` (`degraded`) for human/agent verification. [Learn more →](docs/repository-hygiene.md)
+* **Housekeeping:** Inventories completed SDD work, repositories, worktrees, queues, and optional GitHub state before offering separate, explicitly approved cleanup actions. [Housekeeping guide →](docs/housekeeping.md)
 * **Sonar-Inspired Static Heuristic Bundle:** Ships 37 architecture-relevant heuristic rules across Java, JavaScript, TypeScript, Python, and PHP (derived from [SonarSource](https://rules.sonarsource.com)) evaluated by prompt-driven implementation reviews—not a SonarLint/SonarQube runtime engine. [Sonar rules guide →](sonar-rules/README.md)
 * **Multi-Host Agent Teams (Conditional; Beta/experimental execution):** Coordinates specialist subagents (`analyst_reviewer`, `code_reviewer`, `implementor_be`, `implementor_fe`, `implementor_test`, `implementor_e2e`) across Claude Code, OpenAI Codex, Google Antigravity (`agy`), and OpenCode when callable host capabilities, permissions, activation, and workspace isolation are available. [Team roles guide →](docs/standalone-usage.md#team-roles)
 
@@ -127,6 +128,7 @@ architecture-guard/
     ├── presets.md               ← Supported framework presets (Angular, React, Vue, Next.js, Laravel, NestJS, etc.)
     ├── dry-cleanup.md           ← Brownfield DRY cleanup flow and duplication signals
     ├── repository-hygiene.md    ← Repository Hygiene rules and configuration
+    ├── housekeeping.md           ← Safe inventory and approval-gated cleanup
     ├── research-agenda.md       ← Research motivation, 7 investigation areas, and evaluation principles
     └── release-notes.md         ← Change history and workflow updates
 ```
@@ -146,6 +148,7 @@ architecture-guard/
 - [Framework Presets](docs/presets.md)
 - [DRY Cleanup Guide](docs/dry-cleanup.md)
 - [Repository Hygiene](docs/repository-hygiene.md)
+- [Housekeeping](docs/housekeeping.md)
 - [Research & Evaluation Agenda](docs/research-agenda.md)
 - [SonarLint Rules Bundle](sonar-rules/README.md)
 - [Release Notes](docs/release-notes.md)

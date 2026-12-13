@@ -113,6 +113,15 @@ memory synthesis -> implement (with Ponytail pragmatism) -> security review -> a
 
 Automated feedback loops are bounded review-and-repair loops, not unrestricted autonomy. Human gates remain required for approved artifacts, implementation evidence, external synchronization, publishing, pushing, posting, approval, and other protected effects.
 
+## Housekeeping Workflow
+
+Use [`ag-housekeeping`](housekeeping.md) when you need to inventory completed
+SDD work, repositories, worktrees, queues, or optional GitHub state before
+cleanup. The inventory is read-only; archive, deletion, branch removal,
+pull-request closure, commit, push, and memory actions remain separate,
+explicit-approval groups. Unsafe, ambiguous, failed, or unavailable evidence
+stays report-only.
+
 ## End-to-End Delivery Lifecycles
 
 Choose the path that matches how much manual control you want over the delivery process. Both paths ensure your work is reviewed and validated before implementation begins.
