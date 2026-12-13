@@ -177,7 +177,7 @@ Run the entries one at a time, in order. Never run two writers at once, and neve
 
 When no entry is `fixing`, present every `awaiting-push` entry: repository, worktree, head branch, the proposed commit messages with the threads they address, the diff, test results, the scoped review's result, and Security Review's result. Skip this gate when there is nothing to present.
 
-Per entry, the user chooses **Commit and push**, **Commit only**, or **Hold**, naming the entry. Commit and push are separate actions, so **Commit only** never pushes and a group answer must name both. Run `ag-pr-feedback` Step 5 for each choice: push normally, and when the push is rejected because the remote moved, stop that entry and park it with the reason. Never force-push. Then draft the entry's replies (its Step 6) with the real commit references and set it to `awaiting-reply`. A held entry stays `awaiting-push` with its worktree.
+Per entry, the user chooses **Commit and push**, **Commit only**, or **Hold**, naming the entry. Commit and push are separate actions, so **Commit only** never pushes and a group answer must name both. Run `ag-pr-feedback` Step 5 for each choice: **Commit and push** commits and then pushes, **Commit only** commits and stops; when the push is rejected because the remote moved, stop that entry and park it with the reason. Never force-push. Then draft the entry's replies (its Step 6) with the real commit references and set it to `awaiting-reply`. A held entry stays `awaiting-push` with its worktree.
 
 ### Human Gate R - Approve Replies
 
@@ -187,7 +187,7 @@ Run its Step 8, which re-reads the feedback first and asks again when it changed
 
 ### Step 6 - Report and Clean Up
 
-Run `ag-review-pr` Step 8 for every `review` entry that still has a temporary worktree and is not parked as `invalid run state`, including one left at `awaiting-decision`; its saved draft stays, and posting it later does not need the worktree. List each feedback worktree with whether it has uncommitted or unpushed work. Offer to remove the clean, fully pushed ones the queue created, and remove only those the user names. Never remove a checkout with `worktree_reused: true`; never remove one holding unpushed or uncommitted work. Keep `pr-queue.yml` so a later run can resume, and offer to delete the saved drafts of `done` entries.
+Run `ag-review-pr` Step 8 for every `review` entry that still has a temporary worktree and is not parked as `invalid run state`, including one left at `awaiting-decision`; its saved draft stays, and posting it later does not need the worktree. List each feedback worktree with whether it has uncommitted or unpushed work. Offer to remove the clean, fully pushed ones the queue created, and remove only those the user names. Never remove a checkout with `worktree_reused: true`; never remove one holding unpushed or uncommitted work. For every entry already merged, report the base branch and offer, after approval, to switch the user's checkout to it and run `git pull --ff-only`, then delete the remote head branch, and delete the local head branch unless `git worktree list --porcelain` shows the head checked out in a linked worktree; never switch or pull when the checkout has uncommitted changes. Keep `pr-queue.yml` so a later run can resume, and offer to delete the saved drafts of `done` entries.
 
 ## Execution Mode
 

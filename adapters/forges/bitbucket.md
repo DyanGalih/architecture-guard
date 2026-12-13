@@ -26,6 +26,8 @@ Use this forge for repositories hosted on `bitbucket.org` (Bitbucket Cloud). Bit
 | checks-status | REST GET <api>/statuses (state is SUCCESSFUL, FAILED, INPROGRESS, or STOPPED) |
 | current-user | MCP the current-user tool; REST GET https://api.bitbucket.org/2.0/user (compare `account_id` with the author's account_id from pr-view) |
 | pr-list | MCP the pull-request list tool; REST GET 'https://api.bitbucket.org/2.0/repositories/<workspace>/<repo_slug>/pullrequests?state=OPEN&pagelen=50' (single-quoted, because of the `&`), following `next` (id, title, author.account_id, draft, source.commit.hash, created_on, links); read approvals per pull request with pr-reviews |
+| pr-merge | Read the base's protection first with REST GET 'https://api.bitbucket.org/2.0/repositories/<workspace>/<repo_slug>/branch-restrictions?pagelen=100' and check every entry that names the base, including wildcard patterns (no match counts as unprotected only when the read succeeded; a failed read means protected); omit `merge_strategy` to use the repository's configured default, which the gate reports as the host default; then MCP the pull-request merge tool, or REST POST '.../pullrequests/<id>/merge' with {"close_source_branch": false}, single-quoted; never pass a bypass strategy; re-read the checks, reviews, threads, and comments immediately before merging |
+| pr-update-branch | Unsupported; Bitbucket Cloud has no update-branch action, so report `Unsupported by this forge adapter` and do not rewrite the branch locally |
 
 ## Notes
 

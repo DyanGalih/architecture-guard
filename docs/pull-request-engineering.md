@@ -12,14 +12,18 @@ stateDiagram-v2
     ScanOpenPRs --> RouteOwnPR: Author == currentUser (unapproved)
     ScanOpenPRs --> RouteTeammatePR: Author != currentUser
     RouteOwnPR --> CollectFeedback: ag-pr-feedback (threads + reviews + comments + CI)
-    CollectFeedback --> GateD_Triage: Present triage & fix preview
-    GateD_Triage --> ApplyFixes: User approves fixes
-    ApplyFixes --> GateP_Push: User approves commit & push
-    GateP_Push --> GateR_Replies: User approves replies & thread resolve
+    CollectFeedback --> GateL_Triage: Local gate (triage + fix preview + test plan)
+    GateL_Triage --> ApplyFixes: User approves
+    ApplyFixes --> GateR_Publish: Remote gate (commits + push + replies + threads)
+    GateR_Publish --> GreenCheck: User approves
+    GreenCheck --> GateM_Merge: Green, own, non-queue run
+    GreenCheck --> [*]: Not green or not own
+    GateM_Merge --> PostMerge: User approves and names the base
+    PostMerge --> WorktreeSuggestion: switch base, pull --ff-only, delete head branches
+    WorktreeSuggestion --> [*]: Suggest cleanup of a linked worktree
     RouteTeammatePR --> ReadDiff: ag-review-pr (trusted base ref)
     ReadDiff --> GateR_Review: Draft findings & 6-condition approval check
     GateR_Review --> [*]: Post review / approve (after human choice)
-    GateR_Replies --> [*]: Post replies / resolve eligible threads
 ```
 
 ## 1. Reviewing Teammate Pull Requests (`ag-review-pr`)
@@ -30,7 +34,9 @@ stateDiagram-v2
 ## 2. Addressing Own-PR Feedback (`ag-pr-feedback`)
 - **3-Source Collection**: Reads unresolved review threads (`pr-threads`), submitted review verdicts and summary bodies (`pr-reviews`), general conversation comments (`pr-comments`), and CI status (`checks-status`).
 - **Triage Categories**: Classifies each item as `Fix`, `Discuss`, `Disagree`, `Already addressed`, or `Out of scope` against the story/change spec (archived specs remain read-only).
-- **Separate Human Gates**: Fixing files, committing, pushing (never force-push), posting replies, and resolving eligible threads each require separate explicit user approval.
+- **Three Gates**: One local gate covers triage, the exact fix preview, and the test plan; one remote gate covers the commit messages, the push target, the replies, and the eligible threads; one merge gate covers a green pull request. A fix that grows beyond its preview stops and asks.
+- **Green Merge**: Offers a merge only for your own pull request when every check passes and no thread, review verdict, review summary, or general comment is open. Re-reads that state immediately before merging, merges into the recorded base, requires an approval that names the base, treats unknown protection as protected, and never force-pushes.
+- **Post-Merge Cleanup**: After merging, syncs the base with a fast-forward-only pull (returned to the caller in queue mode), offers to delete the remote and local head branches, and detects with `git worktree list --porcelain` whether a linked worktree still checks out the merged head, suggesting its removal. Cleanup is suggestion-only and skips uncommitted or unpushed work.
 
 ## 3. Multi-PR Queue Scheduler (`ag-pr-queue`)
 - Scans open PRs (or an explicit list), persists resumable queue state in `.architecture-guard/pr-queue.yml`, and interleaves `ag-pr-feedback` and `ag-review-pr` across batched human gates (**Gate D**, **Gate P**, **Gate R**).

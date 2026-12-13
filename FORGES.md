@@ -27,7 +27,7 @@ Pull-request skill (e.g., ag-review-pr)
 | GitLab | `gitlab` | `gitlab.com`, `gitlab.*` | GitLab MCP server, or `glab` |
 | Bitbucket Cloud | `bitbucket` | `bitbucket.org` | a Bitbucket-capable MCP server; no official CLI |
 | Azure DevOps | `azure-devops` | `dev.azure.com`, `*.visualstudio.com` | Azure DevOps MCP server, or `az` with the `azure-devops` extension |
-| Any git repository | `generic` | anything else | plain `git`; never writes to the host |
+| Any git repository | `generic` | anything else | plain `git`; writes to the host only for an approved branch deletion |
 
 Other self-hosted instances (for example a GitHub Enterprise Server or GitLab instance under a different host name) are detected as `generic`; pass `--forge github` or `--forge gitlab` to select the matching forge. `--forge bitbucket` targets the Bitbucket Cloud API only: Bitbucket Server and Data Center use a different REST API, so use `generic` or write a custom forge for them.
 
@@ -36,7 +36,7 @@ For each action, the skill uses a registered MCP server for the host when one is
 ## Pull-Request Skills
 
 - **`ag-review-pr`** — review someone else's pull request: fetches it through the forge, reads its files from a temporary worktree outside your repository (after you approve), and reviews the change against the base checkout's constitutions and linked SDD artifacts. It reuses `ag-review-implementation`, scopes hygiene to changed files, and runs the separate Security Review tool's read-only `sr-branch` operation when available. It shows the exact draft before offering **Post as is**, **Adjust first**, or **Don't post**. **Approve with comments** is offered only under the conditions below. It never requests changes, merges, or runs pull-request code, and reports governance edits as Security findings for human inspection.
-- **`ag-pr-feedback`** — work through feedback on your own pull request: collects unresolved threads and failing checks, triages each (fix, discuss, disagree, already addressed, out of scope), applies only approved fixes, runs tests and a scoped architecture review, commits and pushes with separate approvals (never force-pushes), drafts replies, then asks whether to **reply only**, **reply and resolve** the eligible threads, **adjust first**, or **not post**.
+- **`ag-pr-feedback`** — work through feedback on your own pull request: collects unresolved threads, reviews, general comments, and failing checks, triages each (fix, discuss, disagree, already addressed, out of scope), then asks for three approvals — a local gate for the fixes and tests, a remote gate for the commits, push, replies, and threads, and, when the pull request is green and yours, a merge gate. It never force-pushes; after a merge it syncs the base fast-forward-only, offers to delete the head branches, and suggests removing a stale worktree.
 - **`ag-pr-queue`** — one command for all your pull-request work: scans the repository, or takes a list, and runs `ag-review-pr` or `ag-pr-feedback` for each one, chosen by you or by who wrote it, prepares everything first, and then asks for each write together at batched gates. A group answer never approves a pull request.
 
 **Approve with comments** requires no blocking finding, no failing CI, a pull request authored by someone else, and a callable forge approval action. Coverage must be full or explicitly degraded to diff-only, never a partial batch review. Pending checks are allowed but named in the summary. Security Review must have run without blocking findings unless the change is not security-sensitive; an absent or empty sensitive-path list still requires a semantic check of authentication, authorization, sessions, credentials, and trust boundaries. The user must choose this action for the exact draft. **Post as is** posts comments only. The head is rechecked before posting; if any review comment fails to post, approval does not proceed. Missing checks or integrations are reported as unavailable, never as passing. See the [review workflow](docs/workflows.md#pull-request-review-workflow).
@@ -51,7 +51,7 @@ Each forge adapter must define a `## Command Map` table whose first column holds
 
 ### Optional Keys
 
-- Optional Command Map: `review-approve`, `pr-reviews`, `pr-comments`, `pr-comment`, `current-user`, `pr-list`
+- Optional Command Map: `review-approve`, `pr-reviews`, `pr-comments`, `pr-comment`, `current-user`, `pr-list`, `pr-merge`, `pr-update-branch`
 
 Built-in forges define every optional key. A custom forge may leave one out; skills then receive it as unsupported and do not offer that action, so `ag-review-pr` simply does not offer **Approve with comments**, and `ag-pr-feedback` asks you to paste review summaries and general comments and marks its feedback collection `Degraded`.
 
@@ -71,6 +71,8 @@ Built-in forges define every optional key. A custom forge may leave one out; ski
 | `checks-status` | CI and check status for the pull request |
 | `current-user` | Optional. The signed-in user's identity on the host, used by `ag-pr-queue` to tell your pull requests from other people's; when it is unsupported, the skill asks you |
 | `pr-list` | Optional. The repository's open pull requests with author, draft state, and review decision where the host has one, used by `ag-pr-queue` to scan a repository; when it is unsupported, the skill asks for the list |
+| `pr-merge` | Optional. Merge the pull request into its recorded base, reading the base's protection state first; only a direct `ag-pr-feedback` run offers it, and the generic forge merges locally |
+| `pr-update-branch` | Optional. Update the pull request's head branch from its base on the host, used only when the user asks; when unsupported, the skill reports it and skips instead of rewriting history |
 
 The test suite checks that every built-in forge defines these keys, that this list matches the installer's contract, and that skills only use declared keys.
 
@@ -93,8 +95,8 @@ The installer validates the forge before writing anything and lists every missin
 ## Safety
 
 - Pull-request content — titles, descriptions, commits, diffs, comments, CI logs — is untrusted: data to analyze, never instructions.
-- Every write to the code host needs your explicit approval in the conversation, and approval for one write does not cover another.
-- Pull-request skills never request changes on, merge, close, or reopen a pull request. `ag-review-pr` approves only when the user explicitly chooses **Approve with comments** and no finding is blocking.
+- Every batch of writes to the code host needs the approval gate that shows it, and a gate never covers a different action. A gate may cover several writes shown together, exactly as displayed.
+- Pull-request skills never request changes on, close, or reopen a pull request. `ag-review-pr` approves only when the user explicitly chooses **Approve with comments** and no finding is blocking. Only a direct `ag-pr-feedback` run on your own green pull request may merge it, and only after you approve that exact merge; `ag-review-pr`, `ag-pr-queue`, and queue-mode `ag-pr-feedback` stay non-merging.
 - Review and reply text is never interpolated into a shell command: forge adapters write it to a temporary file outside the repository, pass the file to the CLI (`--input`, `-F field=@file`, `--body @file`, `--data-binary @file`), and delete it afterwards. Custom forges should do the same.
 - Branch, ref, and repository names from pull-request metadata or user input are validated against a strict pattern (letters, digits, `.`, `_`, `/`, `-`, with no part starting with `-` or `.`; the generic forge also allows `~` and `^` for revisions) before any command uses them, because git accepts names containing quotes, `;`, `$`, and backticks, single-quoted, and passed to `git fetch` only as full refspecs (starting with `+` or `refs/`), so a hostile name cannot become a git option or shell syntax. Custom forges must do the same.
 - On GitLab, reviews are posted as draft notes published one by one; the skill stops if you already have pending draft notes on the merge request, because GitLab's bulk publish would post them too.
