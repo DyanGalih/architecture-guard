@@ -200,6 +200,7 @@ test('housekeeping is registered with bounded, approval-gated cleanup rules', ()
   assert.match(prompt, /registered Git worktrees/);
   assert.match(prompt, /workspace repository when .* no `repositories` key/);
   assert.match(prompt, /workspace repository plus those configured repositories/);
+  assert.match(prompt, /workspace repository and configured repositories/);
   assert.match(prompt, /only when all tasks are complete and `\{adapter_command:validate-spec\}` passes/);
   assert.match(prompt, /dirty, unmerged, current, protected, or ambiguous worktrees/);
   assert.match(prompt, /Remote deletion or pull-request closure requires separate per-item approval/);

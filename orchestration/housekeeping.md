@@ -98,7 +98,7 @@ Return:
 # Housekeeping Summary
 
 ## Inventory
-- **Repositories**: [configured repositories only]
+- **Repositories**: [workspace repository and configured repositories]
 - **SDD**: [archive candidates and rejected candidates with evidence]
 - **Local cleanup**: [eligible, report-only, and unavailable items]
 - **GitHub**: [inventory or unavailable]
