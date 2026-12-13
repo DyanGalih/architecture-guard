@@ -1,6 +1,6 @@
 # Generic Git Forge
 
-Use this forge for any git repository without a supported code-host integration. It works from plain `git` and never writes to a code host: every write action produces Markdown for the user to post manually.
+Use this forge for any git repository without a supported code-host integration. It works from plain `git` and writes to the host only for an approved branch deletion; every other write action produces Markdown for the user to post manually.
 
 ## Inputs
 
@@ -26,3 +26,5 @@ Files are named after the refs: `<slug>` is `<base>..<head>` with every `/` repl
 | checks-status | Unsupported; ask the user for CI status. Running tests executes the change's code: only for your own change and only after the user approves; never when reviewing someone else's change |
 | current-user | Unsupported; plain git has no signed-in identity and `git config user.name` does not prove authorship, so ask the user |
 | pr-list | Unsupported; plain git has no list of pull requests, so ask the user for the refs |
+| pr-merge | Local merge only: fetch the head refspec, verify `git rev-parse 'refs/remotes/<remote>/<head>'` equals the approved head SHA, derive the local base branch by stripping the remote prefix from the recorded base and confirm it with `git rev-parse --verify 'refs/heads/<base>'`, `git switch '<base>'`, then `git merge --no-edit '<approved head SHA>'`; stop on a mismatch; `<remote>` is the repository owner's `origin` remote; no host write, no protection metadata (so the base counts as protected and needs explicit confirmation), and no force |
+| pr-update-branch | Unsupported; plain git has no host-side branch update, so report `Unsupported by this forge adapter` and never rewrite the branch locally |

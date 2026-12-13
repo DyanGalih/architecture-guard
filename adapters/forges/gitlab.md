@@ -26,6 +26,8 @@ Use this forge for repositories hosted on GitLab.com or a self-hosted GitLab (pa
 | checks-status | MCP list_pipelines / get_pipeline; CLI `glab ci status -b <source branch> -F json`, or `glab api projects/:fullpath/merge_requests/<iid>/pipelines` |
 | current-user | MCP the current-user tool; CLI `glab api user` (compare `username` with the author's username from pr-view) |
 | pr-list | MCP the merge-request list tool (state opened); CLI `glab api 'projects/:fullpath/merge_requests?state=opened&per_page=100' --paginate` (iid, title, author.username, draft, sha, created_at, web_url); read `approved` per merge request from `projects/:fullpath/merge_requests/<iid>/approvals` |
+| pr-merge | Read the base's protection first with `glab api projects/:fullpath/protected_branches` and match the base against each entry's name, including wildcard entries such as `release/*` (a base matching no entry counts as unprotected only when the read succeeded; a failed read means protected); read `merge_method` from `glab api projects/:fullpath` and show it at the gate (a rebase method is still a host-side merge, never a force-push); then MCP the merge tool with the approved head SHA as its expected source commit, or CLI `glab mr merge <iid> --yes --auto-merge=false --sha <approved head SHA>` with no bypass and no `--remove-source-branch`; re-read the checks, reviews, threads, and comments immediately before merging |
+| pr-update-branch | MCP a merge-request rebase tool when the server exposes one; CLI `glab api -X PUT projects/:fullpath/merge_requests/<iid>/rebase` (the host rebases the head onto its base and reports the result; no local rewrite and no force-push) |
 
 ## Notes
 
