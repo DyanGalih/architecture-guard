@@ -202,8 +202,11 @@ test('housekeeping is registered with bounded, approval-gated cleanup rules', ()
   const prompt = fs.readFileSync(path.join(root, 'orchestration', 'housekeeping.md'), 'utf8');
 
   assert.ok(require('./cli/install').COMMANDS.includes('housekeeping'));
-  assert.match(prompt, /configured repositories and registered worktrees/);
-  assert.match(prompt, /only when all tasks are complete and \{adapter_command:validate-spec\} passes/);
+  assert.match(prompt, /configured repositories/);
+  assert.match(prompt, /registered Git worktrees/);
+  assert.match(prompt, /workspace repository when .* no `repositories` key/);
+  assert.match(prompt, /workspace repository plus those configured repositories/);
+  assert.match(prompt, /only when all tasks are complete and `\{adapter_command:validate-spec\}` passes/);
   assert.match(prompt, /dirty, unmerged, current, protected, or ambiguous worktrees/);
   assert.match(prompt, /Remote deletion or pull-request closure requires separate per-item approval/);
   assert.match(prompt, /Do not perform any archive, deletion, branch removal, pull-request closure, commit, push/);

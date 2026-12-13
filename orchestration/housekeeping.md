@@ -1,12 +1,21 @@
 ---
-description: Inventory and explicitly approve safe OpenSpec, workspace, worktree, and optional GitHub cleanup actions.
+description: Inventory and explicitly approve safe SDD, workspace, worktree, and optional GitHub cleanup actions.
 ---
 
 # Housekeeping Command
 
 ## SDD Adapter Resolution
 
-Before any SDD artifact lookup or command, read `.architecture-guard/adapters/resolve.md`, resolve the selected adapter, and load its adapter file. Use the adapter-resolved paths and commands below; never guess an SDD-tool path or command.
+Before any SDD artifact lookup or command, read `.architecture-guard/adapters/resolve.md` and resolve the adapter with its chain (explicit `--adapter` override, `.architecture-guard/selected-adapter`, `.architecture-guard/config.yml`, then filesystem markers), then load `.architecture-guard/adapters/{tool}.md` for path maps, command maps, and gap fills. Stop with `Unavailable` and the exact path if the adapter file is missing. Do not use the Architecture Guard resource resolver for adapter selection: adapter files are not a `resolve` resource category. Resolve every adapter path and command token before continuing; all paths and commands below use the loaded adapter.
+
+## Standalone Resource Resolution
+
+Architecture Guard engine resources are standalone package resources. Never search an SDD-tool directory, an extension directory, or a source checkout for them.
+
+- Directly inspect the matching `.architecture-guard/<category>/` directory first for workspace overrides.
+- If the named local resource exists, read it. Otherwise run `architecture-guard resolve <category> <name>` and use the returned content.
+- For a resource collection, list the category and resolve every returned resource in deterministic order so local overrides replace bundled defaults without hiding bundled resources.
+- If the CLI is unavailable and a mandatory resource is not vendored locally, stop and report the missing runtime dependency. For optional resources, report `Unavailable` and continue only when this command explicitly permits degradation.
 
 ## Change Scope
 
@@ -30,11 +39,11 @@ Resolve and apply `agent_execution` with `architecture-guard resolve template ag
 
 ## Capability Composition
 
-Resolve and apply `capability_composition` with `architecture-guard resolve template capability_composition` before delegating. Directly read the installed sibling skill or command file; never execute a Markdown path as a shell command.
+Resolve and apply `capability_composition` with `architecture-guard resolve template capability_composition` before delegating. Resolve and read the installed sibling skill or command file directly; do not execute a Markdown path as a shell command.
 
 ## Repository Context
 
-Resolve and apply `repository_context` with `architecture-guard resolve template repository_context`. Scan only repositories listed in `.architecture-guard/config.yml` and Git worktrees registered by those repositories. Do not scan arbitrary neighboring directories.
+Resolve and apply `repository_context` with `architecture-guard resolve template repository_context`. Scan the workspace repository when `.architecture-guard/config.yml` has no `repositories` key. When repositories are configured, scan the workspace repository plus those configured repositories, and only their registered Git worktrees. Do not scan arbitrary neighboring directories.
 
 ## Inventory
 
@@ -58,7 +67,7 @@ Offer a change for archival only when all tasks are complete and `{adapter_comma
 
 Normal cleanup candidates MUST be non-current, clean, non-protected, and demonstrably merged. Report dirty, unmerged, current, protected, or ambiguous worktrees without offering normal removal. Never use forced removal, reset, checkout, broad deletion, or branch deletion as an implicit housekeeping step.
 
-Keep OpenSpec archival, queue archival, worktree cleanup, and workspace cleanup as separate approval groups. Show the exact repository, path, branch, evidence, and operation before each group executes.
+Keep SDD archival, queue archival, worktree cleanup, and workspace cleanup as separate approval groups. Show the exact repository, path, branch, evidence, and operation before each group executes.
 
 ## GitHub Actions
 
@@ -90,7 +99,7 @@ Return:
 
 ## Inventory
 - **Repositories**: [configured repositories only]
-- **OpenSpec**: [archive candidates and rejected candidates with evidence]
+- **SDD**: [archive candidates and rejected candidates with evidence]
 - **Local cleanup**: [eligible, report-only, and unavailable items]
 - **GitHub**: [inventory or unavailable]
 
