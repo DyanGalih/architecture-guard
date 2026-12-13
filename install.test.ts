@@ -6,23 +6,17 @@ import test from 'node:test';
 import { spawnSync as spawnChild, execFileSync, SpawnSyncOptions, SpawnSyncOptionsWithStringEncoding, SpawnSyncReturns } from 'node:child_process';
 
 // Installer tests must never mutate the developer's global Codex configuration.
+const testTempDirs = new Set<string>();
+const originalMkdtempSync = fs.mkdtempSync.bind(fs);
+const trackedMkdtempSync = (prefix: string, options?: Parameters<typeof fs.mkdtempSync>[1]) => {
+  const dir = options === undefined ? originalMkdtempSync(prefix) : originalMkdtempSync(prefix, options);
+  if (typeof dir === 'string') testTempDirs.add(dir);
+  return dir;
+};
+fs.mkdtempSync = trackedMkdtempSync as typeof fs.mkdtempSync;
 const testCodexHome = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ag-test-codex-home-')));
 test.after(() => {
-  fs.rmSync(testCodexHome, { recursive: true, force: true });
-  try {
-    const tmp = os.tmpdir();
-    for (const name of fs.readdirSync(tmp)) {
-      if (name.startsWith('architecture-guard-') || name.startsWith('ag-')) {
-        try {
-          fs.rmSync(path.join(tmp, name), { recursive: true, force: true });
-        } catch {
-          continue;
-        }
-      }
-    }
-  } catch {
-    return;
-  }
+  for (const tempDir of testTempDirs) fs.rmSync(tempDir, { recursive: true, force: true });
 });
 function spawnSync(command: string, args: string[], options: SpawnSyncOptionsWithStringEncoding): SpawnSyncReturns<string>;
 function spawnSync(command: string, args: string[], options?: SpawnSyncOptions): SpawnSyncReturns<Buffer>;
