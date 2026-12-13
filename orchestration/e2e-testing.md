@@ -61,6 +61,18 @@ Help an engineer, or a calling skill, get the right end-to-end coverage for one 
 3. Use Playwright for every e2e test: browser tests for UI journeys, and Playwright's API testing (`APIRequestContext`, the `request` fixture in Playwright Test for JavaScript and TypeScript) for API-only scope.
 4. Write and run the tests only after approval, and report product defects instead of weakening a test to make it pass.
 
+## Frontend UI Governance
+
+When the selected scope includes a rendered web UI, resolve and apply
+`ui_governance` with
+`architecture-guard resolve template ui_governance` alongside this command's
+E2E decision. Use its applicable state, keyboard, focus, reduced-motion,
+responsive, console, and honest-unavailable-evidence checks. Keep Playwright
+scope, safe local targets, setup, and scenario traceability owned by this
+command; do not install a package solely to satisfy UI governance. For API-only
+or skipped scope, record UI governance as **Not applicable** unless a rendered
+surface is still part of the acceptance criteria.
+
 ## User Input
 
 Use the host command's native argument text as an optional explicit feature or artifact path, a scope hint (`ui`, `api`, or `skip`), or `plan-only` to stop after the test plan. A calling skill may pass the active change, artifact paths, and changed files.

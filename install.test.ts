@@ -5500,3 +5500,40 @@ test('init --ui-template scaffolds layout.md, preserves existing without replace
     fs.rmSync(cwd, { recursive: true, force: true });
   }
 });
+
+test('UI governance contract is shared, framework-neutral, and wired to frontend phases', () => {
+  const contract = fs.readFileSync(path.join(repoRoot, 'templates/ui_governance.md'), 'utf8');
+  for (const section of [
+    '## 1. Codebase Discovery',
+    '## 2. Preservation Invariants',
+    '## 3. Applicable State Matrix',
+    '## 4. Accessibility Baseline',
+    '## 5. Rendered Verification',
+    '## Evidence Summary',
+  ]) {
+    assert.match(contract, new RegExp(section.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), section);
+  }
+  assert.match(contract, /Do not add a competing dependency/);
+  assert.match(contract, /prefers-reduced-motion/);
+  assert.match(contract, /Not verified/);
+  assert.doesNotMatch(contract, /npm (?:install|i) |pnpm add|yarn add/);
+
+  const consumers = [
+    'governed-discover.md',
+    'governed-spec.md',
+    'governed-tasks.md',
+    'governed-implement.md',
+    'review-artifacts.md',
+    'review-implementation.md',
+    'e2e-testing.md',
+  ];
+  for (const file of consumers) {
+    const prompt = fs.readFileSync(path.join(repoRoot, 'orchestration', file), 'utf8');
+    assert.match(prompt, /architecture-guard resolve template ui_governance/, file);
+  }
+
+  for (const adapter of ['openspec', 'spec-kit', 'generic']) {
+    const rendered = require('./cli/install').materializeAdapterTokens(contract, adapter);
+    assert.doesNotMatch(rendered, /\{adapter_(?:path|command):[^}]+\}/, adapter);
+  }
+});

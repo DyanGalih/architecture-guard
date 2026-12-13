@@ -69,6 +69,16 @@ Provide a single command that ensures:
 4. The output is reviewed for architectural drift (Architecture Guard).
 5. Security and architecture reviews repeat automatically, fixing findings until a review pass is clean, within a bounded pass limit.
 
+## Frontend UI Governance
+
+When the accepted tasks include a web frontend or rendered UI, resolve and
+apply `ui_governance` with
+`architecture-guard resolve template ui_governance` before implementation.
+Use its discovery, preservation, applicable-state, accessibility, and rendered
+verification rules as part of the implementation and self-verification gates.
+Do not add UI dependencies solely for this contract. For non-UI tasks, record
+**Not applicable**.
+
 ## Orchestration Flow
 
 ### Write Approval Gate

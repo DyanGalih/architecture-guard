@@ -76,6 +76,16 @@ You are running `architecture-guard`, a technology-agnostic architecture review 
 
 Resolve and apply `source_provenance` with `architecture-guard resolve template source_provenance` in artifacts mode to the complete selected artifact set. Read identified original sources and compare their requirements with the approved baseline and local specification; report omissions, contradictions, unexplained scope, approved exclusions and Source Drift with source/criterion IDs and artifact evidence. Include the contract's Source Alignment section in this report. Do not broaden this review's implementation-read permissions or mutate the baseline. Local consistency alone does not establish source alignment. Missing/legacy metadata and unreadable sources retain the contract's explicit degraded coverage; source access does not depend on outbound sync configuration.
 
+## Frontend UI Governance
+
+When the active specification, design, or tasks include a web frontend or
+rendered UI, resolve and apply `ui_governance` with
+`architecture-guard resolve template ui_governance`. Check that the artifacts
+name the target project's existing frontend conventions, cover only applicable
+component states, preserve tokens and dependencies, and include keyboard,
+motion, zoom/reflow, and rendered-evidence tasks. For non-UI artifacts, record
+**Not applicable**.
+
 ## Determine Review Scope
 
 1. **Normalize Arguments**: Parse "$ARGUMENTS" to identify the `mode` (`architecture` or `performance`) and `focus` aspects (`general`, `db`, `api`, or `async`).
