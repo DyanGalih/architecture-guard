@@ -62,8 +62,8 @@ Skip remote `git origin` and GitHub queries by default unless the user explicitl
 Actively turn the local inventory into a concise, prioritized action list instead of a passive dump:
 
 1. **SDD Archive Candidates** (highest priority): Offer a change for archival only when all tasks are complete and `{adapter_command:validate-spec}` passes. For incomplete or failing changes, suggest the exact next step (finish remaining tasks or fix validation errors).
-2. **Local Worktree & Branch Cleanup**: Normal cleanup candidates MUST be non-current, clean, non-protected, and demonstrably merged (`git branch -d` / `git worktree remove` eligible).
-3. **Queue & Workspace Cleanup**: Offer archived queue cleanup or removal of verified temporary/scratch files.
+2. **Local Worktree & Branch Cleanup**: Normal cleanup candidates MUST be non-current, clean (including no ignored files such as `.env`), non-protected, and demonstrably merged into the intended base branch with explicit merge-ancestry evidence (do not treat command eligibility for `git worktree remove` or `git branch -d` alone as proof of merge ancestry).
+3. **Queue & Workspace Cleanup**: Offer archival of eligible finished or confirmed-merged queue groups through the supported queue operation (preserving archived records; never offer removal of archived entries), and offer removal of verified temporary/scratch files only after path-containment validation within the project root.
 
 For every non-eligible item (dirty, unmerged, current, protected, or ambiguous worktrees and branches), **always include a concrete, safe next-step suggestion** (for example: inspect `git status` / `git diff`, commit or `git stash` uncommitted work, inspect unmerged commits with `git log <base>..<branch>`, or switch off the current branch first). Never offer forced removal, `git branch -D`, `git reset`, `checkout`, or broad deletion as a normal housekeeping step.
 
@@ -84,8 +84,9 @@ Keep execution to one simple step: ask the user which proposed local group(s) or
 After approval, delegate directly to the registered owner:
 
 - SDD archive: `{adapter_command:archive}` after `{adapter_command:verify}` passes.
-- Queue state: the registered queue capability.
-- Worktrees and verified merged local branches: the registered worktree/cleanup capability or safe local Git commands (`git worktree remove`, `git branch -d`).
+- Queue state: the registered queue capability (archiving eligible finished or confirmed-merged groups while preserving archived records).
+- Worktrees and verified merged local branches: the registered worktree/cleanup capability (or, only after verifying explicit merge ancestry against the intended base and checking `git status --ignored` for ignored files, safe `git worktree remove` / `git branch -d`).
+- Verified temporary/scratch files: explicit per-item workspace-contained removal after path-containment validation within the project root (never routed through the worktree/branch cleanup command).
 - Optional `git origin` / GitHub actions: the registered GitHub capability, only for individually approved items.
 
 Stop after any failure and report partial completion. Never silently retry with broader scope.

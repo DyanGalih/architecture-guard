@@ -55,9 +55,9 @@ actionable suggestions (such as finishing remaining tasks or fixing validation e
 Normal cleanup candidates must be:
 
 - non-current;
-- clean;
+- clean (including no untracked or ignored files);
 - non-protected; and
-- demonstrably merged (`git worktree remove` / `git branch -d` eligible).
+- demonstrably merged into the intended base branch with explicit merge-ancestry evidence (do not treat `git worktree remove` or `git branch -d` eligibility alone as proof of merge ancestry).
 
 Dirty, unmerged, current, protected, or ambiguous worktrees and branches are
 excluded from normal removal and paired with concrete, safe next-step
