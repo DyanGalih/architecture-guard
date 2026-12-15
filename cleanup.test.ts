@@ -599,20 +599,36 @@ test('inventory qualifies refs/heads, excludes locked/prunable-recreated/primary
       assert.equal(subEntry.clean, false);
       assert.equal(subEntry.eligibleForDeletion, false);
 
-      // 7. Uninitialized submodule directory with local files (e.g. .env) must be marked dirty
+      // 7. Uninitialized submodule directory with parenthesized suffix and local files must be marked dirty,
+      // and clean merged worktrees containing submodules must stay ineligible for deletion
       const uninitWt = `${root}-uninit-sub-wt`;
+      const parenWt = `${root}-paren-sub-wt`;
       try {
-        git(root, 'worktree', 'add', '-b', 'feat/uninit-sub', uninitWt, 'feat/sub-mismatch');
-        fs.mkdirSync(path.join(uninitWt, 'sub'), { recursive: true });
-        fs.writeFileSync(path.join(uninitWt, 'sub', '.env'), 'SECRET=1\n');
+        git(root, 'worktree', 'add', '-b', 'feat/paren-sub', parenWt);
+        git(parenWt, '-c', 'protocol.file.allow=always', 'submodule', 'add', subRepo, 'sub (legacy)');
+        git(parenWt, 'commit', '-m', 'add parenthesized submodule');
+        git(root, 'merge', '--ff-only', 'feat/paren-sub');
+
+        const cleanSubResult = cleanup({ target: root, inventory: true });
+        const cleanSubEntry = cleanSubResult.inventory![0].worktrees.find(entry => entry.branch === 'feat/paren-sub');
+        assert.ok(cleanSubEntry);
+        assert.equal(cleanSubEntry.clean, true);
+        assert.equal(cleanSubEntry.hasSubmodules, true);
+        assert.equal(cleanSubEntry.eligibleForDeletion, false);
+
+        git(root, 'worktree', 'add', '-b', 'feat/uninit-sub', uninitWt, 'feat/paren-sub');
+        fs.mkdirSync(path.join(uninitWt, 'sub (legacy)'), { recursive: true });
+        fs.writeFileSync(path.join(uninitWt, 'sub (legacy)', '.env'), 'SECRET=1\n');
         const uninitResult = cleanup({ target: root, inventory: true });
         assert.equal(uninitResult.status, 'success');
         const uninitEntry = uninitResult.inventory![0].worktrees.find(entry => entry.branch === 'feat/uninit-sub');
         assert.ok(uninitEntry);
         assert.equal(uninitEntry.clean, false);
+        assert.equal(uninitEntry.hasSubmodules, true);
         assert.equal(uninitEntry.eligibleForDeletion, false);
       } finally {
         fs.rmSync(uninitWt, { recursive: true, force: true });
+        fs.rmSync(parenWt, { recursive: true, force: true });
       }
     } finally {
       fs.rmSync(subRepo, { recursive: true, force: true });

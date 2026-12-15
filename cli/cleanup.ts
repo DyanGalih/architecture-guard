@@ -24,6 +24,7 @@ export type WorktreeInventoryEntry = {
   isCurrent: boolean;
   prunable: boolean;
   locked: boolean;
+  hasSubmodules: boolean;
   protected: boolean;
   clean: boolean;
   merged: boolean;
@@ -115,29 +116,40 @@ function isWorktreeRoot(wtPath: string): boolean {
   }
 }
 
-function hasDirtySubmodule(wtPath: string): boolean {
-  const result = spawnSync('git', ['-C', wtPath, 'submodule', 'status', '--recursive'], {
+function submodulePaths(wtPath: string): string[] {
+  const result = spawnSync('git', ['-C', wtPath, 'ls-files', '--stage', '-z'], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  if (result.status !== 0 || !result.stdout.trim()) return false;
-  for (const line of result.stdout.split('\n')) {
-    if (!line) continue;
-    if (line.startsWith('+') || line.startsWith('U')) return true;
-    const match = line.match(/^[- +U]\S+\s+(.+?)(?:\s+\(.+\))?$/);
-    const subPath = match?.[1]?.trim();
-    if (!subPath) return true;
+  if (result.status !== 0 || !result.stdout) return [];
+  const paths: string[] = [];
+  for (const record of result.stdout.split('\0')) {
+    if (!record.startsWith('160000 ')) continue;
+    const tab = record.indexOf('\t');
+    if (tab !== -1) paths.push(record.slice(tab + 1));
+  }
+  return paths;
+}
+
+function hasDirtySubmodule(wtPath: string, subPaths: string[]): boolean {
+  if (subPaths.length === 0) return false;
+  const status = spawnSync('git', ['-C', wtPath, 'submodule', 'status', '--recursive'], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (status.status === 0 && status.stdout) {
+    for (const line of status.stdout.split('\n')) {
+      if (line.startsWith('+') || line.startsWith('U')) return true;
+    }
+  }
+  for (const subPath of subPaths) {
     const subDir = path.join(wtPath, subPath);
-    if (line.startsWith('-')) {
-      try {
-        if (fs.existsSync(subDir) && fs.readdirSync(subDir).length > 0) return true;
-      } catch {
+    try {
+      if (fs.existsSync(path.join(subDir, '.git'))) {
+        if (isDirty(subDir)) return true;
+      } else if (fs.existsSync(subDir) && fs.readdirSync(subDir).length > 0) {
         return true;
       }
-      continue;
-    }
-    try {
-      if (isDirty(subDir)) return true;
     } catch {
       return true;
     }
@@ -361,6 +373,7 @@ function worktreeReason(entry: Omit<WorktreeInventoryEntry, 'reason'>, base: str
   if (entry.locked) return 'worktree is locked';
   if (entry.protected) return `protected branch (${entry.branch})`;
   if (!entry.clean) return 'dirty working tree (uncommitted, untracked, or ignored files)';
+  if (entry.hasSubmodules) return 'worktree contains submodules';
   if (!entry.branch) return 'detached HEAD';
   if (!base) return 'base branch not found for merge verification';
   if (!entry.merged) return `not merged into ${base}`;
@@ -384,16 +397,19 @@ function inventoryWorktrees(options: CleanupOptions, cwd: string): CleanupResult
       const prunable = entry.prunable || !dirExists || !isWorktreeRoot(wtPath);
       const locked = entry.locked;
       const isProtected = entry.branch !== null && (PROTECTED_BRANCHES.has(entry.branch) || (base !== null && entry.branch === base));
-      const clean = !prunable && !isDirty(wtPath) && !hasDirtySubmodule(wtPath);
+      const subPaths = prunable ? [] : submodulePaths(wtPath);
+      const hasSubmodules = subPaths.length > 0;
+      const clean = !prunable && !isDirty(wtPath) && !hasDirtySubmodule(wtPath, subPaths);
       const merged = entry.branch !== null && base !== null && entry.branch !== base
         && ancestor(root, `refs/heads/${entry.branch}`, `refs/heads/${base}`);
-      const eligibleForDeletion = !isCurrent && !prunable && !locked && !isProtected && clean && merged;
+      const eligibleForDeletion = !isCurrent && !prunable && !locked && !hasSubmodules && !isProtected && clean && merged;
       const baseEntry = {
         path: wtPath,
         branch: entry.branch,
         isCurrent,
         prunable,
         locked,
+        hasSubmodules,
         protected: isProtected,
         clean,
         merged,
