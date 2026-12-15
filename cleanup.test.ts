@@ -414,3 +414,261 @@ test('reports partial cleanup and preserves queue history when archive fails', (
     cleanupRoot(root);
   }
 });
+
+test('inventories all registered worktrees and marks only clean merged ones eligible for deletion', () => {
+  const { root, worktree: mergedWt } = mergeableWorktree();
+  const dirtyWt = `${root}-dirty`;
+  const unmergedWt = `${root}-unmerged`;
+  const prunableWt = `${root}-prunable`;
+  try {
+    git(root, 'worktree', 'add', '-b', 'feat/dirty-merged', dirtyWt);
+    fs.writeFileSync(path.join(dirtyWt, '.gitignore'), '.env\n');
+    git(dirtyWt, 'add', '.gitignore');
+    git(dirtyWt, 'commit', '-m', 'ignore env');
+    git(root, 'merge', '--ff-only', 'feat/dirty-merged');
+    fs.writeFileSync(path.join(dirtyWt, '.env'), 'SECRET=1\n');
+
+    git(root, 'worktree', 'add', '-b', 'feat/unmerged', unmergedWt);
+    fs.writeFileSync(path.join(unmergedWt, 'wip.txt'), 'wip\n');
+    git(unmergedWt, 'add', 'wip.txt');
+    git(unmergedWt, 'commit', '-m', 'wip');
+
+    git(root, 'worktree', 'add', '-b', 'feat/prunable', prunableWt);
+    fs.rmSync(prunableWt, { recursive: true, force: true });
+
+    const result = cleanup({ target: root, inventory: true });
+    assert.equal(result.status, 'success');
+    assert.equal(result.mode, 'inventory');
+    assert.equal(result.inventory?.length, 1);
+
+    const entries = result.inventory![0].worktrees;
+    const byBranch = new Map(entries.map(entry => [entry.branch, entry]));
+    const mainEntry = entries.find(entry => entry.isCurrent);
+    assert.ok(mainEntry);
+    assert.equal(mainEntry.protected, true);
+    assert.equal(mainEntry.eligibleForDeletion, false);
+
+    const mergedEntry = byBranch.get('feat/merged');
+    assert.ok(mergedEntry);
+    assert.equal(mergedEntry.clean, true);
+    assert.equal(mergedEntry.merged, true);
+    assert.equal(mergedEntry.eligibleForDeletion, true);
+
+    const dirtyEntry = byBranch.get('feat/dirty-merged');
+    assert.ok(dirtyEntry);
+    assert.equal(dirtyEntry.clean, false);
+    assert.equal(dirtyEntry.merged, true);
+    assert.equal(dirtyEntry.eligibleForDeletion, false);
+
+    const unmergedEntry = byBranch.get('feat/unmerged');
+    assert.ok(unmergedEntry);
+    assert.equal(unmergedEntry.clean, true);
+    assert.equal(unmergedEntry.merged, false);
+    assert.equal(unmergedEntry.eligibleForDeletion, false);
+
+    const prunableEntry = byBranch.get('feat/prunable');
+    assert.ok(prunableEntry);
+    assert.equal(prunableEntry.prunable, true);
+    assert.equal(prunableEntry.eligibleForDeletion, false);
+  } finally {
+    cleanupRoot(root);
+    fs.rmSync(dirtyWt, { recursive: true, force: true });
+    fs.rmSync(unmergedWt, { recursive: true, force: true });
+    fs.rmSync(prunableWt, { recursive: true, force: true });
+  }
+});
+
+test('inventories workspace and configured repositories automatically when target is omitted', () => {
+  const workspace = repo('ag-ws-');
+  const appRepo = path.join(workspace, 'src');
+  const appWt = `${workspace}-app-wt`;
+  try {
+    fs.mkdirSync(path.join(workspace, '.architecture-guard'), { recursive: true });
+    fs.writeFileSync(path.join(workspace, '.architecture-guard', 'config.yml'), stringify({
+      adapter: 'openspec',
+      repositories: [{ name: 'app', path: 'src', roles: ['code'] }],
+    }));
+
+    fs.mkdirSync(appRepo, { recursive: true });
+    git(appRepo, 'init', '-b', 'main');
+    git(appRepo, 'config', 'user.email', 'test@example.com');
+    git(appRepo, 'config', 'user.name', 'Test User');
+    fs.writeFileSync(path.join(appRepo, 'index.ts'), 'export {};\n');
+    git(appRepo, 'add', 'index.ts');
+    git(appRepo, 'commit', '-m', 'init app');
+
+    git(appRepo, 'worktree', 'add', '-b', 'feat/app-done', appWt);
+    fs.writeFileSync(path.join(appWt, 'done.ts'), 'export const done = true;\n');
+    git(appWt, 'add', 'done.ts');
+    git(appWt, 'commit', '-m', 'done');
+    git(appRepo, 'merge', '--ff-only', 'feat/app-done');
+
+    const result = cleanup({ inventory: true }, workspace);
+    assert.equal(result.status, 'success');
+    assert.equal(result.inventory?.length, 2);
+    const appInventory = result.inventory!.find(item => item.repository === 'app');
+    assert.ok(appInventory);
+    const eligible = appInventory.worktrees.filter(wt => wt.eligibleForDeletion);
+    assert.equal(eligible.length, 1);
+    assert.equal(eligible[0].branch, 'feat/app-done');
+  } finally {
+    fs.rmSync(workspace, { recursive: true, force: true });
+    fs.rmSync(appWt, { recursive: true, force: true });
+  }
+});
+
+test('inventory qualifies refs/heads, excludes locked/prunable-recreated/primary checkouts', () => {
+  const { root, worktree: mergedWt } = mergeableWorktree();
+  const tagCollisionWt = `${root}-tag-collision`;
+  const lockedWt = `${root}-locked`;
+  const recreatedWt = `${root}-recreated`;
+  try {
+    // 1. Tag with same name as unmerged branch at main
+    git(root, 'worktree', 'add', '-b', 'feat/tag-collision', tagCollisionWt);
+    fs.writeFileSync(path.join(tagCollisionWt, 'unmerged.txt'), 'unmerged\n');
+    git(tagCollisionWt, 'add', 'unmerged.txt');
+    git(tagCollisionWt, 'commit', '-m', 'unmerged commit');
+    git(root, 'tag', 'feat/tag-collision', 'main');
+
+    // 2. Clean merged locked worktree
+    git(root, 'worktree', 'add', '-b', 'feat/locked', lockedWt);
+    fs.writeFileSync(path.join(lockedWt, 'locked.txt'), 'locked\n');
+    git(lockedWt, 'add', 'locked.txt');
+    git(lockedWt, 'commit', '-m', 'locked commit');
+    git(root, 'merge', '--ff-only', 'feat/locked');
+    git(root, 'worktree', 'lock', lockedWt);
+
+    // 3. Prunable worktree whose directory was recreated empty
+    git(root, 'worktree', 'add', '-b', 'feat/recreated', recreatedWt);
+    fs.rmSync(recreatedWt, { recursive: true, force: true });
+    fs.mkdirSync(recreatedWt, { recursive: true });
+
+    // 4. Invoke from linked worktree as target: primary checkout must still stay ineligible
+    const result = cleanup({ target: mergedWt, inventory: true });
+    assert.equal(result.status, 'success');
+    const entries = result.inventory![0].worktrees;
+    const byBranch = new Map(entries.map(entry => [entry.branch, entry]));
+
+    const primaryEntry = byBranch.get('main');
+    assert.ok(primaryEntry);
+    assert.equal(primaryEntry.isCurrent, true);
+    assert.equal(primaryEntry.eligibleForDeletion, false);
+
+    const tagEntry = byBranch.get('feat/tag-collision');
+    assert.ok(tagEntry);
+    assert.equal(tagEntry.merged, false);
+    assert.equal(tagEntry.eligibleForDeletion, false);
+
+    const lockedEntry = byBranch.get('feat/locked');
+    assert.ok(lockedEntry);
+    assert.equal(lockedEntry.locked, true);
+    assert.equal(lockedEntry.eligibleForDeletion, false);
+
+    const recreatedEntry = byBranch.get('feat/recreated');
+    assert.ok(recreatedEntry);
+    assert.equal(recreatedEntry.prunable, true);
+    assert.equal(recreatedEntry.eligibleForDeletion, false);
+
+    // 5. Invoke from linked worktree while targeting primary checkout: invoking worktree must stay ineligible
+    const fromLinked = cleanup({ target: root, inventory: true }, mergedWt);
+    assert.equal(fromLinked.status, 'success');
+    const linkedEntry = fromLinked.inventory![0].worktrees.find(entry => entry.branch === 'feat/merged');
+    assert.ok(linkedEntry);
+    assert.equal(linkedEntry.isCurrent, true);
+    assert.equal(linkedEntry.eligibleForDeletion, false);
+
+    // 6. Submodule checked out at a different commit with ignore=all must still be marked dirty
+    const subRepo = repo('ag-sub-');
+    const subWt = `${root}-sub-wt`;
+    try {
+      fs.writeFileSync(path.join(subRepo, 'sub.txt'), 'v2\n');
+      git(subRepo, 'add', 'sub.txt');
+      git(subRepo, 'commit', '-m', 'sub v2');
+
+      git(root, 'worktree', 'add', '-b', 'feat/sub-mismatch', subWt);
+      git(subWt, '-c', 'protocol.file.allow=always', 'submodule', 'add', subRepo, 'sub');
+      git(subWt, 'config', 'submodule.sub.ignore', 'all');
+      git(subWt, 'commit', '-m', 'add submodule');
+      git(root, 'merge', '--ff-only', 'feat/sub-mismatch');
+
+      git(path.join(subWt, 'sub'), 'checkout', 'HEAD~1');
+      const subResult = cleanup({ target: root, inventory: true });
+      assert.equal(subResult.status, 'success');
+      const subEntry = subResult.inventory![0].worktrees.find(entry => entry.branch === 'feat/sub-mismatch');
+      assert.ok(subEntry);
+      assert.equal(subEntry.clean, false);
+      assert.equal(subEntry.eligibleForDeletion, false);
+
+      // 7. Uninitialized submodule directory with parenthesized suffix and local files must be marked dirty,
+      // and clean merged worktrees containing submodules must stay ineligible for deletion
+      const uninitWt = `${root}-uninit-sub-wt`;
+      const parenWt = `${root}-paren-sub-wt`;
+      try {
+        git(root, 'worktree', 'add', '-b', 'feat/paren-sub', parenWt);
+        git(parenWt, '-c', 'protocol.file.allow=always', 'submodule', 'add', subRepo, 'sub (legacy)');
+        git(parenWt, 'commit', '-m', 'add parenthesized submodule');
+        git(root, 'merge', '--ff-only', 'feat/paren-sub');
+
+        const cleanSubResult = cleanup({ target: root, inventory: true });
+        const cleanSubEntry = cleanSubResult.inventory![0].worktrees.find(entry => entry.branch === 'feat/paren-sub');
+        assert.ok(cleanSubEntry);
+        assert.equal(cleanSubEntry.clean, true);
+        assert.equal(cleanSubEntry.hasSubmodules, true);
+        assert.equal(cleanSubEntry.eligibleForDeletion, false);
+
+        git(root, 'worktree', 'add', '-b', 'feat/uninit-sub', uninitWt, 'feat/paren-sub');
+        fs.mkdirSync(path.join(uninitWt, 'sub (legacy)'), { recursive: true });
+        fs.writeFileSync(path.join(uninitWt, 'sub (legacy)', '.env'), 'SECRET=1\n');
+        const uninitResult = cleanup({ target: root, inventory: true });
+        assert.equal(uninitResult.status, 'success');
+        const uninitEntry = uninitResult.inventory![0].worktrees.find(entry => entry.branch === 'feat/uninit-sub');
+        assert.ok(uninitEntry);
+        assert.equal(uninitEntry.clean, false);
+        assert.equal(uninitEntry.hasSubmodules, true);
+        assert.equal(uninitEntry.eligibleForDeletion, false);
+
+        // 8. Nested (grandchild) initialized submodule with ignored .env must be marked dirty
+        const grandParentRepo = repo('ag-grandparent-sub-');
+        const nestedWt = `${root}-nested-sub-wt`;
+        try {
+          git(grandParentRepo, '-c', 'protocol.file.allow=always', 'submodule', 'add', subRepo, 'leaf');
+          git(grandParentRepo, 'commit', '-m', 'add leaf submodule');
+          git(root, 'worktree', 'add', '-b', 'feat/nested-sub', nestedWt);
+          git(nestedWt, '-c', 'protocol.file.allow=always', 'submodule', 'add', grandParentRepo, 'mid');
+          git(nestedWt, '-c', 'protocol.file.allow=always', 'submodule', 'update', '--init', '--recursive');
+          git(nestedWt, 'commit', '-m', 'add nested submodule');
+          git(root, 'merge', '--ff-only', 'feat/nested-sub');
+          fs.writeFileSync(path.join(nestedWt, 'mid', 'leaf', '.gitignore'), '.env\n');
+          git(path.join(nestedWt, 'mid', 'leaf'), 'add', '.gitignore');
+          fs.writeFileSync(path.join(nestedWt, 'mid', 'leaf', '.env'), 'SECRET=1\n');
+
+          const nestedResult = cleanup({ target: root, inventory: true });
+          const nestedEntry = nestedResult.inventory![0].worktrees.find(entry => entry.branch === 'feat/nested-sub');
+          assert.ok(nestedEntry);
+          assert.equal(nestedEntry.clean, false);
+          assert.equal(nestedEntry.hasSubmodules, true);
+          assert.equal(nestedEntry.eligibleForDeletion, false);
+        } finally {
+          fs.rmSync(grandParentRepo, { recursive: true, force: true });
+          fs.rmSync(nestedWt, { recursive: true, force: true });
+        }
+      } finally {
+        fs.rmSync(uninitWt, { recursive: true, force: true });
+        fs.rmSync(parenWt, { recursive: true, force: true });
+      }
+    } finally {
+      fs.rmSync(subRepo, { recursive: true, force: true });
+      fs.rmSync(subWt, { recursive: true, force: true });
+    }
+  } finally {
+    try {
+      git(root, 'worktree', 'unlock', lockedWt);
+    } catch {
+      // ignore if already unlocked
+    }
+    cleanupRoot(root);
+    fs.rmSync(tagCollisionWt, { recursive: true, force: true });
+    fs.rmSync(lockedWt, { recursive: true, force: true });
+    fs.rmSync(recreatedWt, { recursive: true, force: true });
+  }
+});

@@ -2,11 +2,12 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { archiveGroups, queueRoot } from './queue';
-import { gitToplevel, insideWorkspace, locateWorkspace } from './repositories';
+import { configuredRepositories, gitToplevel, insideWorkspace, isGitRepository, locateWorkspace } from './repositories';
 
 export type CleanupOptions = {
   target?: string;
   worktree?: string;
+  inventory?: boolean;
   base?: string;
   remote?: string;
   featureRef?: string;
@@ -17,20 +18,42 @@ export type CleanupOptions = {
   json?: boolean;
 };
 
+export type WorktreeInventoryEntry = {
+  path: string;
+  branch: string | null;
+  isCurrent: boolean;
+  prunable: boolean;
+  locked: boolean;
+  hasSubmodules: boolean;
+  protected: boolean;
+  clean: boolean;
+  merged: boolean;
+  eligibleForDeletion: boolean;
+  reason: string;
+};
+
+export type RepositoryWorktreeInventory = {
+  repository: string;
+  root: string;
+  base: string | null;
+  worktrees: WorktreeInventoryEntry[];
+};
+
 export type CleanupResult = {
   status: 'success' | 'partial' | 'error';
-  mode: 'worktree' | 'direct' | 'unknown';
+  mode: 'worktree' | 'direct' | 'inventory' | 'unknown';
   dryRun: boolean;
   target: string | null;
   branch?: string;
   worktree?: string;
   base?: string;
   evidence?: 'ancestor' | 'explicit-confirmation';
+  inventory?: RepositoryWorktreeInventory[];
   archive?: ReturnType<typeof archiveGroups>;
   message: string;
 };
 
-type Worktree = { path: string; branch: string | null };
+type Worktree = { path: string; branch: string | null; prunable: boolean; locked: boolean; isPrimary: boolean };
 
 function git(root: string, args: string[]): string {
   try {
@@ -82,7 +105,61 @@ function repositoryFor(cwd: string, target: string | undefined): string {
 }
 
 function isDirty(root: string): boolean {
-  return git(root, ['status', '--porcelain=v1', '--untracked-files=all', '--ignored']).length > 0;
+  return git(root, ['status', '--porcelain=v1', '--untracked-files=all', '--ignored', '--ignore-submodules=none']).length > 0;
+}
+
+function isWorktreeRoot(wtPath: string): boolean {
+  try {
+    return realPath(gitToplevel(wtPath)) === wtPath;
+  } catch {
+    return false;
+  }
+}
+
+function submodulePaths(wtPath: string): string[] | null {
+  const result = spawnSync('git', ['-C', wtPath, 'ls-files', '--stage', '-z'], {
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (result.status !== 0) return null;
+  if (!result.stdout) return [];
+  const paths: string[] = [];
+  for (const record of result.stdout.split('\0')) {
+    if (!record.startsWith('160000 ')) continue;
+    const tab = record.indexOf('\t');
+    if (tab !== -1) paths.push(record.slice(tab + 1));
+  }
+  return paths;
+}
+
+function hasDirtySubmodule(wtPath: string, subPaths: string[] | null): boolean {
+  if (subPaths === null) return true;
+  if (subPaths.length === 0) return false;
+  const status = spawnSync('git', ['-C', wtPath, 'submodule', 'status', '--recursive'], {
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (status.status !== 0) return true;
+  if (status.stdout) {
+    for (const line of status.stdout.split('\n')) {
+      if (line.startsWith('+') || line.startsWith('U')) return true;
+    }
+  }
+  for (const subPath of subPaths) {
+    const subDir = path.join(wtPath, subPath);
+    try {
+      if (fs.existsSync(path.join(subDir, '.git'))) {
+        if (isDirty(subDir) || hasDirtySubmodule(subDir, submodulePaths(subDir))) return true;
+      } else if (fs.existsSync(subDir) && fs.readdirSync(subDir).length > 0) {
+        return true;
+      }
+    } catch {
+      return true;
+    }
+  }
+  return false;
 }
 
 function worktrees(root: string): Worktree[] {
@@ -92,9 +169,19 @@ function worktrees(root: string): Worktree[] {
   for (const line of output.split('\n')) {
     if (line.startsWith('worktree ')) {
       if (current) result.push(current);
-      current = { path: line.slice('worktree '.length), branch: null };
+      current = {
+        path: line.slice('worktree '.length),
+        branch: null,
+        prunable: false,
+        locked: false,
+        isPrimary: result.length === 0,
+      };
     } else if (current && line.startsWith('branch refs/heads/')) {
       current.branch = line.slice('branch refs/heads/'.length);
+    } else if (current && (line === 'prunable' || line.startsWith('prunable '))) {
+      current.prunable = true;
+    } else if (current && (line === 'locked' || line.startsWith('locked '))) {
+      current.locked = true;
     }
   }
   if (current) result.push(current);
@@ -236,8 +323,124 @@ function directCleanup(options: CleanupOptions, cwd: string): CleanupResult {
   }
 }
 
+const PROTECTED_BRANCHES = new Set(['main', 'master', 'dev', 'develop', 'development', 'staging']);
+
+function hasLocalBranch(root: string, branch: string): boolean {
+  const result = spawnSync('git', ['-C', root, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'ignore', 'ignore'],
+  });
+  return result.status === 0;
+}
+
+function resolveInventoryBase(root: string, explicitBase?: string): string | null {
+  if (explicitBase) {
+    const base = assertRef(explicitBase, 'base branch');
+    if (!hasLocalBranch(root, base)) {
+      throw new Error(`Base branch ${base} not found in ${root}`);
+    }
+    return base;
+  }
+  for (const candidate of ['main', 'master']) {
+    if (hasLocalBranch(root, candidate)) return candidate;
+  }
+  return null;
+}
+
+function inventoryRepositories(cwd: string, target?: string): Array<{ name: string; root: string }> {
+  if (target) {
+    const root = realPath(repositoryFor(cwd, target));
+    return [{ name: path.basename(root), root }];
+  }
+  const { workspace } = locateWorkspace(cwd);
+  const seen = new Set<string>();
+  const repos: Array<{ name: string; root: string }> = [];
+  const addRepo = (name: string, dir: string) => {
+    const resolved = realPath(dir);
+    if (seen.has(resolved) || !isGitRepository(resolved)) return;
+    seen.add(resolved);
+    repos.push({ name, root: resolved });
+  };
+  addRepo('workspace', workspace);
+  for (const repo of configuredRepositories(workspace)) {
+    addRepo(repo.name, repo.absolutePath);
+  }
+  if (repos.length === 0) {
+    const root = realPath(repositoryFor(cwd, undefined));
+    repos.push({ name: path.basename(root), root });
+  }
+  return repos;
+}
+
+function worktreeReason(entry: Omit<WorktreeInventoryEntry, 'reason'>, base: string | null): string {
+  if (entry.isCurrent) return 'current or primary repository checkout';
+  if (entry.prunable) return 'worktree directory is missing or prunable';
+  if (entry.locked) return 'worktree is locked';
+  if (entry.protected) return `protected branch (${entry.branch})`;
+  if (!entry.clean) return 'dirty working tree (uncommitted, untracked, or ignored files)';
+  if (entry.hasSubmodules) return 'worktree contains submodules';
+  if (!entry.branch) return 'detached HEAD';
+  if (!base) return 'base branch not found for merge verification';
+  if (!entry.merged) return `not merged into ${base}`;
+  return `clean and merged into ${base}`;
+}
+
+function inventoryWorktrees(options: CleanupOptions, cwd: string): CleanupResult {
+  const repos = inventoryRepositories(cwd, options.target);
+  let invokingRoot: string | null = null;
+  try {
+    invokingRoot = realPath(gitToplevel(cwd));
+  } catch {
+    invokingRoot = null;
+  }
+  const inventory: RepositoryWorktreeInventory[] = repos.map(({ name, root }) => {
+    const base = resolveInventoryBase(root, options.base);
+    const entries = worktrees(root).map((entry): WorktreeInventoryEntry => {
+      const wtPath = realPath(entry.path);
+      const isCurrent = wtPath === root || entry.isPrimary || (invokingRoot !== null && wtPath === invokingRoot);
+      const dirExists = fs.existsSync(wtPath) && fs.statSync(wtPath).isDirectory();
+      const prunable = entry.prunable || !dirExists || !isWorktreeRoot(wtPath);
+      const locked = entry.locked;
+      const isProtected = entry.branch !== null && (PROTECTED_BRANCHES.has(entry.branch) || (base !== null && entry.branch === base));
+      const subPaths = prunable ? [] : submodulePaths(wtPath);
+      const hasSubmodules = subPaths === null || subPaths.length > 0;
+      const clean = !prunable && !isDirty(wtPath) && !hasDirtySubmodule(wtPath, subPaths);
+      const merged = entry.branch !== null && base !== null && entry.branch !== base
+        && ancestor(root, `refs/heads/${entry.branch}`, `refs/heads/${base}`);
+      const eligibleForDeletion = !isCurrent && !prunable && !locked && !hasSubmodules && !isProtected && clean && merged;
+      const baseEntry = {
+        path: wtPath,
+        branch: entry.branch,
+        isCurrent,
+        prunable,
+        locked,
+        hasSubmodules,
+        protected: isProtected,
+        clean,
+        merged,
+        eligibleForDeletion,
+      };
+      return { ...baseEntry, reason: worktreeReason(baseEntry, base) };
+    });
+    return { repository: name, root, base, worktrees: entries };
+  });
+
+  const total = inventory.reduce((sum, repo) => sum + repo.worktrees.length, 0);
+  const eligible = inventory.reduce((sum, repo) => sum + repo.worktrees.filter(wt => wt.eligibleForDeletion).length, 0);
+  return {
+    status: 'success',
+    mode: 'inventory',
+    dryRun: true,
+    target: options.target ? path.resolve(cwd, options.target) : null,
+    base: options.base,
+    inventory,
+    message: `Inventoried ${total} worktree(s) across ${inventory.length} repository(ies); ${eligible} clean & merged worktree(s) ready to delete.`,
+  };
+}
+
 export function cleanup(options: CleanupOptions, cwd = process.cwd()): CleanupResult {
   try {
+    if (options.inventory) return inventoryWorktrees(options, cwd);
     if (!options.base) throw new Error('Base branch is required: provide --base <branch>');
     if (options.worktree && options.target && realPath(path.resolve(cwd, options.target)) === realPath(path.resolve(cwd, options.worktree))) {
       throw new Error('Target repository and worktree must be different paths');
@@ -246,7 +449,7 @@ export function cleanup(options: CleanupOptions, cwd = process.cwd()): CleanupRe
   } catch (error) {
     return {
       status: 'error',
-      mode: options.worktree ? 'worktree' : 'direct',
+      mode: options.inventory ? 'inventory' : options.worktree ? 'worktree' : 'direct',
       dryRun: options.dryRun === true,
       target: options.target ? path.resolve(cwd, options.target) : null,
       message: error instanceof Error ? error.message : String(error),
@@ -262,6 +465,15 @@ export function runCleanup(options: CleanupOptions, cwd = process.cwd()): Cleanu
     process.stderr.write(`Cleanup ${result.status}: ${result.message}\n`);
   } else {
     process.stdout.write(`${result.message}\n`);
+    if (result.mode === 'inventory' && result.inventory) {
+      for (const repo of result.inventory) {
+        process.stdout.write(`\n[${repo.repository}] ${repo.root} (base: ${repo.base ?? 'none'})\n`);
+        for (const wt of repo.worktrees) {
+          const tag = wt.eligibleForDeletion ? 'READY TO DELETE' : 'KEEP';
+          process.stdout.write(`  - [${tag}] ${wt.path} (${wt.branch ?? 'detached'}) — ${wt.reason}\n`);
+        }
+      }
+    }
   }
   if (result.status !== 'success') process.exitCode = 1;
   return result;
