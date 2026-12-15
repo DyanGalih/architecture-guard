@@ -1,3 +1,11 @@
+## 3.16.0
+
+- **Active local-first housekeeping** (`#102`): Upgrades `ag-housekeeping` to an
+  active single-pass propose-and-confirm workflow focused on mandatory local
+  cleanup (with explicit merge-ancestry and ignored-file safeguards), concrete
+  remediation suggestions for non-eligible items, and optional opt-in
+  `git origin` / remote cleanup.
+
 ## 3.15.1
 
 - **Global CLI documentation**: Documents global installation and direct
