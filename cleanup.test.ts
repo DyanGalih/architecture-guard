@@ -568,6 +568,14 @@ test('inventory qualifies refs/heads, excludes locked/prunable-recreated/primary
     assert.ok(recreatedEntry);
     assert.equal(recreatedEntry.prunable, true);
     assert.equal(recreatedEntry.eligibleForDeletion, false);
+
+    // 5. Invoke from linked worktree while targeting primary checkout: invoking worktree must stay ineligible
+    const fromLinked = cleanup({ target: root, inventory: true }, mergedWt);
+    assert.equal(fromLinked.status, 'success');
+    const linkedEntry = fromLinked.inventory![0].worktrees.find(entry => entry.branch === 'feat/merged');
+    assert.ok(linkedEntry);
+    assert.equal(linkedEntry.isCurrent, true);
+    assert.equal(linkedEntry.eligibleForDeletion, false);
   } finally {
     try {
       git(root, 'worktree', 'unlock', lockedWt);

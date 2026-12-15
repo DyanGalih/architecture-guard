@@ -359,11 +359,17 @@ function worktreeReason(entry: Omit<WorktreeInventoryEntry, 'reason'>, base: str
 
 function inventoryWorktrees(options: CleanupOptions, cwd: string): CleanupResult {
   const repos = inventoryRepositories(cwd, options.target);
+  let invokingRoot: string | null = null;
+  try {
+    invokingRoot = realPath(gitToplevel(cwd));
+  } catch {
+    invokingRoot = null;
+  }
   const inventory: RepositoryWorktreeInventory[] = repos.map(({ name, root }) => {
     const base = resolveInventoryBase(root, options.base);
     const entries = worktrees(root).map((entry): WorktreeInventoryEntry => {
       const wtPath = realPath(entry.path);
-      const isCurrent = wtPath === root || entry.isPrimary;
+      const isCurrent = wtPath === root || entry.isPrimary || (invokingRoot !== null && wtPath === invokingRoot);
       const dirExists = fs.existsSync(wtPath) && fs.statSync(wtPath).isDirectory();
       const prunable = entry.prunable || !dirExists || !isWorktreeRoot(wtPath);
       const locked = entry.locked;
