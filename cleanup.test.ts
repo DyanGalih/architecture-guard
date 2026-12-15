@@ -576,6 +576,32 @@ test('inventory qualifies refs/heads, excludes locked/prunable-recreated/primary
     assert.ok(linkedEntry);
     assert.equal(linkedEntry.isCurrent, true);
     assert.equal(linkedEntry.eligibleForDeletion, false);
+
+    // 6. Submodule checked out at a different commit with ignore=all must still be marked dirty
+    const subRepo = repo('ag-sub-');
+    const subWt = `${root}-sub-wt`;
+    try {
+      fs.writeFileSync(path.join(subRepo, 'sub.txt'), 'v2\n');
+      git(subRepo, 'add', 'sub.txt');
+      git(subRepo, 'commit', '-m', 'sub v2');
+
+      git(root, 'worktree', 'add', '-b', 'feat/sub-mismatch', subWt);
+      git(subWt, '-c', 'protocol.file.allow=always', 'submodule', 'add', subRepo, 'sub');
+      git(subWt, 'config', 'submodule.sub.ignore', 'all');
+      git(subWt, 'commit', '-m', 'add submodule');
+      git(root, 'merge', '--ff-only', 'feat/sub-mismatch');
+
+      git(path.join(subWt, 'sub'), 'checkout', 'HEAD~1');
+      const subResult = cleanup({ target: root, inventory: true });
+      assert.equal(subResult.status, 'success');
+      const subEntry = subResult.inventory![0].worktrees.find(entry => entry.branch === 'feat/sub-mismatch');
+      assert.ok(subEntry);
+      assert.equal(subEntry.clean, false);
+      assert.equal(subEntry.eligibleForDeletion, false);
+    } finally {
+      fs.rmSync(subRepo, { recursive: true, force: true });
+      fs.rmSync(subWt, { recursive: true, force: true });
+    }
   } finally {
     try {
       git(root, 'worktree', 'unlock', lockedWt);

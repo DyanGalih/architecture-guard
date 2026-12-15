@@ -104,7 +104,7 @@ function repositoryFor(cwd: string, target: string | undefined): string {
 }
 
 function isDirty(root: string): boolean {
-  return git(root, ['status', '--porcelain=v1', '--untracked-files=all', '--ignored']).length > 0;
+  return git(root, ['status', '--porcelain=v1', '--untracked-files=all', '--ignored', '--ignore-submodules=none']).length > 0;
 }
 
 function isWorktreeRoot(wtPath: string): boolean {
@@ -123,6 +123,7 @@ function hasDirtySubmodule(wtPath: string): boolean {
   if (result.status !== 0 || !result.stdout.trim()) return false;
   for (const line of result.stdout.split('\n')) {
     if (!line || line.startsWith('-')) continue;
+    if (line.startsWith('+') || line.startsWith('U')) return true;
     const match = line.match(/^[ +U]\S+\s+(.+?)(?:\s+\(.+\))?$/);
     const subPath = match?.[1]?.trim();
     if (!subPath) return true;
