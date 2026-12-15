@@ -49,6 +49,8 @@ program
   .option('--team-isolation <mode>', 'auto | worktree | shared (default: auto)')
   .option('--autopilot', 'Enable autopilot approval for workflow runs up to PR creation')
   .option('--no-autopilot', 'Disable autopilot approval for workflow runs (default)')
+  .option('--housekeeping-origin', 'Include remote git origin in ag-housekeeping inventory (default: local only)')
+  .option('--no-housekeeping-origin', 'Keep ag-housekeeping local-only and never touch git origin (default)')
   .option('--critique <level>', 'standard | high: how critically each phase reviews the work it receives (default: standard)')
   .option('--ui-template <name>', 'Scaffold frontend layout.md from a ui-template (e.g., ant)')
   .action(async (target, options) => {

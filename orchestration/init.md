@@ -574,6 +574,19 @@ A single run can use High with `--critique high` without changing this setting.
 
 Write the answer as `critique.level` in `.architecture-guard/config.yml`, whatever file the adapter maps for governance configuration, because the CLI reads the level only there. Merge into the existing file and keep its other keys; write `standard` when the user gives no answer. `architecture-guard validate-setup` reports the active level.
 
+### Housekeeping Scope
+
+Ask once, and recommend `Local only`:
+
+```text
+Should ag-housekeeping stay local-only, or also include remote `git origin`?
+
+- Local only (recommended): never touch `git origin` by default; check only local repositories, worktrees, branches, SDD changes, and queue state.
+- Include `git origin`: also inventory remote `git origin` branches and pull requests (still requires separate per-item approval before any remote deletion or PR closure).
+```
+
+Write the answer as `housekeeping.include_origin` (`false` for Local only, `true` for Include `git origin`) in `.architecture-guard/config.yml`. Merge into the existing file and keep its other keys; write `false` when the user gives no answer.
+
 ---
 
 # Architecture-Aware Branching

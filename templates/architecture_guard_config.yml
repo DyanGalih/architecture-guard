@@ -106,3 +106,9 @@ context:
 # requires run-start in-conversation confirmation.
 # approvals:
 #   autopilot: false
+
+# Housekeeping scope. When false (default), ag-housekeeping runs local-only and never touches git origin
+# unless explicitly requested at invocation. When true, ag-housekeeping also inventories remote git origin
+# branches and pull requests, still requiring separate per-item approval before any remote mutation.
+# housekeeping:
+#   include_origin: false
