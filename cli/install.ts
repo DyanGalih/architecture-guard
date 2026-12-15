@@ -316,7 +316,18 @@ interface TeamConfiguration {
   _explicitActivation: boolean;
   _explicitIsolation: boolean;
 }
-function writeInstallerConfig(configPath: string, adapter: string, repositories: unknown = null, agentTeams: TeamConfiguration | null = null, autopilot: boolean | null = null, critiqueLevel: CritiqueLevel | null = null) {
+function setNestedConfigBoolean(doc: any, YAML: any, section: string, key: string, value: boolean) {
+  if (doc.has(section)) {
+    const existing: any = doc.get(section);
+    if (YAML.isMap(existing)) {
+      existing.set(key, value);
+      return;
+    }
+  }
+  doc.set(section, { [key]: value });
+}
+
+function writeInstallerConfig(configPath: string, adapter: string, repositories: unknown = null, agentTeams: TeamConfiguration | null = null, autopilot: boolean | null = null, critiqueLevel: CritiqueLevel | null = null, housekeepingIncludeOrigin: boolean | null = null) {
   const YAML = require('yaml');
   let cleanAgentTeams = null;
   if (agentTeams) {
@@ -330,6 +341,7 @@ function writeInstallerConfig(configPath: string, adapter: string, repositories:
       ...(repositories ? { repositories } : {}),
       ...(cleanAgentTeams ? { agent_teams: cleanAgentTeams } : {}),
       ...(autopilot !== null ? { approvals: { autopilot } } : { approvals: { autopilot: false } }),
+      ...(housekeepingIncludeOrigin !== null ? { housekeeping: { include_origin: housekeepingIncludeOrigin } } : { housekeeping: { include_origin: false } }),
       ...(critiqueLevel ? { critique: { level: critiqueLevel } } : {})
     };
     fs.writeFileSync(configPath, YAML.stringify(initial));
@@ -364,16 +376,10 @@ function writeInstallerConfig(configPath: string, adapter: string, repositories:
     }
   }
   if (autopilot !== null) {
-    if (doc.has('approvals')) {
-      const existingApprovals: any = doc.get('approvals');
-      if (YAML.isMap(existingApprovals)) {
-        existingApprovals.set('autopilot', autopilot);
-      } else {
-        doc.set('approvals', { autopilot });
-      }
-    } else {
-      doc.set('approvals', { autopilot });
-    }
+    setNestedConfigBoolean(doc, YAML, 'approvals', 'autopilot', autopilot);
+  }
+  if (housekeepingIncludeOrigin !== null) {
+    setNestedConfigBoolean(doc, YAML, 'housekeeping', 'include_origin', housekeepingIncludeOrigin);
   }
   if (critiqueLevel) {
     const existingCritique: any = doc.get('critique');
@@ -1449,6 +1455,7 @@ async function finalizeWorkspaceInstall(
   agentTeamsConfig: any,
   autopilotConfig: boolean | null,
   critiqueLevel: CritiqueLevel,
+  housekeepingIncludeOrigin: boolean | null,
   selectedCommands: string[],
   opts: Record<string, any>
 ) {
@@ -1465,7 +1472,7 @@ async function finalizeWorkspaceInstall(
   const adapter = framework === "none" ? "generic" : framework;
   installAdapters(targetDir, opts.overwrite === "skip" || opts.overwrite === "keep-both");
 
-  writeInstallerConfig(path.join(runtimeDir, 'config.yml'), adapter, workspaceRepositories.record, agentTeamsConfig, autopilotConfig, critiqueLevel);
+  writeInstallerConfig(path.join(runtimeDir, 'config.yml'), adapter, workspaceRepositories.record, agentTeamsConfig, autopilotConfig, critiqueLevel, housekeepingIncludeOrigin);
   for (const message of workspaceRepositories.messages) console.log(message);
   fs.writeFileSync(path.join(runtimeDir, 'selected-adapter'), `${adapter}\n`);
   installForges(targetDir, opts.overwrite === "skip" || opts.overwrite === "keep-both");
@@ -1499,46 +1506,69 @@ async function finalizeWorkspaceInstall(
   console.log('Resolution: .architecture-guard/adapters/resolve.md');
 }
 
-async function configureAutopilotApproval(targetDir: string, opts: Record<string, any>): Promise<boolean> {
+async function configureBooleanConfigOption(
+  targetDir: string,
+  section: string,
+  key: string,
+  flagValue: unknown,
+  noFlagValue: unknown,
+  isYes: unknown,
+  promptText: string,
+  choices: [{ name: string; value: string }, { name: string; value: string }],
+): Promise<boolean> {
   const configPath = path.join(targetDir, '.architecture-guard', 'config.yml');
-  let existingAutopilot: boolean | null = null;
+  let existing: boolean | null = null;
   if (fs.existsSync(configPath)) {
     try {
       const YAML = require('yaml');
       const doc = YAML.parse(fs.readFileSync(configPath, 'utf8'));
-      if (doc && doc.approvals && typeof doc.approvals.autopilot === 'boolean') {
-        existingAutopilot = doc.approvals.autopilot;
+      if (doc && doc[section] && typeof doc[section][key] === 'boolean') {
+        existing = doc[section][key];
       }
     } catch {
-      existingAutopilot = null;
+      existing = null;
     }
   }
 
-  // 1. Explicit CLI flags win
-  if (typeof opts.autopilot === 'boolean') {
-    return opts.autopilot;
-  }
-  if (opts.noAutopilot === true) {
-    return false;
-  }
+  if (typeof flagValue === 'boolean') return flagValue;
+  if (noFlagValue === true) return false;
+  if (isYes) return existing !== null ? existing : false;
 
-  // 2. Non-interactive mode
-  if (opts.yes) {
-    if (existingAutopilot !== null) {
-      return existingAutopilot;
-    }
-    return false;
-  }
-
-  // 3. Interactive mode
-  const choices = [
-    { name: 'No (recommended: manual human approval at every gate)', value: 'no' },
-    { name: 'Yes (automated approval for intermediate gates, halts before PR)', value: 'yes' }
-  ];
-  const promptChoices = existingAutopilot === true ? [choices[1], choices[0]] : choices;
-
-  const answer = await ask('Enable autopilot approval for workflow runs (auto-accepts recommendations up to PR)?', promptChoices);
+  const promptChoices = existing === true ? [choices[1], choices[0]] : choices;
+  const answer = await ask(promptText, promptChoices);
   return answer === 'yes';
+}
+
+async function configureAutopilotApproval(targetDir: string, opts: Record<string, any>): Promise<boolean> {
+  return configureBooleanConfigOption(
+    targetDir,
+    'approvals',
+    'autopilot',
+    opts.autopilot,
+    opts.noAutopilot,
+    opts.yes,
+    'Enable autopilot approval for workflow runs (auto-accepts recommendations up to PR)?',
+    [
+      { name: 'No (recommended: manual human approval at every gate)', value: 'no' },
+      { name: 'Yes (automated approval for intermediate gates, halts before PR)', value: 'yes' },
+    ],
+  );
+}
+
+async function configureHousekeepingOrigin(targetDir: string, opts: Record<string, any>): Promise<boolean> {
+  return configureBooleanConfigOption(
+    targetDir,
+    'housekeeping',
+    'include_origin',
+    opts.housekeepingOrigin,
+    opts.noHousekeepingOrigin,
+    opts.yes,
+    'Include remote git origin in ag-housekeeping (default: Local only — never touch git origin)?',
+    [
+      { name: 'Local only (recommended: never touch git origin by default)', value: 'no' },
+      { name: 'Include git origin (also inventory remote branches/PRs; still requires per-item approval)', value: 'yes' },
+    ],
+  );
 }
 
 // The flag wins; `--yes` keeps a configured level or uses standard; otherwise ask once, recommending standard.
@@ -1581,7 +1611,8 @@ async function runInit(targetDir: string, opts: Record<string, any>) {
   const agentTeamsConfig = await configureMultiHostTeamRoles(targetDir, selectedAgents, opts);
   const autopilotConfig = await configureAutopilotApproval(targetDir, opts);
   const critiqueLevel = await configureCritiqueLevel(targetDir, opts);
-  await finalizeWorkspaceInstall(targetDir, selectedAgents, framework, forge, workspaceRepositories, agentTeamsConfig, autopilotConfig, critiqueLevel, selectedCommands, opts);
+  const housekeepingIncludeOrigin = await configureHousekeepingOrigin(targetDir, opts);
+  await finalizeWorkspaceInstall(targetDir, selectedAgents, framework, forge, workspaceRepositories, agentTeamsConfig, autopilotConfig, critiqueLevel, housekeepingIncludeOrigin, selectedCommands, opts);
 }
 
 export async function runInstallCommand(target: any, opts: any) {

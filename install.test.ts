@@ -5710,3 +5710,28 @@ test('ui-template scaffolding rejects symlinked layout destinations', () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('init configures housekeeping.include_origin as local-only (false) by default and honors explicit flags', () => {
+  const YAML = require('yaml');
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-housekeeping-origin-'));
+  try {
+    runArgs(['init', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init'], cwd);
+    const configPath = path.join(cwd, '.architecture-guard/config.yml');
+    const initial = YAML.parse(fs.readFileSync(configPath, 'utf8'));
+    assert.equal(initial.housekeeping?.include_origin, false);
+
+    runArgs(['init', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init', '--housekeeping-origin'], cwd);
+    const optedIn = YAML.parse(fs.readFileSync(configPath, 'utf8'));
+    assert.equal(optedIn.housekeeping?.include_origin, true);
+
+    runArgs(['init', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init'], cwd);
+    const preserved = YAML.parse(fs.readFileSync(configPath, 'utf8'));
+    assert.equal(preserved.housekeeping?.include_origin, true);
+
+    runArgs(['init', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init', '--no-housekeeping-origin'], cwd);
+    const disabled = YAML.parse(fs.readFileSync(configPath, 'utf8'));
+    assert.equal(disabled.housekeeping?.include_origin, false);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
