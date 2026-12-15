@@ -1,0 +1,78 @@
+name: codex-review-gate
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  pull-requests: read
+  checks: read
+
+concurrency:
+  group: codex-review-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  codex-review-gate:
+    name: Check chatgpt-codex-connector
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    timeout-minutes: 15
+
+    steps:
+      - name: Wait for chatgpt-codex-connector and verify no feedback
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          POLL_INTERVAL_SECONDS: '20'
+          TIMEOUT_SECONDS: '600'
+        run: |
+          set -euo pipefail
+
+          deadline=$(( $(date +%s) + TIMEOUT_SECONDS ))
+
+          while true; do
+            matching_checks_json="$(gh api --paginate "repos/${REPO}/commits/${HEAD_SHA}/check-runs" | jq -s '[.[].check_runs[]? | select(.name == "chatgpt-codex-connector" or (.app.slug // "") == "chatgpt-codex-connector")]')"
+            total_checks="$(printf '%s' "$matching_checks_json" | jq 'length')"
+            pending_checks="$(printf '%s' "$matching_checks_json" | jq '[.[] | select(.status != "completed")] | length')"
+            failed_checks="$(printf '%s' "$matching_checks_json" | jq '[.[] | select(.status == "completed" and .conclusion != "success")] | length')"
+
+            review_comments_count="$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/comments" \
+              | jq -s --arg sha "$HEAD_SHA" '(add // []) | [.[] | select(.user.login == "chatgpt-codex-connector[bot]" and .commit_id == $sha)] | length')"
+
+            feedback_reviews_count="$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/reviews" \
+              | jq -s --arg sha "$HEAD_SHA" '(add // []) | [.[] | select(.user.login == "chatgpt-codex-connector[bot]" and .commit_id == $sha and (.state == "CHANGES_REQUESTED" or (.state == "COMMENTED" and ((.body // "") | length > 0))))] | length')"
+
+            codex_state_json="$(gh api --paginate "repos/${REPO}/issues/${PR_NUMBER}/comments" \
+              | jq -s --arg sha "$HEAD_SHA" '(add // []) | [.[] | select(.user.login == "chatgpt-codex-connector[bot]") | .body | capture("<!-- codex-review-state:v1 (?<json>\\{.*?\\}) -->")? | .json | fromjson? | select(.code_review.commit_sha == $sha) | .code_review] | last // {}')"
+            codex_status="$(printf '%s' "$codex_state_json" | jq -r '.status // ""')"
+            codex_has_findings="$(printf '%s' "$codex_state_json" | jq -r '(.has_any_findings == true) or (.has_unresolved_findings == true)')"
+
+            total_feedback=$(( review_comments_count + feedback_reviews_count ))
+
+            if (( total_feedback > 0 )) || [[ "$codex_has_findings" == "true" ]]; then
+              echo "::error::chatgpt-codex-connector[bot] left feedback on commit ${HEAD_SHA} (comments/reviews=${total_feedback}, has_findings=${codex_has_findings})."
+              exit 1
+            fi
+
+            if (( failed_checks > 0 )); then
+              echo "::error::chatgpt-codex-connector check completed with non-success conclusion on commit ${HEAD_SHA}."
+              exit 1
+            fi
+
+            if [[ "$codex_status" == "completed" ]] || (( total_checks > 0 && pending_checks == 0 )); then
+              echo "chatgpt-codex-connector completed with no feedback on commit ${HEAD_SHA}."
+              exit 0
+            fi
+
+            now="$(date +%s)"
+            if (( now >= deadline )); then
+              echo "::error::Timed out after ${TIMEOUT_SECONDS}s waiting for chatgpt-codex-connector to complete on commit ${HEAD_SHA}."
+              exit 1
+            fi
+
+            echo "Waiting for chatgpt-codex-connector (checks=${total_checks}, pending=${pending_checks}, status=${codex_status:-pending})... retrying in ${POLL_INTERVAL_SECONDS}s."
+            sleep "${POLL_INTERVAL_SECONDS}"
+          done
