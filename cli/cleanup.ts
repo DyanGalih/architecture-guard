@@ -2,11 +2,12 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { archiveGroups, queueRoot } from './queue';
-import { gitToplevel, insideWorkspace, locateWorkspace } from './repositories';
+import { configuredRepositories, gitToplevel, insideWorkspace, isGitRepository, locateWorkspace } from './repositories';
 
 export type CleanupOptions = {
   target?: string;
   worktree?: string;
+  inventory?: boolean;
   base?: string;
   remote?: string;
   featureRef?: string;
@@ -17,15 +18,35 @@ export type CleanupOptions = {
   json?: boolean;
 };
 
+export type WorktreeInventoryEntry = {
+  path: string;
+  branch: string | null;
+  isCurrent: boolean;
+  prunable: boolean;
+  protected: boolean;
+  clean: boolean;
+  merged: boolean;
+  eligibleForDeletion: boolean;
+  reason: string;
+};
+
+export type RepositoryWorktreeInventory = {
+  repository: string;
+  root: string;
+  base: string | null;
+  worktrees: WorktreeInventoryEntry[];
+};
+
 export type CleanupResult = {
   status: 'success' | 'partial' | 'error';
-  mode: 'worktree' | 'direct' | 'unknown';
+  mode: 'worktree' | 'direct' | 'inventory' | 'unknown';
   dryRun: boolean;
   target: string | null;
   branch?: string;
   worktree?: string;
   base?: string;
   evidence?: 'ancestor' | 'explicit-confirmation';
+  inventory?: RepositoryWorktreeInventory[];
   archive?: ReturnType<typeof archiveGroups>;
   message: string;
 };
@@ -236,8 +257,109 @@ function directCleanup(options: CleanupOptions, cwd: string): CleanupResult {
   }
 }
 
+const PROTECTED_BRANCHES = new Set(['main', 'master', 'dev', 'develop', 'development', 'staging']);
+
+function hasLocalBranch(root: string, branch: string): boolean {
+  const result = spawnSync('git', ['-C', root, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'ignore', 'ignore'],
+  });
+  return result.status === 0;
+}
+
+function resolveInventoryBase(root: string, explicitBase?: string): string | null {
+  if (explicitBase) {
+    const base = assertRef(explicitBase, 'base branch');
+    if (!hasLocalBranch(root, base)) {
+      throw new Error(`Base branch ${base} not found in ${root}`);
+    }
+    return base;
+  }
+  for (const candidate of ['main', 'master']) {
+    if (hasLocalBranch(root, candidate)) return candidate;
+  }
+  return null;
+}
+
+function inventoryRepositories(cwd: string, target?: string): Array<{ name: string; root: string }> {
+  if (target) {
+    const root = realPath(repositoryFor(cwd, target));
+    return [{ name: path.basename(root), root }];
+  }
+  const { workspace } = locateWorkspace(cwd);
+  const seen = new Set<string>();
+  const repos: Array<{ name: string; root: string }> = [];
+  const addRepo = (name: string, dir: string) => {
+    const resolved = realPath(dir);
+    if (seen.has(resolved) || !isGitRepository(resolved)) return;
+    seen.add(resolved);
+    repos.push({ name, root: resolved });
+  };
+  addRepo('workspace', workspace);
+  for (const repo of configuredRepositories(workspace)) {
+    addRepo(repo.name, repo.absolutePath);
+  }
+  if (repos.length === 0) {
+    const root = realPath(repositoryFor(cwd, undefined));
+    repos.push({ name: path.basename(root), root });
+  }
+  return repos;
+}
+
+function worktreeReason(entry: Omit<WorktreeInventoryEntry, 'reason'>, base: string | null): string {
+  if (entry.isCurrent) return 'current repository checkout';
+  if (entry.prunable) return 'worktree directory is missing (prunable)';
+  if (entry.protected) return `protected branch (${entry.branch})`;
+  if (!entry.clean) return 'dirty working tree (uncommitted, untracked, or ignored files)';
+  if (!entry.branch) return 'detached HEAD';
+  if (!base) return 'base branch not found for merge verification';
+  if (!entry.merged) return `not merged into ${base}`;
+  return `clean and merged into ${base}`;
+}
+
+function inventoryWorktrees(options: CleanupOptions, cwd: string): CleanupResult {
+  const repos = inventoryRepositories(cwd, options.target);
+  const inventory: RepositoryWorktreeInventory[] = repos.map(({ name, root }) => {
+    const base = resolveInventoryBase(root, options.base);
+    const entries = worktrees(root).map((entry): WorktreeInventoryEntry => {
+      const wtPath = realPath(entry.path);
+      const isCurrent = wtPath === root;
+      const prunable = !fs.existsSync(wtPath) || !fs.statSync(wtPath).isDirectory();
+      const isProtected = entry.branch !== null && (PROTECTED_BRANCHES.has(entry.branch) || (base !== null && entry.branch === base));
+      const clean = !prunable && !isDirty(wtPath);
+      const merged = entry.branch !== null && base !== null && entry.branch !== base && ancestor(root, entry.branch, base);
+      const eligibleForDeletion = !isCurrent && !prunable && !isProtected && clean && merged;
+      const baseEntry = {
+        path: wtPath,
+        branch: entry.branch,
+        isCurrent,
+        prunable,
+        protected: isProtected,
+        clean,
+        merged,
+        eligibleForDeletion,
+      };
+      return { ...baseEntry, reason: worktreeReason(baseEntry, base) };
+    });
+    return { repository: name, root, base, worktrees: entries };
+  });
+
+  const total = inventory.reduce((sum, repo) => sum + repo.worktrees.length, 0);
+  const eligible = inventory.reduce((sum, repo) => sum + repo.worktrees.filter(wt => wt.eligibleForDeletion).length, 0);
+  return {
+    status: 'success',
+    mode: 'inventory',
+    dryRun: true,
+    target: options.target ? path.resolve(cwd, options.target) : null,
+    base: options.base,
+    inventory,
+    message: `Inventoried ${total} worktree(s) across ${inventory.length} repository(ies); ${eligible} clean & merged worktree(s) ready to delete.`,
+  };
+}
+
 export function cleanup(options: CleanupOptions, cwd = process.cwd()): CleanupResult {
   try {
+    if (options.inventory) return inventoryWorktrees(options, cwd);
     if (!options.base) throw new Error('Base branch is required: provide --base <branch>');
     if (options.worktree && options.target && realPath(path.resolve(cwd, options.target)) === realPath(path.resolve(cwd, options.worktree))) {
       throw new Error('Target repository and worktree must be different paths');
@@ -246,7 +368,7 @@ export function cleanup(options: CleanupOptions, cwd = process.cwd()): CleanupRe
   } catch (error) {
     return {
       status: 'error',
-      mode: options.worktree ? 'worktree' : 'direct',
+      mode: options.inventory ? 'inventory' : options.worktree ? 'worktree' : 'direct',
       dryRun: options.dryRun === true,
       target: options.target ? path.resolve(cwd, options.target) : null,
       message: error instanceof Error ? error.message : String(error),
@@ -262,6 +384,15 @@ export function runCleanup(options: CleanupOptions, cwd = process.cwd()): Cleanu
     process.stderr.write(`Cleanup ${result.status}: ${result.message}\n`);
   } else {
     process.stdout.write(`${result.message}\n`);
+    if (result.mode === 'inventory' && result.inventory) {
+      for (const repo of result.inventory) {
+        process.stdout.write(`\n[${repo.repository}] ${repo.root} (base: ${repo.base ?? 'none'})\n`);
+        for (const wt of repo.worktrees) {
+          const tag = wt.eligibleForDeletion ? 'READY TO DELETE' : 'KEEP';
+          process.stdout.write(`  - [${tag}] ${wt.path} (${wt.branch ?? 'detached'}) — ${wt.reason}\n`);
+        }
+      }
+    }
   }
   if (result.status !== 'success') process.exitCode = 1;
   return result;

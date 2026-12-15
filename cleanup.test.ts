@@ -414,3 +414,105 @@ test('reports partial cleanup and preserves queue history when archive fails', (
     cleanupRoot(root);
   }
 });
+
+test('inventories all registered worktrees and marks only clean merged ones eligible for deletion', () => {
+  const { root, worktree: mergedWt } = mergeableWorktree();
+  const dirtyWt = `${root}-dirty`;
+  const unmergedWt = `${root}-unmerged`;
+  const prunableWt = `${root}-prunable`;
+  try {
+    git(root, 'worktree', 'add', '-b', 'feat/dirty-merged', dirtyWt);
+    fs.writeFileSync(path.join(dirtyWt, '.gitignore'), '.env\n');
+    git(dirtyWt, 'add', '.gitignore');
+    git(dirtyWt, 'commit', '-m', 'ignore env');
+    git(root, 'merge', '--ff-only', 'feat/dirty-merged');
+    fs.writeFileSync(path.join(dirtyWt, '.env'), 'SECRET=1\n');
+
+    git(root, 'worktree', 'add', '-b', 'feat/unmerged', unmergedWt);
+    fs.writeFileSync(path.join(unmergedWt, 'wip.txt'), 'wip\n');
+    git(unmergedWt, 'add', 'wip.txt');
+    git(unmergedWt, 'commit', '-m', 'wip');
+
+    git(root, 'worktree', 'add', '-b', 'feat/prunable', prunableWt);
+    fs.rmSync(prunableWt, { recursive: true, force: true });
+
+    const result = cleanup({ target: root, inventory: true });
+    assert.equal(result.status, 'success');
+    assert.equal(result.mode, 'inventory');
+    assert.equal(result.inventory?.length, 1);
+
+    const entries = result.inventory![0].worktrees;
+    const byBranch = new Map(entries.map(entry => [entry.branch, entry]));
+    const mainEntry = entries.find(entry => entry.isCurrent);
+    assert.ok(mainEntry);
+    assert.equal(mainEntry.protected, true);
+    assert.equal(mainEntry.eligibleForDeletion, false);
+
+    const mergedEntry = byBranch.get('feat/merged');
+    assert.ok(mergedEntry);
+    assert.equal(mergedEntry.clean, true);
+    assert.equal(mergedEntry.merged, true);
+    assert.equal(mergedEntry.eligibleForDeletion, true);
+
+    const dirtyEntry = byBranch.get('feat/dirty-merged');
+    assert.ok(dirtyEntry);
+    assert.equal(dirtyEntry.clean, false);
+    assert.equal(dirtyEntry.merged, true);
+    assert.equal(dirtyEntry.eligibleForDeletion, false);
+
+    const unmergedEntry = byBranch.get('feat/unmerged');
+    assert.ok(unmergedEntry);
+    assert.equal(unmergedEntry.clean, true);
+    assert.equal(unmergedEntry.merged, false);
+    assert.equal(unmergedEntry.eligibleForDeletion, false);
+
+    const prunableEntry = byBranch.get('feat/prunable');
+    assert.ok(prunableEntry);
+    assert.equal(prunableEntry.prunable, true);
+    assert.equal(prunableEntry.eligibleForDeletion, false);
+  } finally {
+    cleanupRoot(root);
+    fs.rmSync(dirtyWt, { recursive: true, force: true });
+    fs.rmSync(unmergedWt, { recursive: true, force: true });
+    fs.rmSync(prunableWt, { recursive: true, force: true });
+  }
+});
+
+test('inventories workspace and configured repositories automatically when target is omitted', () => {
+  const workspace = repo('ag-ws-');
+  const appRepo = path.join(workspace, 'src');
+  const appWt = `${workspace}-app-wt`;
+  try {
+    fs.mkdirSync(path.join(workspace, '.architecture-guard'), { recursive: true });
+    fs.writeFileSync(path.join(workspace, '.architecture-guard', 'config.yml'), stringify({
+      adapter: 'openspec',
+      repositories: [{ name: 'app', path: 'src', roles: ['code'] }],
+    }));
+
+    fs.mkdirSync(appRepo, { recursive: true });
+    git(appRepo, 'init', '-b', 'main');
+    git(appRepo, 'config', 'user.email', 'test@example.com');
+    git(appRepo, 'config', 'user.name', 'Test User');
+    fs.writeFileSync(path.join(appRepo, 'index.ts'), 'export {};\n');
+    git(appRepo, 'add', 'index.ts');
+    git(appRepo, 'commit', '-m', 'init app');
+
+    git(appRepo, 'worktree', 'add', '-b', 'feat/app-done', appWt);
+    fs.writeFileSync(path.join(appWt, 'done.ts'), 'export const done = true;\n');
+    git(appWt, 'add', 'done.ts');
+    git(appWt, 'commit', '-m', 'done');
+    git(appRepo, 'merge', '--ff-only', 'feat/app-done');
+
+    const result = cleanup({ inventory: true }, workspace);
+    assert.equal(result.status, 'success');
+    assert.equal(result.inventory?.length, 2);
+    const appInventory = result.inventory!.find(item => item.repository === 'app');
+    assert.ok(appInventory);
+    const eligible = appInventory.worktrees.filter(wt => wt.eligibleForDeletion);
+    assert.equal(eligible.length, 1);
+    assert.equal(eligible[0].branch, 'feat/app-done');
+  } finally {
+    fs.rmSync(workspace, { recursive: true, force: true });
+    fs.rmSync(appWt, { recursive: true, force: true });
+  }
+});

@@ -224,6 +224,7 @@ program
   .command('cleanup [target]')
   .description('Safely clean verified merged work or fast-forward a direct base checkout')
   .option('--worktree <path>', 'Registered worktree to remove instead of direct-checkout mode')
+  .option('--inventory', 'Inventory all registered Git worktrees and classify cleanup eligibility')
   .option('--base <branch>', 'Base branch to verify or fast-forward')
   .option('--remote <name>', 'Remote to fetch in direct-checkout mode', 'origin')
   .option('--feature-ref <ref>', 'Feature ref used for merged-ref verification in direct-checkout mode')

@@ -47,7 +47,7 @@ Resolve and apply `repository_context` with `architecture-guard resolve template
 
 ## Local Inventory & Diagnosis (Mandatory)
 
-Run a single-pass read-only local inventory on every run. Read `{adapter_path:project-config}` first, then the applicable architecture, security, and layout constitutions, plus `.architecture-guard/config.yml`. Include:
+Run a single-pass read-only local inventory on every run. Read `{adapter_path:project-config}` first, then the applicable architecture, security, and layout constitutions, plus `.architecture-guard/config.yml`. Always run `architecture-guard cleanup --inventory --json` automatically (without waiting for the user to ask manually) to enumerate and classify all registered Git worktrees across the workspace and configured repositories. Include:
 
 - configured repositories and registered Git worktrees (current, clean, dirty, merged, unmerged, protected, and ambiguous evidence);
 - local branches (merged into base vs unmerged or stale);
@@ -62,10 +62,10 @@ Skip remote `git origin` and GitHub queries by default unless the user explicitl
 Actively turn the local inventory into a concise, prioritized action list instead of a passive dump:
 
 1. **SDD Archive Candidates** (highest priority): Offer a change for archival only when all tasks are complete and `{adapter_command:validate-spec}` passes. For incomplete or failing changes, suggest the exact next step (finish remaining tasks or fix validation errors).
-2. **Local Worktree & Branch Cleanup**: Normal cleanup candidates MUST be non-current, clean (including no ignored files such as `.env`), non-protected, and demonstrably merged into the intended base branch with explicit merge-ancestry evidence (do not treat command eligibility for `git worktree remove` or `git branch -d` alone as proof of merge ancestry).
+2. **Local Worktree & Branch Cleanup**: Every worktree marked `eligibleForDeletion: true` by `architecture-guard cleanup --inventory --json` (non-current, non-prunable, clean including no ignored files such as `.env`, non-protected, and demonstrably merged into the intended base branch with explicit merge-ancestry evidence) MUST be marked **Ready to Delete** and grouped under **Ready to Approve (Local)** so the user can approve deleting all clean, merged worktrees together or individually. Do not treat command eligibility for `git worktree remove` or `git branch -d` alone as proof of merge ancestry.
 3. **Queue & Workspace Cleanup**: Offer archival of eligible finished or confirmed-merged queue groups through the supported queue operation (preserving archived records; never offer removal of archived entries), and offer removal of verified temporary/scratch files only after path-containment validation within the project root.
 
-For every non-eligible item (dirty, unmerged, current, protected, or ambiguous worktrees and branches), **always include a concrete, safe next-step suggestion** (for example: inspect `git status` / `git diff`, commit or `git stash` uncommitted work, inspect unmerged commits with `git log <base>..<branch>`, or switch off the current branch first). Never offer forced removal, `git branch -D`, `git reset`, `checkout`, or broad deletion as a normal housekeeping step.
+For every eligible and non-eligible item (dirty, unmerged, current, protected, or ambiguous worktrees and branches), **never emit open-ended questions**; **always include a concrete, safe suggestion paired with its evidence-based reason** (for example: what uncommitted/ignored files are dirty, how many unmerged commits exist with `git log <base>..<branch>`, or why a worktree is clean and merged into `<base>`). Ask only for explicit approval of the proposed action group(s). Never offer forced removal, `git branch -D`, `git reset`, `checkout`, or broad deletion as a normal housekeeping step.
 
 Keep SDD archival, queue archival, worktree/branch cleanup, and workspace cleanup as separate approval groups, showing the exact repository, path, branch, evidence, and operation before execution.
 
@@ -108,8 +108,8 @@ Return:
 - **SDD & Queue**: [archive candidates, incomplete changes, queue state]
 
 ## Proposed Actions & Suggestions
-- **Ready to Approve (Local)**: [prioritized local groups with exact repo, path, branch, and operation]
-- **Suggested Next Steps (Non-Eligible)**: [concrete safe suggestions for dirty, unmerged, or incomplete items]
+- **Ready to Approve (Local)**: [prioritized local groups with exact repo, path, branch, operation, and evidence-based reason]
+- **Suggested Next Steps (Non-Eligible)**: [concrete safe suggestions with evidence-based reasons for dirty, unmerged, or incomplete items; no open-ended questions]
 - **Optional Remote (`git origin`)**: [Skipped by default (offer opt-in), or remote candidates if requested]
 
 ## Actions
