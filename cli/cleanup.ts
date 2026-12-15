@@ -116,12 +116,14 @@ function isWorktreeRoot(wtPath: string): boolean {
   }
 }
 
-function submodulePaths(wtPath: string): string[] {
+function submodulePaths(wtPath: string): string[] | null {
   const result = spawnSync('git', ['-C', wtPath, 'ls-files', '--stage', '-z'], {
     encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  if (result.status !== 0 || !result.stdout) return [];
+  if (result.status !== 0) return null;
+  if (!result.stdout) return [];
   const paths: string[] = [];
   for (const record of result.stdout.split('\0')) {
     if (!record.startsWith('160000 ')) continue;
@@ -131,13 +133,16 @@ function submodulePaths(wtPath: string): string[] {
   return paths;
 }
 
-function hasDirtySubmodule(wtPath: string, subPaths: string[]): boolean {
+function hasDirtySubmodule(wtPath: string, subPaths: string[] | null): boolean {
+  if (subPaths === null) return true;
   if (subPaths.length === 0) return false;
   const status = spawnSync('git', ['-C', wtPath, 'submodule', 'status', '--recursive'], {
     encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  if (status.status === 0 && status.stdout) {
+  if (status.status !== 0) return true;
+  if (status.stdout) {
     for (const line of status.stdout.split('\n')) {
       if (line.startsWith('+') || line.startsWith('U')) return true;
     }
@@ -146,7 +151,7 @@ function hasDirtySubmodule(wtPath: string, subPaths: string[]): boolean {
     const subDir = path.join(wtPath, subPath);
     try {
       if (fs.existsSync(path.join(subDir, '.git'))) {
-        if (isDirty(subDir)) return true;
+        if (isDirty(subDir) || hasDirtySubmodule(subDir, submodulePaths(subDir))) return true;
       } else if (fs.existsSync(subDir) && fs.readdirSync(subDir).length > 0) {
         return true;
       }
@@ -398,7 +403,7 @@ function inventoryWorktrees(options: CleanupOptions, cwd: string): CleanupResult
       const locked = entry.locked;
       const isProtected = entry.branch !== null && (PROTECTED_BRANCHES.has(entry.branch) || (base !== null && entry.branch === base));
       const subPaths = prunable ? [] : submodulePaths(wtPath);
-      const hasSubmodules = subPaths.length > 0;
+      const hasSubmodules = subPaths === null || subPaths.length > 0;
       const clean = !prunable && !isDirty(wtPath) && !hasDirtySubmodule(wtPath, subPaths);
       const merged = entry.branch !== null && base !== null && entry.branch !== base
         && ancestor(root, `refs/heads/${entry.branch}`, `refs/heads/${base}`);

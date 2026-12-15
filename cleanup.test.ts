@@ -626,6 +626,32 @@ test('inventory qualifies refs/heads, excludes locked/prunable-recreated/primary
         assert.equal(uninitEntry.clean, false);
         assert.equal(uninitEntry.hasSubmodules, true);
         assert.equal(uninitEntry.eligibleForDeletion, false);
+
+        // 8. Nested (grandchild) initialized submodule with ignored .env must be marked dirty
+        const grandParentRepo = repo('ag-grandparent-sub-');
+        const nestedWt = `${root}-nested-sub-wt`;
+        try {
+          git(grandParentRepo, '-c', 'protocol.file.allow=always', 'submodule', 'add', subRepo, 'leaf');
+          git(grandParentRepo, 'commit', '-m', 'add leaf submodule');
+          git(root, 'worktree', 'add', '-b', 'feat/nested-sub', nestedWt);
+          git(nestedWt, '-c', 'protocol.file.allow=always', 'submodule', 'add', grandParentRepo, 'mid');
+          git(nestedWt, '-c', 'protocol.file.allow=always', 'submodule', 'update', '--init', '--recursive');
+          git(nestedWt, 'commit', '-m', 'add nested submodule');
+          git(root, 'merge', '--ff-only', 'feat/nested-sub');
+          fs.writeFileSync(path.join(nestedWt, 'mid', 'leaf', '.gitignore'), '.env\n');
+          git(path.join(nestedWt, 'mid', 'leaf'), 'add', '.gitignore');
+          fs.writeFileSync(path.join(nestedWt, 'mid', 'leaf', '.env'), 'SECRET=1\n');
+
+          const nestedResult = cleanup({ target: root, inventory: true });
+          const nestedEntry = nestedResult.inventory![0].worktrees.find(entry => entry.branch === 'feat/nested-sub');
+          assert.ok(nestedEntry);
+          assert.equal(nestedEntry.clean, false);
+          assert.equal(nestedEntry.hasSubmodules, true);
+          assert.equal(nestedEntry.eligibleForDeletion, false);
+        } finally {
+          fs.rmSync(grandParentRepo, { recursive: true, force: true });
+          fs.rmSync(nestedWt, { recursive: true, force: true });
+        }
       } finally {
         fs.rmSync(uninitWt, { recursive: true, force: true });
         fs.rmSync(parenWt, { recursive: true, force: true });
