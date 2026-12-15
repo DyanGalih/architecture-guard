@@ -122,13 +122,22 @@ function hasDirtySubmodule(wtPath: string): boolean {
   });
   if (result.status !== 0 || !result.stdout.trim()) return false;
   for (const line of result.stdout.split('\n')) {
-    if (!line || line.startsWith('-')) continue;
+    if (!line) continue;
     if (line.startsWith('+') || line.startsWith('U')) return true;
-    const match = line.match(/^[ +U]\S+\s+(.+?)(?:\s+\(.+\))?$/);
+    const match = line.match(/^[- +U]\S+\s+(.+?)(?:\s+\(.+\))?$/);
     const subPath = match?.[1]?.trim();
     if (!subPath) return true;
+    const subDir = path.join(wtPath, subPath);
+    if (line.startsWith('-')) {
+      try {
+        if (fs.existsSync(subDir) && fs.readdirSync(subDir).length > 0) return true;
+      } catch {
+        return true;
+      }
+      continue;
+    }
     try {
-      if (isDirty(path.join(wtPath, subPath))) return true;
+      if (isDirty(subDir)) return true;
     } catch {
       return true;
     }

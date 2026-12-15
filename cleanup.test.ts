@@ -598,6 +598,22 @@ test('inventory qualifies refs/heads, excludes locked/prunable-recreated/primary
       assert.ok(subEntry);
       assert.equal(subEntry.clean, false);
       assert.equal(subEntry.eligibleForDeletion, false);
+
+      // 7. Uninitialized submodule directory with local files (e.g. .env) must be marked dirty
+      const uninitWt = `${root}-uninit-sub-wt`;
+      try {
+        git(root, 'worktree', 'add', '-b', 'feat/uninit-sub', uninitWt, 'feat/sub-mismatch');
+        fs.mkdirSync(path.join(uninitWt, 'sub'), { recursive: true });
+        fs.writeFileSync(path.join(uninitWt, 'sub', '.env'), 'SECRET=1\n');
+        const uninitResult = cleanup({ target: root, inventory: true });
+        assert.equal(uninitResult.status, 'success');
+        const uninitEntry = uninitResult.inventory![0].worktrees.find(entry => entry.branch === 'feat/uninit-sub');
+        assert.ok(uninitEntry);
+        assert.equal(uninitEntry.clean, false);
+        assert.equal(uninitEntry.eligibleForDeletion, false);
+      } finally {
+        fs.rmSync(uninitWt, { recursive: true, force: true });
+      }
     } finally {
       fs.rmSync(subRepo, { recursive: true, force: true });
       fs.rmSync(subWt, { recursive: true, force: true });
