@@ -23,6 +23,7 @@ export type WorktreeInventoryEntry = {
   branch: string | null;
   isCurrent: boolean;
   prunable: boolean;
+  locked: boolean;
   protected: boolean;
   clean: boolean;
   merged: boolean;
@@ -51,7 +52,7 @@ export type CleanupResult = {
   message: string;
 };
 
-type Worktree = { path: string; branch: string | null };
+type Worktree = { path: string; branch: string | null; prunable: boolean; locked: boolean; isPrimary: boolean };
 
 function git(root: string, args: string[]): string {
   try {
@@ -106,6 +107,34 @@ function isDirty(root: string): boolean {
   return git(root, ['status', '--porcelain=v1', '--untracked-files=all', '--ignored']).length > 0;
 }
 
+function isWorktreeRoot(wtPath: string): boolean {
+  try {
+    return realPath(gitToplevel(wtPath)) === wtPath;
+  } catch {
+    return false;
+  }
+}
+
+function hasDirtySubmodule(wtPath: string): boolean {
+  const result = spawnSync('git', ['-C', wtPath, 'submodule', 'status', '--recursive'], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (result.status !== 0 || !result.stdout.trim()) return false;
+  for (const line of result.stdout.split('\n')) {
+    if (!line || line.startsWith('-')) continue;
+    const match = line.match(/^[ +U]\S+\s+(.+?)(?:\s+\(.+\))?$/);
+    const subPath = match?.[1]?.trim();
+    if (!subPath) return true;
+    try {
+      if (isDirty(path.join(wtPath, subPath))) return true;
+    } catch {
+      return true;
+    }
+  }
+  return false;
+}
+
 function worktrees(root: string): Worktree[] {
   const output = git(root, ['worktree', 'list', '--porcelain']);
   const result: Worktree[] = [];
@@ -113,9 +142,19 @@ function worktrees(root: string): Worktree[] {
   for (const line of output.split('\n')) {
     if (line.startsWith('worktree ')) {
       if (current) result.push(current);
-      current = { path: line.slice('worktree '.length), branch: null };
+      current = {
+        path: line.slice('worktree '.length),
+        branch: null,
+        prunable: false,
+        locked: false,
+        isPrimary: result.length === 0,
+      };
     } else if (current && line.startsWith('branch refs/heads/')) {
       current.branch = line.slice('branch refs/heads/'.length);
+    } else if (current && (line === 'prunable' || line.startsWith('prunable '))) {
+      current.prunable = true;
+    } else if (current && (line === 'locked' || line.startsWith('locked '))) {
+      current.locked = true;
     }
   }
   if (current) result.push(current);
@@ -307,8 +346,9 @@ function inventoryRepositories(cwd: string, target?: string): Array<{ name: stri
 }
 
 function worktreeReason(entry: Omit<WorktreeInventoryEntry, 'reason'>, base: string | null): string {
-  if (entry.isCurrent) return 'current repository checkout';
-  if (entry.prunable) return 'worktree directory is missing (prunable)';
+  if (entry.isCurrent) return 'current or primary repository checkout';
+  if (entry.prunable) return 'worktree directory is missing or prunable';
+  if (entry.locked) return 'worktree is locked';
   if (entry.protected) return `protected branch (${entry.branch})`;
   if (!entry.clean) return 'dirty working tree (uncommitted, untracked, or ignored files)';
   if (!entry.branch) return 'detached HEAD';
@@ -323,17 +363,21 @@ function inventoryWorktrees(options: CleanupOptions, cwd: string): CleanupResult
     const base = resolveInventoryBase(root, options.base);
     const entries = worktrees(root).map((entry): WorktreeInventoryEntry => {
       const wtPath = realPath(entry.path);
-      const isCurrent = wtPath === root;
-      const prunable = !fs.existsSync(wtPath) || !fs.statSync(wtPath).isDirectory();
+      const isCurrent = wtPath === root || entry.isPrimary;
+      const dirExists = fs.existsSync(wtPath) && fs.statSync(wtPath).isDirectory();
+      const prunable = entry.prunable || !dirExists || !isWorktreeRoot(wtPath);
+      const locked = entry.locked;
       const isProtected = entry.branch !== null && (PROTECTED_BRANCHES.has(entry.branch) || (base !== null && entry.branch === base));
-      const clean = !prunable && !isDirty(wtPath);
-      const merged = entry.branch !== null && base !== null && entry.branch !== base && ancestor(root, entry.branch, base);
-      const eligibleForDeletion = !isCurrent && !prunable && !isProtected && clean && merged;
+      const clean = !prunable && !isDirty(wtPath) && !hasDirtySubmodule(wtPath);
+      const merged = entry.branch !== null && base !== null && entry.branch !== base
+        && ancestor(root, `refs/heads/${entry.branch}`, `refs/heads/${base}`);
+      const eligibleForDeletion = !isCurrent && !prunable && !locked && !isProtected && clean && merged;
       const baseEntry = {
         path: wtPath,
         branch: entry.branch,
         isCurrent,
         prunable,
+        locked,
         protected: isProtected,
         clean,
         merged,

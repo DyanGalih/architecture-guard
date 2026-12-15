@@ -516,3 +516,67 @@ test('inventories workspace and configured repositories automatically when targe
     fs.rmSync(appWt, { recursive: true, force: true });
   }
 });
+
+test('inventory qualifies refs/heads, excludes locked/prunable-recreated/primary checkouts', () => {
+  const { root, worktree: mergedWt } = mergeableWorktree();
+  const tagCollisionWt = `${root}-tag-collision`;
+  const lockedWt = `${root}-locked`;
+  const recreatedWt = `${root}-recreated`;
+  try {
+    // 1. Tag with same name as unmerged branch at main
+    git(root, 'worktree', 'add', '-b', 'feat/tag-collision', tagCollisionWt);
+    fs.writeFileSync(path.join(tagCollisionWt, 'unmerged.txt'), 'unmerged\n');
+    git(tagCollisionWt, 'add', 'unmerged.txt');
+    git(tagCollisionWt, 'commit', '-m', 'unmerged commit');
+    git(root, 'tag', 'feat/tag-collision', 'main');
+
+    // 2. Clean merged locked worktree
+    git(root, 'worktree', 'add', '-b', 'feat/locked', lockedWt);
+    fs.writeFileSync(path.join(lockedWt, 'locked.txt'), 'locked\n');
+    git(lockedWt, 'add', 'locked.txt');
+    git(lockedWt, 'commit', '-m', 'locked commit');
+    git(root, 'merge', '--ff-only', 'feat/locked');
+    git(root, 'worktree', 'lock', lockedWt);
+
+    // 3. Prunable worktree whose directory was recreated empty
+    git(root, 'worktree', 'add', '-b', 'feat/recreated', recreatedWt);
+    fs.rmSync(recreatedWt, { recursive: true, force: true });
+    fs.mkdirSync(recreatedWt, { recursive: true });
+
+    // 4. Invoke from linked worktree as target: primary checkout must still stay ineligible
+    const result = cleanup({ target: mergedWt, inventory: true });
+    assert.equal(result.status, 'success');
+    const entries = result.inventory![0].worktrees;
+    const byBranch = new Map(entries.map(entry => [entry.branch, entry]));
+
+    const primaryEntry = byBranch.get('main');
+    assert.ok(primaryEntry);
+    assert.equal(primaryEntry.isCurrent, true);
+    assert.equal(primaryEntry.eligibleForDeletion, false);
+
+    const tagEntry = byBranch.get('feat/tag-collision');
+    assert.ok(tagEntry);
+    assert.equal(tagEntry.merged, false);
+    assert.equal(tagEntry.eligibleForDeletion, false);
+
+    const lockedEntry = byBranch.get('feat/locked');
+    assert.ok(lockedEntry);
+    assert.equal(lockedEntry.locked, true);
+    assert.equal(lockedEntry.eligibleForDeletion, false);
+
+    const recreatedEntry = byBranch.get('feat/recreated');
+    assert.ok(recreatedEntry);
+    assert.equal(recreatedEntry.prunable, true);
+    assert.equal(recreatedEntry.eligibleForDeletion, false);
+  } finally {
+    try {
+      git(root, 'worktree', 'unlock', lockedWt);
+    } catch {
+      // ignore if already unlocked
+    }
+    cleanupRoot(root);
+    fs.rmSync(tagCollisionWt, { recursive: true, force: true });
+    fs.rmSync(lockedWt, { recursive: true, force: true });
+    fs.rmSync(recreatedWt, { recursive: true, force: true });
+  }
+});
