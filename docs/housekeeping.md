@@ -1,12 +1,8 @@
 # Housekeeping
 
-Architecture Guard's `ag-housekeeping` capability inventories completed work
-before offering cleanup. On hosts with slash-command support, invoke it as
-`/ag-housekeeping`.
+Architecture Guard's `ag-housekeeping` capability actively diagnoses completed and stale local work, proposes prioritized local cleanup groups for one-step approval, and provides concrete next-step suggestions for items that need manual attention. On hosts with slash-command support, invoke it as `/ag-housekeeping`.
 
-Housekeeping is inventory-first. It reports what is eligible, what is unsafe or
-ambiguous, and which integrations are unavailable before asking you to approve
-any protected action.
+Local housekeeping is mandatory on every run; `git origin` / remote GitHub cleanup is optional and skipped by default unless you request it or opt in after local cleanup.
 
 ## Quick Start
 
@@ -22,18 +18,15 @@ must name its exact item or group.
 
 ## What It Inventories
 
-The inventory is read-only and is limited to:
+The inventory is read-only and focuses on your **local** workspace by default:
 
 - the workspace repository and configured application repositories;
-- registered Git worktrees, including current, clean, dirty, merged, unmerged,
-  protected, and ambiguous states;
+- registered Git worktrees (current, clean, dirty, merged, unmerged, protected, and ambiguous states) and local branches (merged vs unmerged/stale);
 - SDD changes and task completion, including adapter validation results;
 - queue groups and archived queue entries; and
-- GitHub branches and pull requests only when an independent GitHub capability
-  is available.
+- local workspace hygiene (leftover temporary or scratch files).
 
-It also reports skipped checks and unavailable integrations. Missing access is
-not evidence that an item is unused or safe to remove.
+Remote `git origin` and GitHub branches/pull requests are **optional** and skipped by default unless you explicitly ask to include remote cleanup or opt in after local housekeeping. Missing remote access is never treated as evidence that an item is unused or safe to remove.
 
 ## Reading the Summary
 
@@ -41,39 +34,42 @@ Every run returns these sections:
 
 | Section | Meaning |
 | --- | --- |
-| **Inventory** | Repositories, SDD/archive candidates, local cleanup candidates, and GitHub evidence. |
+| **Local Inventory** | Repositories, worktrees, local branches, SDD changes, and queue state. |
+| **Proposed Actions & Suggestions** | Prioritized local cleanup groups ready to approve, concrete suggestions for non-eligible items, and optional `git origin` status. |
 | **Actions** | The exact groups or items approved and the operations that ran. |
 | **Review** | Architecture, Security Review, and repository-hygiene status, including degraded or unavailable checks. |
-| **Recommended Next Step** | Remaining approvals, intentionally untouched operations, and evidence gaps. |
+| **Recommended Next Step** | Prioritized local approvals, optional remote opt-in, and intentionally untouched operations. |
 
-Treat the report as evidence to review, not as permission to act.
+Treat the report as evidence and concrete proposals to approve, not as implicit permission to delete.
 
 ## What Can Be Offered for Cleanup
 
 ### SDD archive
 
 An SDD change is an archive candidate only when all tasks are complete and the
-adapter's validation passes. Incomplete, failed, degraded, or unavailable
-validation remains report-only.
+adapter's validation passes. Incomplete or failing changes are paired with
+actionable suggestions (such as finishing remaining tasks or fixing validation errors).
 
-### Local worktree and workspace cleanup
+### Local worktree and branch cleanup
 
 Normal cleanup candidates must be:
 
 - non-current;
-- clean;
+- clean (including no untracked or ignored files);
 - non-protected; and
-- demonstrably merged.
+- demonstrably merged into the intended base branch with explicit merge-ancestry evidence (do not treat `git worktree remove` or `git branch -d` eligibility alone as proof of merge ancestry).
 
-Dirty, unmerged, current, protected, or ambiguous worktrees are reported but
-are not offered as normal removal candidates. Forced removal, reset, checkout,
-broad deletion, and branch deletion are never implicit housekeeping steps.
+Dirty, unmerged, current, protected, or ambiguous worktrees and branches are
+excluded from normal removal and paired with concrete, safe next-step
+suggestions (such as inspecting `git diff`, committing or stashing WIP, or
+reviewing unmerged commits). Forced removal (`-f`, `git branch -D`), reset,
+checkout, and broad deletion are never implicit housekeeping steps.
 
-### Queue and GitHub actions
+### Optional `git origin` and GitHub actions
 
-Queue archival, remote branch deletion, and pull-request closure remain separate
-approval groups. GitHub actions require an available GitHub capability and
-per-item approval; unavailable access is reported, never treated as approval.
+Remote `git origin` branch deletion and pull-request closure are **optional** and
+skipped unless requested. When opted in and GitHub access is available, remote
+actions require separate per-item approval.
 
 ## Approval and Safety Model
 
