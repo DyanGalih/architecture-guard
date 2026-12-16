@@ -81,15 +81,32 @@ Use the host command's native argument text as an optional explicit feature or a
 
 - **Standalone mode**: when no caller supplies an active change and approved scope, establish the change scope and load the specification, plan, and tasks as described below.
 - **Workflow-bound mode**: when a calling workflow supplies the active change, specification, tasks, owning repository, and approved scope, reuse those inputs directly. Do not establish a second change scope, restart discovery, or ask the caller to repeat already approved decisions.
-- Select the **`ci` profile** when the host CI signal is present (for example, `CI=true`) and select the **`local` profile** otherwise. Record the selected profile and its source as an assumption in the summary.
+- Select the **`ci` profile** when the host CI signal is present and the **`local` profile** otherwise. A CI signal is the union of the indicators the runner provides — `CI`, `CONTINUOUS_INTEGRATION`, `BUILD_NUMBER`, `GITHUB_ACTIONS`, and the host's own equivalent — not one variable. Record the selected profile and its source as an assumption in the summary. Demo evidence is refused under `ci` by two guards: the generated demo configuration refuses to run when a CI signal is present, and the demo helper aborts when a CI signal and a demo request are both set. A non-interactive run with no recognized indicator stays off unless a person confirms locally at an interactive prompt; an environment variable, a caller-supplied scope, or the run plan is not that confirmation.
 - An explicit `profile=ci` or `profile=local` override is allowed. Do not ask an open profile-selection question; ask only when an explicit override conflicts with project policy.
 - The `ci` profile runs deterministic acceptance-critical scenarios only. The `local` profile keeps exploratory, bug-finding, and performance scenarios available without silently hiding them from the plan.
-- For every selected profile, require and report explicitly configured readiness and settling budgets, each finite. CI uses its configured short bounded budgets; local may use explicitly configured longer bounded budgets. Both readiness and settling remain condition-based and bounded, never fixed sleeps or waits such as `waitForTimeout`; do not invent numeric timing values.
+- For every selected profile, require and report explicitly configured readiness and settling budgets, each finite. CI uses its configured short bounded budgets; local may use explicitly configured longer bounded budgets. Both readiness and settling remain condition-based and bounded, never fixed sleeps or waits such as `waitForTimeout`; do not invent numeric timing values. Only a demo presentation pause inside the demo helper is exempt, and only while `evidence=demo` is on and only after the element or state has already been awaited by condition; a fixed pause is never a readiness or settling wait.
 - An absent or ambiguous profile must not enable local evidence; do not infer `local`, and keep recording disabled until an explicit profile decision is supplied.
-- Evidence defaults to no local recordings. An explicit `evidence` setting may opt local runs into screenshots, traces, video, or a documented combination. CI video stays off and remains recording-free by default; CI may retain failure-only screenshots and traces for diagnostics.
+- Evidence defaults to no local recordings. An explicit `evidence` setting may opt local runs into `screenshots`, `traces`, `video`, `demo`, or a documented combination; `demo` is one value of this same setting and gains no second gate. CI video stays off and remains recording-free by default; CI may retain failure-only screenshots and traces for diagnostics.
 - Without the explicit evidence request, no recording is enabled solely because the run is local.
 - An explicit local evidence request for HD must use an HD preset producing at least 1280×720. Before capture, warn that recordings, traces, screenshots, authentication state, and integration evidence may contain credentials, tokens, email contents, or personal data, and collect only the evidence needed to prove each criterion.
-- Before running, warn that recordings, traces, screenshots, and authentication state can contain secrets or personal data. Keep `test-results/`, `playwright-report/`, `blob-report/`, and `playwright/.auth/` ignored by the owning application repository.
+- Before running, give the pre-capture warning named above — this evidence can contain secrets or personal data — rather than restating a shorter subject list here. Keep `test-results/`, `playwright-report/`, `blob-report/`, and `playwright/.auth/` ignored by the owning application repository.
+
+## Demo Evidence
+
+Demo mode turns a local run into a narrated recording for a reviewer who will not read the spec. It changes presentation only.
+
+- **Narration.** Open each scene with an intro card holding the story key, its title, and one stated point per acceptance criterion. Before every step show a caption naming what will happen and why, outline the element under test, and draw a pointer with activation feedback, because headless capture records no real cursor. Close with a summary card of what the scene showed. Navigation discards injected DOM, so re-attach captions and cards after every page load.
+- **Inert overlays.** Narration touches the page only through inert additions: `highlight` styles the element under test and never replaces it, while every injected node — cards, captions, and the drawn pointer — carries `pointer-events: none` and `aria-hidden="true"` and renders inside a **closed** shadow root. `aria-hidden` alone is not enough: locators pierce open shadow roots, so a caption quoting a criterion could satisfy the very `getByText` assertion it illustrates. The page must receive the interaction, not the overlay, no narration string may be reachable by any locator, and a demo run's accessibility tree and accessible-name set must equal the same scene with demo off, so narration cannot poison later accessibility evidence or create the name collisions the locator rule below must work around.
+- **Proof is untouched.** Assertion outcomes are identical with demo on and off, and the same scene files run unchanged in CI with no overlay, pause, slow motion, or recording. A demo call never replaces an assertion or a readiness wait, and never adds one that exists only to narrate.
+- **Pacing.** Use the configured base pause and slow motion. Never invent numeric pacing values a run did not configure; report the missing configuration instead. Fixed pauses follow the exception stated in `## Execution Mode and Profile` and in `All tests:` below.
+- **Locators.** Resolve to one **visible** element before acting. When several share an accessible name, scope the locator rather than rely on match order, and never select a hidden duplicate of a visible label. Give a demo run a per-action timeout shorter than its test timeout so a stuck step fails quickly instead of consuming the whole budget.
+- **Data and target.** Record against the local application only, never staging, production, or an arbitrary third-party endpoint. Confirm every acting identity and workspace comes from the project's seed fixtures before capture; when that cannot be shown, fail into the safe-target decision instead of recording. This includes any identity introduced mid-scene.
+- **Output.** One fresh folder per run, inside the configured evidence directory, named `<KEY>-<scene>-<env>-<date>` with each component sanitized of separators and parent segments. Verify containment on canonical resolved paths, and reject a run folder that resolves through a symbolic link instead of writing through it. Offer cleanup of the run folder and any stored authentication state after handoff or a project-configured retention period, so long paced recordings do not accumulate on a shared machine.
+- **Scene structure.** Default to one scene per acceptance criterion, each recording naming the criterion it proves. Support an optional continuous scene that walks a whole story in one recording; perform any change of acting identity inside the **same browser context** so the story remains a single video rather than one file per identity.
+
+- **Handoff.** After a passing run, offer to attach the recording to the originating work item and to reference it from the change, naming the repository, the file, the destination, and what the recording may contain. Neither write runs without its own explicit human approval, and approval for the run is not approval for the write.
+- **Unmet requests are reported, never degraded.** When the helper is absent, pacing is unconfigured, or the project's copy no longer carries its guards, say what is missing and do not produce a plain recording that could be mistaken for narrated evidence. Re-read the project helper at the configured E2E location before capture and verify its seven invariants: the CI guard, the terminal check, inert overlays, caption re-application, condition-before-pause, name sanitization, and structural text only (a tag allow-list with `textContent`, never an HTML sink). Because the terminal attestation lives in the launcher, also confirm the project calls `attestLocalTerminal()` from the process that starts Playwright, not from the config file, a fixture, or a test: Playwright forks its runner and workers with stdin ignored, so an attestation inside config evaluation aborts every legitimate local demo. Confirm the workers still call `assertDemoAllowed()`. A helper file can contain both functions while nothing invokes them, and an unwired copy is an unmet request, not a degraded recording. Anchors are textual, so a copy that keeps the strings while gutting the logic passes this check; behavioral proof belongs to the project's own suite.
+- **Reference.** Resolve `architecture-guard resolve template e2e_demo_helper` for the helper contract and a reference implementation. Copy it into the owning application repository's suite after write approval; this repository holds no runnable Playwright configuration.
 
 ## Operating Constraints
 
@@ -199,7 +216,7 @@ API tests:
 
 All tests:
 
-- Never use fixed waits such as `waitForTimeout`. Wait for asynchronous effects (background jobs, queues, eventual consistency) with `expect.poll` or `expect(...).toPass()` and a bounded timeout.
+- Never use fixed waits such as `waitForTimeout`. Wait for asynchronous effects (background jobs, queues, eventual consistency) with `expect.poll` or `expect(...).toPass()` and a bounded timeout. Only a demo presentation pause inside the demo helper is exempt, and only while `evidence=demo` is on and only after the element or state has already been awaited by condition; a fixed pause is never a readiness or settling wait.
 - Keep each test independent: create its own data, clean up what it created, and never depend on another test's state or order.
 - Name each test after its scenario ID and criterion so a failure points back to the spec.
 - Keep tests at the e2e level: do not re-test validation or logic that lower-level tests already cover.
@@ -235,6 +252,13 @@ Return an `E2E Testing Summary`:
 - **Changes**: [Config, projects, auth setup, .gitignore, dependencies]
 - **Test Target**: [baseURL host and why it is safe]
 - **Run Command**: [Exact command]
+
+## Evidence
+- **Profile**: [ci / local] and how it was decided
+- **Evidence setting**: [none / screenshots / traces / video / demo], stated explicitly rather than inferred from locality
+- **Recordings**: [output path per run, or None recorded]
+- **Demo status**: [Complete / Reported unmet with the missing piece named / Not requested]
+- **Offers pending**: [Cleanup of run folders and stored authentication state, ticket attachment, change reference — each awaiting its own approval, or None]
 
 ## Findings
 - **Product Defects**: [Scenario, criterion, observed vs expected]

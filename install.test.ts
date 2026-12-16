@@ -1931,6 +1931,7 @@ test('orchestration prompts and runtime templates stay SDD-tool-agnostic', () =>
     'templates/capability_composition.md',
     'templates/performance_review.md',
     'templates/correctness_review.md',
+    'templates/e2e_demo_helper.md',
     'templates/scope_assessment.md',
     'templates/backlog_queue_check.md',
     'templates/agent_communication.md',
@@ -3817,6 +3818,135 @@ test('e2e-testing decides UI, API, or Skip from the spec and uses Playwright for
   assert.match(setup, /do not write Playwright configuration into the Architecture Guard source repository/);
   assert.match(setup, /Initialization is responsible only for selecting and validating the E2E location/);
 
+  const modes = section('## Execution Mode and Profile');
+  const demo = section('## Demo Evidence');
+  const exception = 'Only a demo presentation pause inside the demo helper is exempt';
+  const countIn = (text: string, needle: string) => text.split(needle).length - 1;
+
+  assert.match(modes, /`screenshots`, `traces`, `video`, `demo`/);
+  assert.match(modes, /no second gate/i);
+  assert.match(modes, /the generated demo configuration refuses to run when a CI signal is present/i);
+  assert.match(modes, /demo helper aborts when a CI signal and a demo request are both set/i);
+  for (const indicator of ['`CI`', 'CONTINUOUS_INTEGRATION', 'BUILD_NUMBER', 'GITHUB_ACTIONS']) assert.ok(modes.includes(indicator), `CI indicator union omits ${indicator}`);
+  assert.match(modes, /is not that confirmation/i);
+  assert.equal(countIn(modes, exception), 1, 'demo pause exception missing from the profile rule');
+  const bulletStart = modes.indexOf('- For every selected profile');
+  const bulletEndRel = modes.slice(bulletStart).indexOf('\n- ');
+  const profileBullet = bulletEndRel === -1 ? modes.slice(bulletStart) : modes.slice(bulletStart, bulletStart + bulletEndRel);
+  assert.equal(countIn(profileBullet, exception), 1, 'the readiness-and-settling bullet itself must carry the exception');
+  const evidence = section('## Evidence');
+  for (const slot of ['**Profile**', '**Evidence setting**', '**Recordings**', '**Demo status**', '**Offers pending**']) assert.ok(evidence.includes(slot), `summary template lacks ${slot}`);
+  const allTests = prompt.slice(prompt.indexOf('\nAll tests:\n'));
+  assert.ok(prompt.indexOf('\nAll tests:\n') !== -1, 'the All tests: block heading is missing');
+  assert.equal(countIn(allTests, exception), 1, 'demo pause exception missing from the blanket rule');
+  assert.equal(countIn(prompt, exception), 2, 'demo pause exception must appear exactly twice');
+  assert.match(modes, /warn that recordings, traces, screenshots, authentication state, and integration evidence may contain credentials, tokens, email contents, or personal data/i, 'the enumerated warning list must name all five subjects in one place');
+  assert.equal(countIn(prompt, 'integration evidence'), 1, 'the warning subject list must be stated once');
+  assert.doesNotMatch(modes, /warn that recordings, traces, screenshots, and authentication state/, 'the second warning bullet must not restate a shorter list');
+
+  assert.match(demo, /intro card/i);
+  assert.match(demo, /draw a pointer/i);
+  assert.match(demo, /re-attach captions and cards after every page load/i);
+  assert.match(demo, /pointer-events: none.*aria-hidden/s);
+  assert.match(demo, /renders inside a \*\*closed\*\* shadow root/, 'overlays must be unreachable by locators, not merely invisible to users');
+  assert.match(demo, /no narration string may be reachable by any locator/);
+  assert.match(demo, /accessibility tree and accessible-name set/i);
+  assert.match(demo, /identical with demo on and off/i);
+  assert.match(demo, /same scene files run unchanged in CI/i);
+  assert.match(demo, /never replaces an assertion or a readiness wait/i);
+  assert.match(demo, /Never invent numeric pacing values/i);
+  assert.match(demo, /one \*\*visible\*\* element/i);
+  assert.match(demo, /never select a hidden duplicate of a visible label/i);
+  assert.match(demo, /per-action timeout shorter than its test timeout/i);
+  assert.match(demo, /seed fixtures/i);
+  assert.match(demo, /includes any identity introduced mid-scene/i);
+  assert.match(demo, /named `<KEY>-<scene>-<env>-<date>` with each component sanitized of separators and parent segments/);
+  assert.match(demo, /Record against the local application only/i);
+  assert.match(demo, /canonical resolved paths/i);
+  assert.match(demo, /symbolic link/i);
+  assert.match(demo, /retention period/i);
+  assert.match(demo, /approval for the run is not approval for the write/i);
+  assert.match(demo, /say what is missing and do not produce a plain recording/i);
+  assert.match(demo, /seven invariants: the CI guard, the terminal check, inert overlays, caption re-application, condition-before-pause, name sanitization, and structural text only/);
+  assert.match(demo, /`highlight` styles the element under test and never replaces it/);
+  assert.match(demo, /confirm the project calls `attestLocalTerminal\(\)` from the process that starts Playwright, not from the config file, a fixture, or a test/, 'an unwired launcher-side attestation must be reported');
+  assert.match(demo, /Playwright forks its runner and workers with stdin ignored/, 'the prompt must explain why the config file is the wrong place to attest');
+  assert.match(demo, /an unwired copy is an unmet request, not a degraded recording/, 'an unwired launcher must be reported, not silently degraded');
+  assert.match(demo, /architecture-guard resolve template e2e_demo_helper/);
+  assert.match(demo, /Record against the local application only, never staging, production, or an arbitrary third-party endpoint/i);
+  assert.match(demo, /one scene per acceptance criterion/i);
+  assert.match(demo, /same browser context/i);
+
+  const helper = fs.readFileSync(path.join(repoRoot, 'templates/e2e_demo_helper.md'), 'utf8');
+  assert.match(helper, /CI_INDICATORS\.some\(\(name\) => process\.env\[name\]\)/, 'the CI guard must evaluate the union, not read one variable');
+  assert.match(helper, /if \(CI_INDICATORS\.some\(\(name\) => process\.env\[name\]\)\) throw new Error\('demo mode is refused in CI'\)/, 'the CI union and its abort must be contiguous');
+  assert.match(helper, /export function attestLocalTerminal\(\)/, 'terminal attestation must be its own exported launcher-side function');
+  assert.match(helper, /export function assertDemoAllowed\(\)/, 'the CI guard must be exported so the launcher config can share it');
+  assert.match(helper, /if \(!DEMO\) return;\n {2}if \(!process\.stdin\.isTTY\) throw/, 'attestation must stay inert when demo mode is off, before it checks the terminal');
+  assert.match(helper, /The launcher calls `attestLocalTerminal\(\)` and the workers call `assertDemoAllowed\(\)`/);
+  assert.match(helper, /Do \*\*not\*\* call it from the Playwright config file, a fixture, or a test/, 'the template must forbid attesting inside config evaluation');
+  assert.match(helper, /const DEMO = process\.env\.E2E_DEMO === '1';/, 'demo mode must be driven by the request flag alone');
+  assert.match(helper, /export const demoEnabled = \(\): boolean => DEMO;/, 'demoEnabled must read the request flag rather than a constant');
+  assert.match(helper, /const CONFIGURED_PAUSE = process\.env\.E2E_DEMO_PAUSE \? Number\(process\.env\.E2E_DEMO_PAUSE\) : null;/, 'pacing must come only from configuration');
+  for (const indicator of ["'CI'", "'CONTINUOUS_INTEGRATION'", "'BUILD_NUMBER'", "'GITHUB_ACTIONS'", "'GITLAB_CI'", "'JENKINS_URL'"]) {
+    assert.ok(helper.includes(indicator), `the CI indicator union must include ${indicator}`);
+  }
+  assert.equal(helper.split('if (!DEMO) return;').length - 1, 2, 'both guard helpers must stay inert when demo mode is off');
+  assert.match(helper, /if \(!process\.stdin\.isTTY\) throw new Error\('demo mode needs an interactive terminal/, 'terminal attestation must abort');
+  assert.match(helper, /pointerEvents: 'none'/);
+  assert.match(helper, /setAttribute\('aria-hidden', 'true'\)/);
+  assert.match(helper, /attachShadow\(\{ mode: 'closed' \}\)/, 'narration must render in a closed shadow root so locators cannot reach it');
+  assert.equal(helper.split("attachShadow({ mode: 'closed' })").length - 1, 2, 'both overlay paths must be closed');
+  assert.match(helper, /for \(const \[id, blocks\] of sceneOverlays\(page\)\) await paint\(page, id, blocks\);/, 'reattach must replay this page only, from module memory');
+  assert.match(helper, /AFTER the element or state has already been awaited/i);
+  assert.match(helper, /Name sanitization/, 'name sanitization rule missing from the helper');
+  assert.match(helper, /replace\(\/\[\^A-Za-z0-9\._-\]\/g/, 'name sanitization not implemented in the reference helper');
+  assert.doesNotMatch(helper, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|createContextualFragment|DOMParser|\.setHTML\(/, 'the helper must not build overlays from an HTML sink');
+  assert.match(helper, /Where each check runs/, 'the template must explain where each guard runs');
+  assert.match(helper, /Never delete either branch/, 'the template must forbid deleting a guard branch');
+  assert.match(helper, /stdio: \['ignore'/, 'the template must state the fork semantics that make config attestation unsafe');
+  assert.match(helper, /node\.textContent = block\.text/, 'narration text must be set through textContent');
+  assert.match(helper, /const SAFE_TAGS = new Set\(\['strong', 'p', 'li'\]\)/, 'the overlay tag allow-list must be declared, not just referenced');
+  assert.match(helper, /if \(!SAFE_TAGS\.has\(block\.tag\)\) continue;/, 'the tag allow-list must be enforced before createElement');
+  assert.equal(helper.split('textContent = block.text').length - 1, 2, 'both narration paths must set text structurally');
+  const fnBodies = helper.split(/\n(?=export (?:async )?function )/);
+  for (const fn of ['intro', 'caption', 'reattach', 'highlight', 'pointer', 'beat', 'outro']) {
+    const body = fnBodies.find((chunk) => chunk.startsWith(`export async function ${fn}(`));
+    assert.ok(body, `helper lost ${fn}`);
+    const head = body.slice(0, body.indexOf('\n}') + 2);
+    const inertAt = head.indexOf('if (!demoEnabled()) return;');
+    const guardedAt = head.indexOf('assertDemoAllowed();');
+    assert.ok(inertAt !== -1 && guardedAt !== -1 && inertAt < guardedAt, `${fn} must return before it enforces, not after`);
+  }
+  assert.match(helper, /demo pacing is unconfigured/, 'the helper must report unconfigured pacing rather than invent one');
+  assert.match(helper, /if \(CONFIGURED_PAUSE === null \|\| !Number\.isFinite\(CONFIGURED_PAUSE\) \|\| CONFIGURED_PAUSE <= 0 \|\| CONFIGURED_PAUSE > 2147483647\) \{\n\s*throw new Error\('demo pacing is unconfigured/, 'the pacing condition and its rejection must be pinned as one contiguous phrase');
+  assert.equal(helper.split('if (!demoEnabled()) return;').length - 1, 7, 'every exported mutator must no-op when demo is off');
+  assert.match(helper, /sceneOverlays\(page\)\.set\(id, blocks\)/, 'narration must be replayed from module memory, not re-read from the page');
+  assert.match(helper, /new WeakMap<Page, Map<string, Block\[\]>>/, 'replay state must be scoped per page');
+  assert.match(helper, /overlays\.set\(page, new Map\(\)\)/, 'a new scene must clear its page replay state');
+  assert.match(helper, /let stack = document\.getElementById\('e2e-demo-stack'\)/, 'narration cards must share a flow stack');
+  assert.match(helper, /flexDirection: 'column'/, 'narration cards must flow vertically');
+  assert.match(helper, /alignItems: 'center', gap: '12px'/, 'narration cards must use content-sized spacing');
+  assert.match(helper, /width: '100%', pointerEvents: 'none'/, 'narration cards must remain inert inside the flow stack');
+  assert.match(helper, /stack\.appendChild\(host\)/, 'narration cards must be laid out by the shared stack');
+  assert.doesNotMatch(helper, /const top = id === 'e2e-demo-caption'/, 'narration cards must not rely on fixed content-height offsets');
+  assert.match(helper, /for \(const id of \['e2e-demo-intro', 'e2e-demo-caption', 'e2e-demo-summary'\]\) document\.getElementById\(id\)\?\.remove\(\);/, 'a new scene must remove prior rendered narration');
+  assert.match(helper, /const root = path\.resolve\(evidenceRoot\);\n\s*let rootProbe = root;\n\s*while \(!existsSync\(rootProbe\)\)/, 'a missing evidence root must walk to an existing ancestor before creation');
+  assert.match(helper, /const canonicalParent = await fs\.realpath\(rootProbe\);\n\s*if \(canonicalParent !== rootProbe\) throw new Error\(`evidence root resolves through/, 'a symlinked evidence-root ancestor must be rejected before creation');
+  assert.match(helper, /await fs\.mkdir\(root, \{ recursive: true \}\);\n\s*const canonicalRoot = await fs\.realpath\(root\);/, 'the fresh evidence root must be created before its canonical path is used');
+  assert.match(helper, /while \(!existsSync\(probe\)\)/, 'containment must validate the nearest existing ancestor before creating the run folder');
+  assert.match(helper, /import \{ existsSync \} from 'node:fs';/, 'the ancestor walk must import the sync API it calls');
+  assert.match(helper, /canonicalProbe\.startsWith\(canonicalRoot \+ path\.sep\)/, 'the ancestor must be checked canonically');
+  assert.doesNotMatch(helper, /fs\.realpath\(dir\)\.catch\(\(\) => null\)/, 'a missing fresh folder must not be treated as safe');
+  assert.match(helper, /if \(!dir\.startsWith\(evidence \+ path\.sep\)\) throw/, 'live path containment must be enforced');
+  assert.match(helper, /if \(canonicalProbe !== canonicalRoot && !canonicalProbe\.startsWith\(canonicalRoot \+ path\.sep\)\) \{\n\s*throw new Error\(`evidence path escapes its directory/, 'the ancestor comparison must be contiguous with its rejection');
+  assert.match(helper, /evidence path escapes its directory through/, 'a symlinked ancestor must abort the run');
+  assert.match(helper, /await fs\.mkdir\(path\.resolve\(dir\), \{ recursive: false \}\);/, 'an existing run folder must be rejected rather than reused');
+  assert.doesNotMatch(helper, /target\.page\(\)/, 'the helper must not couple to an optional Locator API surface');
+  assert.doesNotMatch(helper, /dataset\.html/, 'the helper must not read markup back out of the page under test');
+  assert.match(helper, /follow-refusing flags/);
+  assert.match(helper, /documentation, not runtime configuration/i);
+
   const run = section('## Step 6 — Run and Classify Results');
   assert.match(run, /--retries=0/);
   assert.match(run, /hygiene --json --target <owning repository> --files/);
@@ -3838,6 +3968,18 @@ test('review-pr runs Security Review when sr-branch is registered, read-only, an
   assert.match(prompt, /must not dispatch Security Review itself because Step 4\.5 does/);
   assert.match(prompt, /- \*\*Security Review\*\*: \[Ran: operation and access path \/ Degraded: diff-only \/ Unavailable: reason\]/);
   assert.match(orchestrationPrompt('review-implementation.md'), /report it for the caller when the caller owns Security Review/);
+});
+
+test('Codex review gate paginates and counts only unresolved current feedback', () => {
+  const workflow = fs.readFileSync(path.join(repoRoot, '.github/workflows/codex-review-gate.yml'), 'utf8');
+  assert.match(workflow, /gh api graphql --paginate --slurp/);
+  assert.match(workflow, /\$endCursor:String/);
+  assert.match(workflow, /reviewThreads\(first:100,after:\$endCursor\)/);
+  assert.match(workflow, /pageInfo\{hasNextPage endCursor\}/);
+  assert.match(workflow, /author\.login == "chatgpt-codex-connector" or \.author\.login == "chatgpt-codex-connector\[bot\]"/);
+  assert.match(workflow, /\.isResolved != true/);
+  assert.match(workflow, /\.state == "CHANGES_REQUESTED"/);
+  assert.doesNotMatch(workflow, /codex_has_findings/);
 });
 
 test('review-pr offers Approve with comments only when no finding is blocking, and approves only after comments post', () => {
