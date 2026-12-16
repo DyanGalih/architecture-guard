@@ -4,21 +4,22 @@ Reference contract and implementation for narrated local recordings. A project c
 
 ## When it applies
 
-The helper does nothing unless demo mode is on. Demo is one value of the existing local `evidence` setting, honored only under the `local` profile, and refused under `ci` by two guards: the generated demo configuration refuses to run when a CI signal is present, and **every exported overlay or pacing mutator below calls `assertDemoAllowed()` first**, so a project that bypasses one guard still aborts in the other. `ensureEvidenceDir` creates a folder only and is intentionally unguarded. Both launcher-side checks come from this module — call `attestLocalTerminal()` and `assertDemoAllowed()` at the top level of the Playwright config — so the worker guard and the config guard read the same exported `CI_INDICATORS` list rather than two copies that can drift apart. The launcher-side attestation is what closes an indicator-less host.
+The helper does nothing unless demo mode is on. Demo is one value of the existing local `evidence` setting, honored only under the `local` profile, and refused under `ci` by two guards: the generated demo configuration refuses to run when a CI signal is present, and **every exported overlay or pacing mutator below calls `assertDemoAllowed()` first**, so a project that bypasses one guard still aborts in the other. `ensureEvidenceDir` creates a folder only and is intentionally unguarded. The launcher calls `attestLocalTerminal()` and the workers call `assertDemoAllowed()` from this same module, so both read one exported `CI_INDICATORS` list rather than two copies that can drift apart. The launcher-side attestation is what closes an indicator-less host.
 
 Narration text is **trusted author input only** — story keys, titles, and step text written in the test. Never pass page content, API responses, or raw ticket fields into these functions. The implementation still escapes structurally rather than trusting that rule, because the copy outlives the warning: nodes are built with `createElement` and `textContent`, never from an HTML string.
 
 ## Invariants the copy must keep
 
 1. **CI guard** — a union of host indicators, not one variable.
-2. **Terminal check** — `attestLocalTerminal()` aborts in the launching process when no interactive terminal is present; it is called from the project's Playwright config, never through an environment flag.
+2. **Terminal check** — `attestLocalTerminal()` aborts in the process that launches Playwright when no interactive terminal is present; it is never called from the config file or a fixture, and no environment flag replaces it.
 3. **Inert overlays** — `pointer-events: none` and `aria-hidden="true"` on every injected node, so nothing is clickable or exposed to assistive technology.
-4. **Caption re-application** — navigation destroys injected DOM, so narration is replayed from module memory after every load, never re-read from the page.
+4. **Caption re-application** — navigation destroys injected DOM, so narration is replayed from module memory after every load, never re-read from the page. Replay state is held **per page and per scene**: a new scene clears its page's state, so an earlier scene's caption or summary can never reappear.
 5. **Condition before pause** — a fixed pause is reachable only after the caller has awaited the element or state; it never substitutes for a readiness or settling wait.
 6. **Name sanitization** — output path components carry no separator and no parent segment.
 7. **Structural text only** — overlays are built from a fixed tag allow-list and `textContent`; no HTML string is ever parsed, and an unknown tag is dropped rather than created.
 
-**Worker note — keep the two checks where each can see the truth.** Playwright runs tests in worker processes, where `process.stdin` may not be a TTY even for an interactive local run. Attesting the terminal there fails closed and silently drops recordings; passing the result to workers through an environment value would let any caller claim locality, which the skill forbids. So the config file that launches the runner calls `attestLocalTerminal()` and `assertDemoAllowed()` and aborts before any worker starts, while each worker keeps the CI-indicator check that it can evaluate honestly. Never delete either branch: dropping the terminal check converts a missed recording into a CI capture.
+
+**Where each check runs.** Call `attestLocalTerminal()` in the process that starts Playwright — a demo launch script or an npm script — before the runner is invoked. Do **not** call it from the Playwright config file, a fixture, or a test: Playwright forks its runner and worker processes with `stdio: ['ignore', …]`, so `process.stdin.isTTY` is falsy there even during an interactive local run, and an attestation inside config evaluation aborts every legitimate demo before the first scene. Passing a boolean from the launcher to workers through an environment value is no substitute either, since any caller could claim locality; the launcher aborts before workers exist. Workers keep the CI-indicator check, which they can evaluate honestly. Never delete either branch: dropping the terminal check converts a missed recording into a CI capture.
 
 A project may additionally write output with follow-refusing flags where its platform offers them. Canonical path checks still race a same-user symlink swap between verification and open; the engine cannot close that from here.
 
@@ -26,17 +27,18 @@ A project may additionally write output with follow-refusing flags where its pla
 
 | Function | Behavior when demo is off | Behavior when demo is on |
 | --- | --- | --- |
-| `intro(page, { key, title, points })` | returns immediately | intro card: story key, title, one line per acceptance criterion |
+| `intro(page, { key, title, points })` | returns immediately | clears that page's replay state, then shows the intro card: story key, title, one line per acceptance criterion |
 | `caption(page, text)` | returns immediately | step caption, replayed after navigation |
 | `highlight(target)` | returns immediately | outline on the element under test; call `caption` separately for the step text |
 | `pointer(page, x, y, { click })` | returns immediately | drawn cursor with click ripple; headless video omits the real one |
 | `beat()` | returns immediately, no timer started | pacing pause using the configured value, or an error if pacing was never configured |
 | `outro(page, shown)` | returns immediately | summary card listing what the scene showed |
-| `reattach(page)` | returns immediately | re-plays every overlay from module memory after a page load |
+| `reattach(page)` | returns immediately | re-plays that page's current scene only, from module memory |
 
 ## Reference implementation
 
 ```ts
+import { existsSync } from 'node:fs';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
@@ -65,7 +67,12 @@ export function attestLocalTerminal(): void {
 }
 
 type Block = { tag: 'strong' | 'p' | 'li'; text: string };
-const overlays = new Map<string, Block[]>();
+const overlays = new WeakMap<Page, Map<string, Block[]>>();
+const sceneOverlays = (page: Page): Map<string, Block[]> => {
+  let scene = overlays.get(page);
+  if (!scene) { scene = new Map(); overlays.set(page, scene); }
+  return scene;
+};
 
 export function composeEvidencePath(root: string, key: string, scene: string, env: string, date: string): string {
   const part = (value: string): string => value.replace(/[^A-Za-z0-9._-]/g, '-').replace(/^\.+$/, '');
@@ -75,14 +82,28 @@ export function composeEvidencePath(root: string, key: string, scene: string, en
   return dir;
 }
 
-export async function ensureEvidenceDir(dir: string): Promise<void> {
-  const real = await fs.realpath(dir).catch(() => null);
-  if (real !== null && real !== path.resolve(dir)) throw new Error(`run folder is a symbolic link: ${dir}`);
-  await fs.mkdir(dir, { recursive: true });
+/**
+ * Validate before creating. A fresh run folder does not exist yet, so realpath on the
+ * target itself rejects ENOENT and proves nothing, and mkdir -p creates the directory
+ * through a symlinked ancestor. Walk up to the nearest existing ancestor instead.
+ */
+export async function ensureEvidenceDir(dir: string, evidenceRoot: string): Promise<void> {
+  const canonicalRoot = await fs.realpath(evidenceRoot);
+  let probe = path.resolve(dir);
+  while (!existsSync(probe)) {
+    const parent = path.dirname(probe);
+    if (parent === probe) throw new Error(`no existing ancestor for ${dir}`);
+    probe = parent;
+  }
+  const canonicalProbe = await fs.realpath(probe);
+  if (canonicalProbe !== canonicalRoot && !canonicalProbe.startsWith(canonicalRoot + path.sep)) {
+    throw new Error(`evidence path escapes its directory through ${probe}`);
+  }
+  await fs.mkdir(path.resolve(dir), { recursive: true });
 }
 
 async function paint(page: Page, id: string, blocks: Block[]): Promise<void> {
-  overlays.set(id, blocks);
+  sceneOverlays(page).set(id, blocks);
   await page.evaluate(
     ({ id, blocks }) => {
       document.getElementById(id)?.remove();
@@ -127,6 +148,7 @@ export async function intro(page: Page, meta: { key: string; title: string; poin
     { tag: 'strong', text: `${meta.key}  ${meta.title}` },
     ...meta.points.map((text) => ({ tag: 'li' as const, text })),
   ];
+  overlays.set(page, new Map());            // a new scene starts with no replayed state
   await paint(page, 'e2e-demo-intro', blocks);
 }
 
@@ -136,11 +158,11 @@ export async function caption(page: Page, text: string): Promise<void> {
   await paint(page, 'e2e-demo-caption', [{ tag: 'p', text }]);
 }
 
-/** Replay from module memory: injected DOM does not survive a page load, and page state is not trusted input. */
+/** Replay this page's current scene only: injected DOM does not survive a page load, page state is never trusted input, and a previous scene's cards must not reappear. */
 export async function reattach(page: Page): Promise<void> {
   if (!demoEnabled()) return;
   assertDemoAllowed();
-  for (const [id, blocks] of overlays) await paint(page, id, blocks);
+  for (const [id, blocks] of sceneOverlays(page)) await paint(page, id, blocks);
 }
 
 export async function highlight(target: Locator): Promise<void> {
