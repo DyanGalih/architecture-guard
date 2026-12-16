@@ -2,7 +2,16 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { archiveGroups, queueRoot } from './queue';
-import { configuredRepositories, gitToplevel, insideWorkspace, isGitRepository, locateWorkspace } from './repositories';
+import {
+  configuredRepositories,
+  discoverWorkspaceRepositories,
+  gitToplevel,
+  insideWorkspace,
+  isExcludedWorkspacePath,
+  isGitRepository,
+  locateWorkspace,
+  toPosixPath,
+} from './repositories';
 
 export type CleanupOptions = {
   target?: string;
@@ -341,10 +350,19 @@ function resolveInventoryBase(root: string, explicitBase?: string): string | nul
     }
     return base;
   }
-  for (const candidate of ['main', 'master']) {
+  for (const candidate of ['main', 'master', 'dev', 'develop']) {
     if (hasLocalBranch(root, candidate)) return candidate;
   }
   return null;
+}
+
+function gitCommonDir(root: string): string | null {
+  const result = spawnSync('git', ['-C', root, 'rev-parse', '--git-common-dir'], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (result.status !== 0 || !result.stdout.trim()) return null;
+  return realPath(path.resolve(root, result.stdout.trim()));
 }
 
 function inventoryRepositories(cwd: string, target?: string): Array<{ name: string; root: string }> {
@@ -353,17 +371,46 @@ function inventoryRepositories(cwd: string, target?: string): Array<{ name: stri
     return [{ name: path.basename(root), root }];
   }
   const { workspace } = locateWorkspace(cwd);
+  const workspaceRoot = realPath(workspace);
   const seen = new Set<string>();
+  const seenCommonDirs = new Set<string>();
   const repos: Array<{ name: string; root: string }> = [];
   const addRepo = (name: string, dir: string) => {
     const resolved = realPath(dir);
-    if (seen.has(resolved) || !isGitRepository(resolved)) return;
-    seen.add(resolved);
-    repos.push({ name, root: resolved });
+    if (!isGitRepository(resolved)) return;
+    const primary = worktrees(resolved)[0]?.path;
+    const primaryReal = primary ? realPath(primary) : resolved;
+    const primaryRel = toPosixPath(path.relative(workspaceRoot, primaryReal));
+    const usePrimary = primaryReal !== resolved
+      && isGitRepository(primaryReal)
+      && insideWorkspace(workspaceRoot, primaryRel)
+      && !isExcludedWorkspacePath(primaryRel);
+    const targetRoot = usePrimary ? primaryReal : resolved;
+    const targetName = usePrimary ? primaryRel : name;
+    if (seen.has(targetRoot)) return;
+    const commonDir = gitCommonDir(targetRoot);
+    if (commonDir && seenCommonDirs.has(commonDir)) return;
+    seen.add(targetRoot);
+    if (commonDir) seenCommonDirs.add(commonDir);
+    repos.push({ name: targetName, root: targetRoot });
   };
-  addRepo('workspace', workspace);
+  addRepo('workspace', workspaceRoot);
   for (const repo of configuredRepositories(workspace)) {
     addRepo(repo.name, repo.absolutePath);
+  }
+  for (const relPath of discoverWorkspaceRepositories(workspaceRoot)) {
+    addRepo(relPath, path.join(workspaceRoot, relPath));
+  }
+  for (let i = 0; i < repos.length; i++) {
+    const subPaths = submodulePaths(repos[i].root);
+    if (!subPaths) continue;
+    for (const subPath of subPaths) {
+      const subDir = path.join(repos[i].root, subPath);
+      const wsRel = toPosixPath(path.relative(workspaceRoot, subDir));
+      if (insideWorkspace(workspaceRoot, wsRel) && !isExcludedWorkspacePath(wsRel)) {
+        addRepo(wsRel, subDir);
+      }
+    }
   }
   if (repos.length === 0) {
     const root = realPath(repositoryFor(cwd, undefined));

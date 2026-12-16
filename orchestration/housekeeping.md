@@ -43,7 +43,7 @@ Resolve and apply `capability_composition` with `architecture-guard resolve temp
 
 ## Repository Context
 
-Resolve and apply `repository_context` with `architecture-guard resolve template repository_context`. Scan the workspace repository when `.architecture-guard/config.yml` has no `repositories` key. When repositories are configured, scan the workspace repository plus those configured repositories, and only their registered Git worktrees. Do not scan arbitrary neighboring directories.
+Resolve and apply `repository_context` with `architecture-guard resolve template repository_context`. Scan the workspace repository when `.architecture-guard/config.yml` has no `repositories` key, and scan the workspace repository plus those configured repositories when `repositories` is set. In both cases, automatically discover workspace-contained registered Git submodules and hierarchical nested Git repositories (excluding `node_modules`, `vendor`, `dist`, `build`, and fixture/example directories) along with all of their registered Git worktrees. Keep this discovery strictly local-only (never touch `git origin`), and do not scan arbitrary neighboring directories outside the workspace.
 
 ## Local Inventory & Diagnosis (Mandatory)
 
