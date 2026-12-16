@@ -32,7 +32,7 @@ This command generates or refines:
 
 * `.specify/memory/constitution.md`
 * `.specify/memory/architecture_constitution.md`
-* `.specify/memory/security_constitution.md`
+* `.specify/memory/security_constitution.md` (no template ships; only when the project already has one or explicitly asks for it)
 * optional `.specify/config/architecture_guard.yml` context-loading configuration
 
 ## Workflow Integration
@@ -255,6 +255,9 @@ Enforceable architecture standards and system boundaries.
 Should contain:
 
 * layer boundaries
+* module and folder structure, including the Workspace Binding
+* naming and coding conventions
+* authorization model and enforcement point
 * business logic placement
 * validation flow
 * DTO/schema standards
@@ -275,7 +278,7 @@ Project-wide security rules, standards, and requirements.
 Should contain:
 
 * trust boundaries
-* authentication/authorization standards
+* authentication standards
 * secret management policies
 * data isolation rules
 * audit/logging requirements
@@ -586,6 +589,58 @@ How strict should module boundaries be enforced?
 
 ---
 
+## Module & Folder Structure
+
+Always ask; this block has no Standard/Detailed branch, because an unanswered role is the silent gap the architecture constitution exists to prevent.
+
+Determine:
+
+* the project's path and namespace for each constitution role
+* which roles genuinely do not exist in this project
+
+Ask:
+
+```text
+Where do these live in this project? Answer per role, or say "Not applicable".
+
+- entry, contracts, application, domain, persistence, composition
+- cross-cutting, configuration, migrations and seeders, workers
+- observability, build output, tests
+```
+
+Record every answer in the `Workspace Binding` table of `architecture_constitution.md`, using project-relative paths. Normalize each answer to a project-relative path; refuse an absolute path, a home-relative path, or one that escapes the project root, and record the refusal rather than the value. `Entry`, `Cross-cutting`, `Persistence`, and `Migrations and seeders` cannot be excluded with a bare `Not applicable`: record the owner, rationale, compensating control, trigger or expiry, and gate that `constitution.md` requires for an accepted risk. The `Cross-cutting` row also names the framework's native authorization mechanism.
+
+Do not finish initialization while any role is unanswered. A role the project does not have is recorded as `Not applicable`, never omitted.
+
+---
+
+## Authorization Model
+
+Always ask.
+
+Ask:
+
+```text
+Which authorization model does this project use?
+
+1. No authorization surface (no privileged operation is reachable)
+2. Single authenticated principal (one operator identity, no shared access)
+3. Role-based (access decided by role)
+4. Permission-based (access decided by permission identifiers)
+```
+
+Record exactly one model in `Authorization and Access Control` of `architecture_constitution.md`.
+
+For option 1, record the evidence that no privileged operation is reachable, enumerate any anonymous entry point, and name the event that requires re-evaluation.
+
+For option 2, record the compensating controls in force (host or network isolation, absence of a public route, transport security, secret handling and audit for that identity) and the trigger to revisit them.
+
+For options 3 and 4, record the enforcement point and confirm the framework's native mechanism is the one used. For option 4, also record the permission registry and the seeding path.
+
+Do not finish initialization without a recorded model, and do not restate authentication standards here; they belong in `constitution.md`.
+
+---
+
 # Phase 3 — Contracts & Validation
 
 Determine:
@@ -688,6 +743,8 @@ Do you want to use standard/general naming conventions, or detailed custom conve
 
 If the user selects Standard/General and a framework preset is active, use the preset's `## Naming Standards` to automatically configure the rules. If the active preset does not explicitly define a `## Naming Standards` section, automatically apply the universally accepted general native naming conventions for that programming language (e.g., PEP-8 for Python, standard Java conventions for Spring, standard PHP PSR-4 conventions, etc.). If no preset is active, use common defaults (e.g., PascalCase for classes, camelCase for properties).
 
+Either branch must end in a recorded value: write the resolved convention into the `Naming and namespace convention` row of the `Workspace Binding` in `architecture_constitution.md`. Initialization must not complete with that row unanswered.
+
 If the user selects Detailed Custom, ask:
 
 ```text
@@ -768,6 +825,7 @@ Examples:
 * review expectations
 * engineering philosophy (Ponytail principles, YAGNI, minimal abstractions)
 * operational governance
+* operational standards (logging, origin policy, merge gate, release tags, secret handling)
 
 ---
 
@@ -776,10 +834,13 @@ Examples:
 Examples:
 
 * controller/service boundaries
+* module and folder structure, including the Workspace Binding
+* naming and coding conventions
+* language-neutral safety rules
 * DTO requirements
 * use-case invocation style and its framework implementation, when selected
 * DTO strategy and its framework implementation, when selected
-* authorization strategy and its framework implementation, when selected
+* authorization model, enforcement point, and its framework-native implementation
 * validation placement
 * async boundaries
 * response contracts
@@ -847,7 +908,7 @@ Generate or refine:
 
 * `.specify/memory/constitution.md`
 * `.specify/memory/architecture_constitution.md`
-* `.specify/memory/security_constitution.md`
+* `.specify/memory/security_constitution.md` (no template ships; only when the project already has one or explicitly asks for it)
 
 When Budgeted Architecture Context Retrieval is selected, also generate `.specify/config/architecture_guard.yml`. Missing configuration means targeted mode, preserving backward compatibility.
 
@@ -863,12 +924,15 @@ If the `flash-mem` MCP server is available, propose `update_project_summary` for
 1. Project Identity
 2. Engineering Philosophy
 3. Security Expectations
-4. Testing Expectations
-5. Documentation Standards
-6. Review Process
-7. High-Level Architecture Intent
-8. Naming & Namespacing Conventions
-9. Governance and Evolution Policy
+4. Operational Standards
+5. Testing Expectations
+6. Documentation Standards
+7. Review Process
+8. High-Level Architecture Intent
+9. Accepted Deviations
+10. Governance and Evolution Policy
+11. Blocking vs Non-Blocking Rules
+12. Notes
 ```
 
 ---
@@ -878,25 +942,31 @@ If the `flash-mem` MCP server is available, propose `update_project_summary` for
 ```text
 1. Architecture Style
 2. Layer Boundaries
-3. Business Logic Placement
-4. Contracts & Validation
-5. Data Access Rules
-6. Async & Integration Rules
-7. Module Boundaries
-8. Naming & Namespacing Conventions
-9. Framework-Specific Architecture Rules
-10. Blocking Architecture Violations (P0)
-11. Architecture Evolution Policy
-12. Refactor & Drift Handling
+3. Module and Folder Structure
+4. Naming and Coding Conventions
+5. Business Logic Placement
+6. Contracts and Validation
+7. Data Access Rules
+8. Async and Integration Rules
+9. Performance Constraints
+10. Module Boundaries
+11. Framework-Specific Architecture Rules
+12. Authorization and Access Control
+13. Blocking Architecture Violations (P0)
+14. Accepted Architecture Deviations
+15. Architecture Evolution Policy
+16. Refactor and Drift Handling
 ```
 
 ---
 
 ## `.specify/memory/security_constitution.md` Structure
 
+> No template ships for this document, so it is not generated by default. If a project already has one, or explicitly chooses to create it, these are its sections. Otherwise record the authentication part in `constitution.md`; it is the only section with no other home today.
+
 ```text
 1. Trust Boundaries
-2. Authentication & Authorization Standards
+2. Authentication Standards
 3. Data Isolation & Privacy Rules
 4. Secrets Management Policy
 5. Secure-by-Design Patterns

@@ -2413,8 +2413,180 @@ test('performance is governed by declared constitution constraints, not speculat
   assert.match(orchestrationPrompt('governed-plan.md'), /declares `Performance Constraints`/);
   const init = orchestrationPrompt('init.md');
   assert.match(init, /Are there performance constraints the project must meet\? \(Optional/);
-  assert.match(init, /7\. Performance Constraints/);
+  assert.match(init, /^\d+\. Performance Constraints$/m);
   assert.match(fs.readFileSync(path.join(repoRoot, 'templates/architecture_constitution.md'), 'utf8'), /## Performance Constraints/);
+});
+
+test('generated constitutions declare module roles, naming intent, and an authorization model', () => {
+  const architecture = fs.readFileSync(path.join(repoRoot, 'templates/architecture_constitution.md'), 'utf8');
+  const governance = fs.readFileSync(path.join(repoRoot, 'templates/constitution.md'), 'utf8');
+  const roles = ['Entry', 'Contracts', 'Application', 'Domain', 'Persistence', 'Composition', 'Cross-cutting', 'Configuration', 'Migrations and seeders', 'Workers', 'Observability', 'Build output', 'Tests'];
+
+  const roleTable = architecture.slice(architecture.indexOf('| Role | Owns'), architecture.indexOf('### Workspace Binding'));
+  for (const role of roles) assert.match(roleTable, new RegExp(`^\\| ${role} \\|`, 'm'), `role table is missing ${role}`);
+  assert.match(roleTable, /Being committed as source or edited by hand/);
+  assert.match(roleTable, /Workers \|[^\n]*request path/);
+
+  const binding = architecture.slice(architecture.indexOf('### Workspace Binding'), architecture.indexOf('## Business Logic Placement'));
+  const rows = binding.split('\n').filter(line => line.startsWith('| ')).slice(2);
+  assert.equal(rows.length, roles.length + 1, 'the binding needs one row per role plus the naming row');
+  for (const role of roles) assert.match(binding, new RegExp(`^\\| ${role} \\|`, 'm'), `binding is missing ${role}`);
+  assert.match(binding, /^\| Naming and namespace convention \|/m);
+  assert.match(binding, /overrides any preset or framework default/);
+  assert.match(binding, /must resolve it against the project root and reject/);
+
+  const naming = architecture.slice(architecture.indexOf('## Naming and Coding Conventions'), architecture.indexOf('## Business Logic Placement'));
+  assert.match(naming, /### Safety rules that hold in any language/);
+  assert.match(naming, /tooling configuration/);
+  assert.doesNotMatch(naming, /\b(max[- ]?len\w*|tabwidth|printwidth|indent\w*|line[- ]length)\b[^\n]{0,30}\d/i, 'naming rules must not carry numeric tooling values');
+  assert.doesNotMatch(naming, /\d+\s*(characters|chars|columns|spaces)\b/i, 'naming rules must not carry numeric tooling values');
+
+  const authorization = architecture.slice(architecture.indexOf('## Authorization and Access Control'), architecture.indexOf('## Blocking Architecture Violations'));
+  for (const model of ['No authorization surface', 'Single authenticated principal', 'Role-based', 'Permission-based']) {
+    assert.match(authorization, new RegExp(model), `authorization section is missing the ${model} model`);
+  }
+  assert.match(authorization, /UNSET/, 'an unfilled model must not read as a chosen model');
+  assert.match(authorization, /not a decision to run without authorization/);
+  assert.match(authorization, /Required \(deny any request without the recorded principal\)/);
+  assert.match(authorization, /\*\*Enforcement point\*\*:/);
+  assert.match(authorization, /\*\*Permission registry and seeding path\*\*:/);
+  assert.match(authorization, /Identity supplied in the request is never trusted/);
+  assert.match(authorization, /at least one check asserts that refusal/);
+  assert.match(authorization, /keeps any bracketed example/, 'an unfilled field must not read as a decision');
+  assert.match(authorization, /resolves against the caller's scope/);
+  assert.match(authorization, /native mechanism is required/);
+  assert.match(authorization, /owned by the governance constitution/);
+  assert.doesNotMatch(authorization, /password verification/, 'authentication standards belong to the governance constitution');
+  assert.ok((architecture.match(/native mechanism/gi) || []).length <= 2, 'the native-mechanism rule is stated once, beside the field that records it');
+  assert.match(architecture, /Accepted Architecture Deviations/, 'structural deviations stay in this document, per the governance constitution');
+  assert.match(architecture, /owner, rationale, compensating control, trigger or expiry, and gate/, 'the architecture template must name the same accepted-risk record as the governance constitution');
+  assert.match(architecture, /`Data` layer corresponds to the `Persistence` role/, 'the two boundary tables must map to each other');
+  assert.match(architecture, /never by a directory name alone/, 'a role must be defined by ownership, not by a folder');
+
+  assert.match(governance, /## Operational Standards/);
+  assert.match(governance, /levels and bounded retention/);
+  assert.match(governance, /Credentials, tokens, session identifiers, and unnecessary personal data are never logged/);
+  assert.match(governance, /principal, the action, the target/);
+  assert.match(governance, /never the request payload/);
+  assert.match(governance, /wildcard is never used/);
+  assert.match(governance, /denies every origin/);
+  assert.match(governance, /lint, tests, and coverage/);
+  assert.match(governance, /semantic version tags/);
+  assert.match(governance, /never reused/);
+  assert.match(governance, /never written into a governance document/);
+  assert.match(governance, /Authenticated identity/);
+  assert.match(governance, /are not restated here/);
+  const expectations = governance.slice(governance.indexOf('## Security Expectations'), governance.indexOf('## Operational Standards'));
+  assert.doesNotMatch(expectations, /\.specify/, 'a shared template must not name an adapter-specific path');
+  for (const shared of ['templates/architecture_constitution.md', 'templates/constitution.md']) {
+    assert.doesNotMatch(fs.readFileSync(path.join(repoRoot, shared), 'utf8'), /\.specify\/memory/, `${shared} is installed for every adapter and must not name one adapter's path`);
+  }
+});
+
+const declaredSections = (prompt: string, heading: string): string[] => {
+  const start = prompt.indexOf(heading);
+  assert.ok(start !== -1, `${heading} is missing from the declaring file`);
+  const open = prompt.indexOf('\n```', start);
+  assert.ok(open !== -1, `${heading} has no declaration block`);
+  const bodyStart = prompt.indexOf('\n', open + 4) + 1;
+  const close = prompt.indexOf('```', bodyStart);
+  assert.ok(close > bodyStart, `${heading} has an unterminated declaration block`);
+  return prompt.slice(bodyStart, close).split('\n')
+    .map(line => line.trim())
+    .filter(line => /^\d+\.\s/.test(line))
+    .map(line => line.replace(/^\d+\.\s*/, '').trim());
+};
+
+const normalizeSection = (name: string) => name.toLowerCase().replace(/&/g, 'and').replace(/\s+/g, ' ').trim();
+
+// The only declared entries that name no template section, because they depend on the adapter.
+const adapterConditionalSections = new Set([
+  'useful file references (optional)',
+  "per-artifact rules (only when the adapter's constitution layout supports them)",
+]);
+
+const declarationSources = (template: string): Array<{ file: string; heading: string }> => [
+  { file: 'commands/init.md', heading: `## \`.specify/memory/${template}\` Structure` },
+  { file: 'orchestration/init.md', heading: `## \`{adapter_path:${template === 'architecture_constitution.md' ? 'arch-constitution' : 'constitution'}}\` Structure` },
+  { file: 'adapters/spec-kit.md', heading: `### \`.specify/memory/${template}\`` },
+];
+
+test('every constitution declaration matches its template in both init prompts and the adapter layout', () => {
+  for (const template of ['constitution.md', 'architecture_constitution.md'] as const) {
+    const templateSections = [...fs.readFileSync(path.join(repoRoot, 'templates', template), 'utf8').matchAll(/^## (.+)$/gm)].map(match => normalizeSection(match[1]));
+    for (const { file, heading } of declarationSources(template)) {
+      const prompt = fs.readFileSync(path.join(repoRoot, file), 'utf8');
+      const declared = declaredSections(prompt, heading).map(normalizeSection).filter(section => !adapterConditionalSections.has(section));
+      assert.deepEqual(declared, templateSections, `${file} declares a different ${template} structure than the template`);
+    }
+  }
+});
+
+test('no section is declared for two constitutions in the same source', () => {
+  const files = ['commands/init.md', 'orchestration/init.md', 'adapters/spec-kit.md'];
+  for (const file of files) {
+    const prompt = fs.readFileSync(path.join(repoRoot, file), 'utf8');
+    const seen = new Map<string, string>();
+    for (const template of ['constitution.md', 'architecture_constitution.md']) {
+      const heading = declarationSources(template).find(source => source.file === file)!.heading;
+      for (const section of declaredSections(prompt, heading).map(normalizeSection).filter(section => !adapterConditionalSections.has(section))) {
+        assert.ok(!seen.has(section), `${file} declares ${section} for both ${seen.get(section)} and ${template}`);
+        seen.set(section, template);
+      }
+    }
+  }
+});
+
+test('a declared constitution with no template is reported as a gap, not a parity mismatch', () => {
+  assert.ok(!fs.existsSync(path.join(repoRoot, 'templates/security_constitution.md')), 'this test describes the missing-template state');
+  const securityDeclarations = [
+    { file: 'commands/init.md', heading: '## `.specify/memory/security_constitution.md` Structure', listsDeliverables: true },
+    { file: 'orchestration/init.md', heading: '## `{adapter_path:security-constitution}` Structure', listsDeliverables: true },
+    { file: 'adapters/spec-kit.md', heading: '### `.specify/memory/security_constitution.md`', listsDeliverables: false },
+  ];
+  for (const { file, heading, listsDeliverables } of securityDeclarations) {
+    const prompt = fs.readFileSync(path.join(repoRoot, file), 'utf8');
+    const start = prompt.indexOf(heading);
+    assert.ok(start !== -1, `${file} is missing the security declaration`);
+    assert.match(prompt.slice(start, prompt.indexOf('\n```', start)), /No template ships/, `${file} must report the missing security template as a gap`);
+    if (listsDeliverables) assert.match(prompt, /only when the project already has one or explicitly asks/i, `${file} must not list a template-less constitution as a default deliverable`);
+    assert.ok(!declaredSections(prompt, heading).join(' ').match(/authorization/i), `${file} must not declare an authorization section for a fourth document`);
+  }
+  const openspec = fs.readFileSync(path.join(repoRoot, 'adapters/openspec.md'), 'utf8');
+  assert.match(fs.readFileSync(path.join(repoRoot, 'adapters/spec-kit.md'), 'utf8'), /governance and architecture lists below are exhaustive/, 'the adapter must not claim a template-less list is exhaustive');
+  const archSplit = openspec.slice(openspec.indexOf('### `openspec/architecture.md`'), openspec.indexOf('### `openspec/security.md`'));
+  for (const section of ['module and folder structure', 'naming', 'authorization', 'workspace binding']) {
+    assert.ok(archSplit.toLowerCase().includes(section), `the openspec architecture split must describe ${section}`);
+  }
+  const securityStart = openspec.indexOf('### `openspec/security.md`');
+  const securityEnd = openspec.indexOf('\n## ', securityStart);
+  const securitySplit = openspec.slice(securityStart, securityEnd === -1 ? undefined : securityEnd);
+  assert.match(securitySplit, /authentication/i, 'the openspec security split must cover authentication standards');
+  assert.doesNotMatch(securitySplit, /authoriz|authz|access control/i, 'the openspec security split must not claim authorization');
+  const governanceContext = openspec.slice(openspec.indexOf('## Security Expectations'), openspec.indexOf('## Testing Standards'));
+  assert.doesNotMatch(governanceContext, /authoriz|authz|access control/i, 'the governance context must not claim authorization, which the architecture constitution owns');
+});
+
+test('both init prompts ask for module structure and an authorization model unconditionally', () => {
+  const roles = ['entry', 'contracts', 'application', 'domain', 'persistence', 'composition', 'cross-cutting', 'configuration', 'migrations and seeders', 'workers', 'observability', 'build output', 'tests'];
+  for (const file of ['commands/init.md', 'orchestration/init.md']) {
+    const prompt = fs.readFileSync(path.join(repoRoot, file), 'utf8');
+    for (const heading of ['## Module & Folder Structure', '## Authorization Model']) {
+      const start = prompt.indexOf(heading);
+      assert.ok(start !== -1, `${file} is missing ${heading}`);
+      const block = prompt.slice(start, prompt.indexOf('\n# ', start));
+      assert.doesNotMatch(block, /Standard\/General|Detailed Custom/, `${heading} must not be gated behind the naming mode`);
+    }
+    const structure = prompt.slice(prompt.indexOf('## Module & Folder Structure'), prompt.indexOf('## Authorization Model'));
+    for (const role of roles) assert.match(structure, new RegExp(role, 'i'), `${file} must ask where the ${role} role lives`);
+    const model = prompt.slice(prompt.indexOf('## Authorization Model'), prompt.indexOf('\n# ', prompt.indexOf('## Authorization Model')));
+    for (const name of ['No authorization surface', 'Single authenticated principal', 'Role-based', 'Permission-based']) {
+      assert.match(model, new RegExp(name), `${file} must offer the ${name} model`);
+    }
+    assert.match(prompt, /Normalize each answer to a project-relative path/, `${file} must refuse a path that escapes the project root`);
+    assert.match(prompt, /Naming and namespace convention/, `${file} must record the naming convention in the binding`);
+    assert.match(prompt, /owner, rationale, compensating control, trigger or expiry, and gate/, `${file} must require the full accepted-risk record`);
+  }
 });
 
 test('pr-feedback re-reads threads before posting and stops on a failed resolve', () => {

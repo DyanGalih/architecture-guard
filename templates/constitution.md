@@ -28,6 +28,16 @@
 - [e.g., Public entry points must validate and authorize access before processing.]
 - [e.g., Secrets must never be committed or exposed to client-side code.]
 - [e.g., Security-sensitive changes require explicit review.]
+- **Authenticated identity**: [e.g., sessions issued by the application after password verification. State where the principal is established and how it reaches the application.]
+- Authorization rules, including the recorded model and its enforcement point, are defined in the architecture constitution and are not restated here.
+
+## Operational Standards
+
+- **Logging**: the application logs through the project's logger with explicit levels and bounded retention; no debug output is committed. Credentials, tokens, session identifiers, and unnecessary personal data are never logged. Every refused authorization decision is recorded with the principal, the action, the target, the decision, and a timestamp — never the request payload, credentials, or tokens.
+- **Cross-origin access**: an explicit allowlist supplied by environment configuration, matching protocol and port, validated before use. An unset, empty, or unparseable allowlist denies every origin. With credentials allowed, each permitted origin is exact, a wildcard is never used, and the requesting origin is echoed only when it appears on the list.
+- **Merge gate**: merges require lint, tests, and coverage to pass.
+- **Release tags**: published artifacts carry semantic version tags, and a published tag is never reused.
+- **Secrets**: never committed, never written into a governance document, and referenced from configuration rather than inlined.
 
 ## Testing Expectations
 
@@ -49,7 +59,7 @@
 
 ## High-Level Architecture Intent
 
-Detailed architecture enforcement rules live in `.specify/memory/architecture_constitution.md`.
+Detailed architecture enforcement rules live in the architecture constitution.
 
 - **Architecture style**: [Monolith / Modular Monolith / Microservices / Full-stack / Library / Other]
 - **Consistency goal**: [e.g., Keep feature modules independently understandable.]
@@ -57,14 +67,14 @@ Detailed architecture enforcement rules live in `.specify/memory/architecture_co
 
 ## Accepted Deviations
 
-> List intentional governance-level exceptions. Architecture-specific deviations belong in `.specify/memory/architecture_constitution.md`.
+> List intentional governance-level exceptions. Architecture-specific deviations belong in the architecture constitution.
 
 - [e.g., The reporting module is exempt from the current documentation standard. Owner: [name]. Rationale: [why]. Compensating control: [what limits the impact]. Trigger or expiry: Q3 migration. Gate: no.]
 
 ## Governance and Evolution Policy
 
 - [e.g., Governance changes require explicit approval.]
-- [e.g., Architecture enforcement changes should target `.specify/memory/architecture_constitution.md`.]
+- [e.g., Architecture enforcement changes should target the architecture constitution.]
 - [e.g., Repeated drift should trigger an Architecture Constitution Update Proposal.]
 
 ## Blocking vs Non-Blocking Rules
@@ -79,4 +89,4 @@ Detailed architecture enforcement rules live in `.specify/memory/architecture_co
 
 - This Constitution is versioned alongside the codebase.
 - Update it through a Constitution Update Proposal when patterns evolve.
-- Architecture Guard uses this document for governance and `.specify/memory/architecture_constitution.md` for architecture enforcement.
+- Architecture Guard uses this document for governance and the architecture constitution for architecture enforcement.
