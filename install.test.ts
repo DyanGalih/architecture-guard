@@ -5735,3 +5735,22 @@ test('init configures housekeeping.include_origin as local-only (false) by defau
     fs.rmSync(cwd, { recursive: true, force: true });
   }
 });
+
+test('governed-implement, review-implementation, and verify enforce audit-parity priority order, whole-file scope, direct security.md checks, and CRITICAL blocking', () => {
+  const implement = orchestrationPrompt('governed-implement.md');
+  const review = orchestrationPrompt('review-implementation.md');
+  const verify = orchestrationPrompt('verify.md');
+
+  for (const prompt of [implement, review, verify]) {
+    assert.match(prompt, /Priority 1.*Architecture & Constitution/);
+    assert.match(prompt, /Priority 2.*Security/);
+    assert.match(prompt, /Priority 3.*Correctness & Performance/);
+    assert.match(prompt, /whole touched files/i);
+    assert.match(prompt, /security\.md/);
+  }
+
+  assert.match(implement, /mode=architecture/);
+  assert.match(implement, /unresolved CRITICAL constitution, architecture, or security violations[\s\S]*?STOP implementation/);
+  assert.match(verify, /not only `"MUST"` rules/);
+  assert.match(verify, /unresolved `CRITICAL` constitution, architecture, or security violations/);
+});

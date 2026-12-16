@@ -139,7 +139,8 @@ Build internal representations:
 - **DRY Drift**: The same rule is implemented in multiple places instead of a shared source of truth.
 
 #### C. Constitution Compliance
-- **Rule Check**: Does the implementation violate any "MUST" rules in the authoritative constitution set?
+Evaluate all quality dimensions in prioritized order (**Priority 1: Architecture & Constitution → Priority 2: Security → Priority 3: Correctness & Performance**) across **whole touched files** (not only diff hunks):
+- **Rule Check**: Does the implementation violate any declared rule (not only `"MUST"` rules) in the authoritative constitution, architecture, security, or layout set? Also check applicable framework preset and Sonar rules (`architecture-guard resolve sonar-rules`) when available.
 - **Pattern Match**: Does the code follow the mandated architectural patterns (e.g., DTOs, Repositories, Events)?
 - **Fix Evidence**: For each bug or performance item, apply the evidence-first contract (`architecture-guard resolve template evidence_first`). Compare the recorded after-evidence with the recorded before-evidence without running code, and report a missing record and each finding the contract names.
 - **Performance Constraints**: For each constraint in the constitution's `Performance Constraints` section that applies to the change, cite code evidence and mark it `Verified`, `Partial`, `Missing`, or `Not Applicable`, applying the `performance_review` template (`architecture-guard resolve template performance_review`) for evidence rules. This is static evidence, not measurement. If none are declared, report `None declared`.
@@ -153,7 +154,7 @@ Build internal representations:
 - Pass the selected change or explicit artifact paths, changed files, adapter, constitutions, security constraints, and prior findings to the operation. Do not invoke a slash-command name or Markdown path as if it were executable.
 - The independent operation MUST be read-only with respect to the repository. If it writes a report inside the repository or cannot declare its write behavior, mark Security Review `Unavailable` rather than silently allowing the write.
 - Dispatch `sr-branch` with the base ref above in every scope, including when an active change exists, and record the operation and capability lifecycle state used. Do not dispatch Security Review twice in one run; the Change Checks in step F report this step's result.
-- If no callable operation is registered, perform only architecture-visible security checks required by loaded constitutions, mark the independent security review `Unavailable` (or `Degraded` on security-sensitive changes), and report degraded coverage without claiming a pass.
+- If no callable operation is registered, perform all security checks required by loaded `security.md` and other constitutions on whole touched files, mark the independent security review `Unavailable` (or `Degraded` on security-sensitive changes), and report degraded coverage without claiming a pass. Even when `sr-branch` is callable and completes, `ag-verify` still verifies declared `security.md` rules directly on whole touched files.
 - If security findings are architecture-relevant, classify them as `Security-Architecture Conflict` and preserve the Security Review operation's own severity and blocking decision.
 
 #### F. Change Checks
@@ -168,7 +169,7 @@ Build internal representations:
 
 ### 4. Severity Assignment
 
-- Preserve each governing policy's native severity, then record `Blocking: Yes/No` separately. Architecture P0 and configured hygiene/security blocking levels fail the gate; advisory findings do not.
+- Preserve each governing policy's native severity, then record `Blocking: Yes/No` separately. Architecture `P0`, unresolved `CRITICAL` constitution, architecture, or security violations introduced or touched by the change, and configured hygiene/security blocking levels fail the gate; advisory `HIGH` (when non-blocking) and `MEDIUM`/`LOW` findings require explicit user acceptance or a tracked refactor task if deferred.
 - **CRITICAL**: Task marked done but implementation is missing; policy-designated critical Constitution violation.
 - **HIGH**: Boundary bypass (e.g., direct DB access from UI), unless the constitution designates it CRITICAL or P0; Contract mismatch; Missing error-handling/edge-cases from spec; Major boundary erosion; repeated business rules with no shared extraction.
 - **MEDIUM**: Pattern drift; Task-referenced file exists but logic is incomplete.

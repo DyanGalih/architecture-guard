@@ -174,10 +174,10 @@ IF `security-review` is available as a host capability:
 
 ### Step 5 — Architecture Review on Implementation
 
-Resolve {adapter_command:architecture-review}. If it identifies a registered capability, invoke it; otherwise perform the adapter's documented inline review. Never execute descriptive fallback prose as a shell or slash command. Pass the base branch this work will merge into as its **Base ref** and state that this skill is the Security Review owner (Step 4 dispatches it), so the review's Change Checks report that result instead of dispatching Security Review again.
+Resolve {adapter_command:architecture-review}. If it identifies a registered capability, invoke it with `mode=architecture` and whole-file touched-file audit-parity scope; otherwise perform the adapter's documented inline review. Never execute descriptive fallback prose as a shell or slash command. Pass the base branch this work will merge into as its **Base ref** and state that this skill is the Security Review owner (Step 4 dispatches it), so the review's Change Checks report that result instead of dispatching Security Review again—while still evaluating all declared `security.md` rules directly on touched files.
 
-Review implementation against:
-- Every declared or present governance, architecture, security, and layout Markdown file resolved from the selected configuration.
+Evaluate all dimensions in prioritized order (**Priority 1: Architecture & Constitution → Priority 2: Security → Priority 3: Correctness & Performance**) across whole touched files (not only diff hunks) against:
+- Every declared or present governance, architecture, security, and layout Markdown file resolved from the selected configuration (not only `"MUST"` rules), plus applicable framework preset and Sonar rules.
 - Plan, tasks, and `{adapter_path:security-constraints}`.
 - Accepted deviations and any available Flash-Mem context.
 
@@ -210,8 +210,12 @@ IF the Constitution marks any architecture violation as P0 (blocking), at ANY re
   STOP implementation
   Surface violations in report
   Return early with architecture remediation tasks; a simple proceed prompt cannot override P0
-ELSE IF Architecture Review finds CRITICAL or HIGH violations:
-  Continue with warning
+ELSE IF Architecture Review or Security Review finds unresolved CRITICAL constitution, architecture, or security violations (introduced or touched by this change):
+  STOP implementation
+  Surface violations in report
+  Return remediation tasks; do not mark complete until resolved
+ELSE IF Architecture Review finds remaining non-blocking CRITICAL or HIGH violations (e.g., HIGH advisory findings):
+  Continue with warning (fix MEDIUM/LOW in-loop first; require explicit user acceptance or tracked refactor task if deferred)
   Create non-blocking refactor tasks
   Flag for post-merge remediation
 ELSE:
