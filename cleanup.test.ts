@@ -672,3 +672,81 @@ test('inventory qualifies refs/heads, excludes locked/prunable-recreated/primary
     fs.rmSync(recreatedWt, { recursive: true, force: true });
   }
 });
+
+test('cleanup inventory discovers local submodules, hierarchical nested repos, and dev base without origin', () => {
+  const workspace = repo('ag-ws-multi-');
+  const subOrigin = repo('ag-sub-src-');
+  const subWt = `${workspace}-sub-wt`;
+  const nestedWt = `${workspace}-nested-wt`;
+  try {
+    fs.mkdirSync(path.join(workspace, '.architecture-guard'), { recursive: true });
+    fs.writeFileSync(path.join(workspace, '.architecture-guard', 'config.yml'), 'adapter: openspec\n');
+
+    // Prepare submodule source repo using local `dev` branch (no `main`/`master`)
+    git(subOrigin, 'branch', '-m', 'dev');
+    fs.writeFileSync(path.join(subOrigin, 'lib.txt'), 'v1\n');
+    git(subOrigin, 'add', 'lib.txt');
+    git(subOrigin, 'commit', '-m', 'sub v1');
+
+    // Add submodule inside workspace and create a linked worktree for the submodule
+    git(workspace, '-c', 'protocol.file.allow=always', 'submodule', 'add', subOrigin, 'libs/sub');
+    git(workspace, 'commit', '-m', 'add submodule');
+    const subDir = path.join(workspace, 'libs', 'sub');
+    git(subDir, 'checkout', '-B', 'dev');
+    git(subDir, 'worktree', 'add', '-b', 'feat/sub-merged', subWt);
+    fs.writeFileSync(path.join(subWt, 'sub-feat.txt'), 'ok\n');
+    git(subWt, 'add', 'sub-feat.txt');
+    git(subWt, 'commit', '-m', 'sub feature');
+    git(subDir, 'merge', '--ff-only', 'feat/sub-merged');
+
+    // Create hierarchical nested git repo (depth 3) with its own linked worktree
+    const nestedDir = path.join(workspace, 'services', 'nested', 'app');
+    fs.mkdirSync(nestedDir, { recursive: true });
+    git(nestedDir, 'init', '-b', 'main');
+    git(nestedDir, 'config', 'user.name', 'Test');
+    git(nestedDir, 'config', 'user.email', 'test@example.com');
+    fs.writeFileSync(path.join(nestedDir, 'app.txt'), 'init\n');
+    git(nestedDir, 'add', 'app.txt');
+    git(nestedDir, 'commit', '-m', 'nested init');
+    git(nestedDir, 'worktree', 'add', '-b', 'feat/nested-merged', nestedWt);
+    fs.writeFileSync(path.join(nestedWt, 'feat.txt'), 'ok\n');
+    git(nestedWt, 'add', 'feat.txt');
+    git(nestedWt, 'commit', '-m', 'nested feature');
+    git(nestedDir, 'merge', '--ff-only', 'feat/nested-merged');
+
+    // Linked worktree placed inside workspace should not be double-counted as a separate repo
+    git(workspace, 'worktree', 'add', '-b', 'feat/ws-inside', path.join(workspace, 'worktrees', 'ws-inside'));
+
+    // Ignored directory with .git should be skipped
+    const ignoredRepo = path.join(workspace, 'node_modules', 'ignored-pkg');
+    fs.mkdirSync(ignoredRepo, { recursive: true });
+    git(ignoredRepo, 'init', '-b', 'main');
+
+    const result = cleanup({ inventory: true }, workspace);
+    assert.equal(result.status, 'success');
+    const repoNames = result.inventory!.map(entry => entry.repository);
+    assert.ok(repoNames.includes('workspace'));
+    assert.ok(repoNames.includes('libs/sub'));
+    assert.ok(repoNames.includes('services/nested/app'));
+    assert.ok(!repoNames.includes('worktrees/ws-inside'));
+    assert.ok(!repoNames.includes('node_modules/ignored-pkg'));
+
+    const subInv = result.inventory!.find(entry => entry.repository === 'libs/sub')!;
+    assert.equal(subInv.base, 'dev');
+    const subWtEntry = subInv.worktrees.find(entry => entry.branch === 'feat/sub-merged');
+    assert.ok(subWtEntry);
+    assert.equal(subWtEntry.merged, true);
+    assert.equal(subWtEntry.eligibleForDeletion, true);
+
+    const nestedInv = result.inventory!.find(entry => entry.repository === 'services/nested/app')!;
+    const nestedWtEntry = nestedInv.worktrees.find(entry => entry.branch === 'feat/nested-merged');
+    assert.ok(nestedWtEntry);
+    assert.equal(nestedWtEntry.merged, true);
+    assert.equal(nestedWtEntry.eligibleForDeletion, true);
+  } finally {
+    cleanupRoot(workspace);
+    cleanupRoot(subOrigin);
+    fs.rmSync(subWt, { recursive: true, force: true });
+    fs.rmSync(nestedWt, { recursive: true, force: true });
+  }
+});
