@@ -994,7 +994,7 @@ What are the naming conventions per identifier kind?
 (Ask for a short table covering variables, booleans, types/classes/interfaces, enum members, constants, object literal keys - don't invent one)
 ```
 
-Record the resolved convention in the `Naming and namespace convention` row of the `Workspace Binding` in `{adapter_path:arch-constitution}`. Initialization must not complete with that row unanswered. Resolve it in this order: the active preset's `## Naming Standards` first, else the language's native convention. Never leave it blank or impose a casing the architecture constitution does not own.
+Record the resolved convention in the `Naming and namespace convention` row of the `Workspace Binding` in `{adapter_path:arch-constitution}`. Initialization must not complete with that row unanswered. Record the user's explicit answer from the table above first; for any unanswered choices, resolve in this order: the active preset's `## Naming Standards` first, else the language's native convention. Never leave it blank or impose a casing the architecture constitution does not own.
 
 ---
 
