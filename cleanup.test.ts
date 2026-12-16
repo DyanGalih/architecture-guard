@@ -717,10 +717,12 @@ test('cleanup inventory discovers local submodules, hierarchical nested repos, a
     // Linked worktree placed inside workspace should not be double-counted as a separate repo
     git(workspace, 'worktree', 'add', '-b', 'feat/ws-inside', path.join(workspace, 'worktrees', 'ws-inside'));
 
-    // Ignored directory with .git should be skipped
+    // Ignored directory with .git should be skipped, and submodule under excluded vendor/ should also be skipped
     const ignoredRepo = path.join(workspace, 'node_modules', 'ignored-pkg');
     fs.mkdirSync(ignoredRepo, { recursive: true });
     git(ignoredRepo, 'init', '-b', 'main');
+    git(workspace, '-c', 'protocol.file.allow=always', 'submodule', 'add', subOrigin, 'vendor/dependency');
+    git(workspace, 'commit', '-m', 'add vendor submodule');
 
     const result = cleanup({ inventory: true }, workspace);
     assert.equal(result.status, 'success');
@@ -730,6 +732,7 @@ test('cleanup inventory discovers local submodules, hierarchical nested repos, a
     assert.ok(repoNames.includes('services/nested/app'));
     assert.ok(!repoNames.includes('worktrees/ws-inside'));
     assert.ok(!repoNames.includes('node_modules/ignored-pkg'));
+    assert.ok(!repoNames.includes('vendor/dependency'));
 
     const subInv = result.inventory!.find(entry => entry.repository === 'libs/sub')!;
     assert.equal(subInv.base, 'dev');

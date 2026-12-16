@@ -272,6 +272,13 @@ export function detectNestedRepositories(workspace: string, maxDepth = 2): strin
   return found.sort();
 }
 
+// Returns true if any segment of a workspace-relative path is hidden or matches skipped dependency/fixture directories.
+export function isExcludedWorkspacePath(relativePath: string): boolean {
+  const normalized = toPosixPath(relativePath);
+  if (!normalized) return false;
+  return normalized.split('/').some(part => part.startsWith('.') || SKIPPED_DIRECTORIES.has(part) || SKIPPED_NAMES.test(part));
+}
+
 // All workspace-contained Git repositories (standalone nested `.git` dirs and initialized submodules),
 // descending past repository boundaries to support hierarchical layouts while respecting skip rules.
 export function discoverWorkspaceRepositories(workspace: string, maxDepth = 6): string[] {

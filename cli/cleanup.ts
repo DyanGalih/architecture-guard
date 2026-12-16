@@ -7,6 +7,7 @@ import {
   discoverWorkspaceRepositories,
   gitToplevel,
   insideWorkspace,
+  isExcludedWorkspacePath,
   isGitRepository,
   locateWorkspace,
   toPosixPath,
@@ -395,7 +396,7 @@ function inventoryRepositories(cwd: string, target?: string): Array<{ name: stri
     for (const subPath of subPaths) {
       const subDir = path.join(repos[i].root, subPath);
       const wsRel = toPosixPath(path.relative(workspace, subDir));
-      if (insideWorkspace(workspace, wsRel)) {
+      if (insideWorkspace(workspace, wsRel) && !isExcludedWorkspacePath(wsRel)) {
         addRepo(wsRel, subDir);
       }
     }
