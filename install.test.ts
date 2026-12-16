@@ -3011,12 +3011,12 @@ test('apply gates memory writes and branch creation, and reads correctly after m
   assert.match(installed, /If the adapter-defined "architecture-apply" action names a native update capability/);
 });
 
-test('governed-implement uses the hygiene runner and P0-only architecture blocking', () => {
+test('governed-implement uses the hygiene runner and P0/CRITICAL architecture and security blocking', () => {
   const prompt = orchestrationPrompt('governed-implement.md');
   assert.doesNotMatch(prompt, /architecture-guard resolve hygiene-rules --list/);
   assert.match(prompt, /Run \{adapter_command:hygiene\} \(the `architecture-guard hygiene --json` runner\)/);
   assert.match(prompt, /any file deletion or any fix outside that scope needs its own preview and explicit approval/);
-  assert.match(prompt, /Architecture findings block only when the Constitution marks them P0; security findings block only when the security policy designates them blocking/);
+  assert.match(prompt, /Architecture findings block when the Constitution marks them P0 or when an unresolved CRITICAL constitution, architecture, or security violation introduced or touched by the change remains; security findings also block when the security policy designates them blocking/);
 });
 
 test('legacy workflow does not claim whole-branch checks its registered verifier lacks', () => {
@@ -5906,4 +5906,26 @@ test('init configures housekeeping.include_origin as local-only (false) by defau
   } finally {
     fs.rmSync(cwd, { recursive: true, force: true });
   }
+});
+
+test('governed-implement, review-implementation, and verify enforce audit-parity priority order, whole-file scope, direct security.md checks, and CRITICAL blocking', () => {
+  const implement = orchestrationPrompt('governed-implement.md');
+  const review = orchestrationPrompt('review-implementation.md');
+  const verify = orchestrationPrompt('verify.md');
+
+  for (const prompt of [implement, review, verify]) {
+    const p1 = prompt.search(/Priority 1.*Architecture & Constitution/);
+    const p2 = prompt.search(/Priority 2.*Security/);
+    const p3 = prompt.search(/Priority 3.*Correctness & Performance/);
+    assert.ok(p1 !== -1 && p2 !== -1 && p3 !== -1 && p1 < p2 && p2 < p3, 'priorities must appear in order 1 -> 2 -> 3');
+    assert.match(prompt, /whole touched files/i);
+    assert.match(prompt, /(verifying|evaluating|evaluate|verify)[\s\S]{0,80}security\.md[\s\S]{0,80}touched files/i);
+  }
+
+  assert.match(implement, /mode=architecture/);
+  assert.match(implement, /unresolved CRITICAL constitution, architecture, or security violations[\s\S]*?STOP implementation/);
+  assert.match(implement, /IF Security Review or Architecture Review finds a policy-designated blocking security violation \(at ANY severity\):[\s\S]*?STOP implementation completion/);
+  assert.match(review, /whole-file touched-file audit-parity scope[\s\S]*?reading the whole file rather than only changed hunks/);
+  assert.match(verify, /not only `"MUST"` rules/);
+  assert.match(verify, /unresolved `CRITICAL` constitution, architecture, or security violations[^\n]*fail the gate/);
 });

@@ -174,10 +174,10 @@ IF `security-review` is available as a host capability:
 
 ### Step 5 — Architecture Review on Implementation
 
-Resolve {adapter_command:architecture-review}. If it identifies a registered capability, invoke it; otherwise perform the adapter's documented inline review. Never execute descriptive fallback prose as a shell or slash command. Pass the base branch this work will merge into as its **Base ref** and state that this skill is the Security Review owner (Step 4 dispatches it), so the review's Change Checks report that result instead of dispatching Security Review again.
+Resolve {adapter_command:architecture-review}. If it identifies a registered capability, invoke it with `mode=architecture` and whole-file touched-file audit-parity scope; otherwise perform the adapter's documented inline review. Never execute descriptive fallback prose as a shell or slash command. Pass the base branch this work will merge into as its **Base ref** and state that this skill is the Security Review owner (Step 4 dispatches it), so the review's Change Checks report that result instead of dispatching Security Review again—while still evaluating all declared `security.md` rules directly on touched files.
 
-Review implementation against:
-- Every declared or present governance, architecture, security, and layout Markdown file resolved from the selected configuration.
+Evaluate all dimensions in prioritized order (**Priority 1: Architecture & Constitution → Priority 2: Security → Priority 3: Correctness & Performance**) across whole touched files (not only diff hunks) against:
+- Every declared or present governance, architecture, security, and layout Markdown file resolved from the selected configuration (not only `"MUST"` rules), plus applicable framework preset and Sonar rules.
 - Plan, tasks, and `{adapter_path:security-constraints}`.
 - Accepted deviations and any available Flash-Mem context.
 
@@ -210,14 +210,18 @@ IF the Constitution marks any architecture violation as P0 (blocking), at ANY re
   STOP implementation
   Surface violations in report
   Return early with architecture remediation tasks; a simple proceed prompt cannot override P0
-ELSE IF Architecture Review finds CRITICAL or HIGH violations:
-  Continue with warning
+ELSE IF Architecture Review or Security Review finds unresolved CRITICAL constitution, architecture, or security violations (introduced or touched by this change):
+  STOP implementation
+  Surface violations in report
+  Return remediation tasks; do not mark complete until resolved
+ELSE IF Architecture Review finds remaining non-blocking CRITICAL or HIGH violations (e.g., HIGH advisory findings):
+  Continue with warning (fix MEDIUM/LOW in-loop first; require explicit user acceptance or tracked refactor task if deferred)
   Create non-blocking refactor tasks
   Flag for post-merge remediation
 ELSE:
   Continue to Step 6
 
-IF Security Review finds a policy-designated blocking violation:
+IF Security Review or Architecture Review finds a policy-designated blocking security violation (at ANY severity):
   STOP implementation completion
   Surface the security remediation tasks independently of architecture findings
 ```
@@ -264,7 +268,11 @@ Produce a final `Governed Implementation Summary`.
   - Surface violations immediately; Step 5.1 tries to fix them within the approved scope
   - STOP implementation workflow if any remain after Step 5.1
   - Return early with remediation guidance
-- If CRITICAL or HIGH but not P0:
+- If Architecture Review or Security Review finds unresolved CRITICAL constitution, architecture, or security violations introduced or touched by this change:
+  - Surface violations immediately; Step 5.1 tries to fix them within the approved scope
+  - STOP implementation workflow if any remain after Step 5.1
+  - Return remediation tasks; do not mark complete until resolved
+- If HIGH (non-blocking) but not P0 or CRITICAL:
   - Continue with warning
   - Create non-blocking refactor tasks
   - Flag for post-merge remediation
@@ -329,5 +337,5 @@ If implementation repeatedly violates a standard because the standard is outdate
 
 - **Modular**: Do not mix security findings into a generic architecture list.
 - **Framework-Agnostic**: Maintain boundary concepts (Entry, Domain, Data).
-- **Non-Blocking by Default**: Architecture findings block only when the Constitution marks them P0; security findings block only when the security policy designates them blocking. Either stops the workflow (Step 5.5); severity alone never blocks.
+- **Non-Blocking by Default**: Architecture findings block when the Constitution marks them P0 or when an unresolved CRITICAL constitution, architecture, or security violation introduced or touched by the change remains; security findings also block when the security policy designates them blocking at any severity. Either stops the workflow (Step 5.5), while non-blocking HIGH, MEDIUM, and LOW findings remain non-blocking.
 - **Memory-First**: Prefer cached synthesis and selected index entries before broad file reads.
