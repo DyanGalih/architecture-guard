@@ -3762,6 +3762,7 @@ test('e2e-testing decides UI, API, or Skip from the spec and uses Playwright for
   assert.match(helper, /if \(!dir\.startsWith\(evidence \+ path\.sep\)\) throw/, 'live path containment must be enforced');
   assert.match(helper, /if \(canonicalProbe !== canonicalRoot && !canonicalProbe\.startsWith\(canonicalRoot \+ path\.sep\)\) \{\n\s*throw new Error\(`evidence path escapes its directory/, 'the ancestor comparison must be contiguous with its rejection');
   assert.match(helper, /evidence path escapes its directory through/, 'a symlinked ancestor must abort the run');
+  assert.match(helper, /await fs\.mkdir\(path\.resolve\(dir\), \{ recursive: false \}\);/, 'an existing run folder must be rejected rather than reused');
   assert.doesNotMatch(helper, /target\.page\(\)/, 'the helper must not couple to an optional Locator API surface');
   assert.doesNotMatch(helper, /dataset\.html/, 'the helper must not read markup back out of the page under test');
   assert.match(helper, /follow-refusing flags/);

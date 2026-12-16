@@ -109,7 +109,7 @@ export async function ensureEvidenceDir(dir: string, evidenceRoot: string): Prom
   if (canonicalProbe !== canonicalRoot && !canonicalProbe.startsWith(canonicalRoot + path.sep)) {
     throw new Error(`evidence path escapes its directory through ${probe}`);
   }
-  await fs.mkdir(path.resolve(dir), { recursive: true });
+  await fs.mkdir(path.resolve(dir), { recursive: false });
 }
 
 async function paint(page: Page, id: string, blocks: Block[]): Promise<void> {
