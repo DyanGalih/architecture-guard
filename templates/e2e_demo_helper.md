@@ -56,10 +56,10 @@ export function assertDemoAllowed(): void {
 
 /**
  * Terminal attestation runs in the process that launched the runner, not in a worker.
- * Call this from the top level of the project's Playwright config. Workers may not own a
- * TTY even in an interactive local run, so checking there fails closed and silently drops
- * recordings. An environment variable is not a substitute: only this process can observe
- * the terminal.
+ * Call this from the demo launch script or npm script before starting Playwright. Workers
+ * may not own a TTY even in an interactive local run, so checking there fails closed and
+ * silently drops recordings. An environment variable is not a substitute: only this process
+ * can observe the terminal.
  */
 export function attestLocalTerminal(): void {
   if (!DEMO) return;
@@ -88,7 +88,17 @@ export function composeEvidencePath(root: string, key: string, scene: string, en
  * through a symlinked ancestor. Walk up to the nearest existing ancestor instead.
  */
 export async function ensureEvidenceDir(dir: string, evidenceRoot: string): Promise<void> {
-  const canonicalRoot = await fs.realpath(evidenceRoot);
+  const root = path.resolve(evidenceRoot);
+  let rootProbe = root;
+  while (!existsSync(rootProbe)) {
+    const parent = path.dirname(rootProbe);
+    if (parent === rootProbe) throw new Error(`no existing ancestor for ${evidenceRoot}`);
+    rootProbe = parent;
+  }
+  const canonicalParent = await fs.realpath(rootProbe);
+  if (canonicalParent !== rootProbe) throw new Error(`evidence root resolves through ${rootProbe}`);
+  await fs.mkdir(root, { recursive: true });
+  const canonicalRoot = await fs.realpath(root);
   let probe = path.resolve(dir);
   while (!existsSync(probe)) {
     const parent = path.dirname(probe);

@@ -3752,7 +3752,9 @@ test('e2e-testing decides UI, API, or Skip from the spec and uses Playwright for
   assert.match(helper, /sceneOverlays\(page\)\.set\(id, blocks\)/, 'narration must be replayed from module memory, not re-read from the page');
   assert.match(helper, /new WeakMap<Page, Map<string, Block\[\]>>/, 'replay state must be scoped per page');
   assert.match(helper, /overlays\.set\(page, new Map\(\)\)/, 'a new scene must clear its page replay state');
-  assert.match(helper, /const canonicalRoot = await fs\.realpath\(evidenceRoot\);/, 'the evidence root itself must be canonicalized, or a symlinked root defeats the ancestor check');
+  assert.match(helper, /const root = path\.resolve\(evidenceRoot\);\n\s*let rootProbe = root;\n\s*while \(!existsSync\(rootProbe\)\)/, 'a missing evidence root must walk to an existing ancestor before creation');
+  assert.match(helper, /const canonicalParent = await fs\.realpath\(rootProbe\);\n\s*if \(canonicalParent !== rootProbe\) throw new Error\(`evidence root resolves through/, 'a symlinked evidence-root ancestor must be rejected before creation');
+  assert.match(helper, /await fs\.mkdir\(root, \{ recursive: true \}\);\n\s*const canonicalRoot = await fs\.realpath\(root\);/, 'the fresh evidence root must be created before its canonical path is used');
   assert.match(helper, /while \(!existsSync\(probe\)\)/, 'containment must validate the nearest existing ancestor before creating the run folder');
   assert.match(helper, /import \{ existsSync \} from 'node:fs';/, 'the ancestor walk must import the sync API it calls');
   assert.match(helper, /canonicalProbe\.startsWith\(canonicalRoot \+ path\.sep\)/, 'the ancestor must be checked canonically');
