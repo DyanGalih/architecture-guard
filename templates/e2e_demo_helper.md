@@ -12,7 +12,7 @@ Narration text is **trusted author input only** — story keys, titles, and step
 
 1. **CI guard** — a union of host indicators, not one variable.
 2. **Terminal check** — `attestLocalTerminal()` aborts in the process that launches Playwright when no interactive terminal is present; it is never called from the config file or a fixture, and no environment flag replaces it.
-3. **Inert overlays** — `pointer-events: none` and `aria-hidden="true"` on every injected node, so nothing is clickable or exposed to assistive technology.
+3. **Inert overlays** — every injected node carries `pointer-events: none` and `aria-hidden="true"`, and its content renders inside a **closed** shadow root. `aria-hidden` alone is not enough: Playwright pierces shadow DOM by default and only closed roots are unreachable, so without it a caption such as "Order confirmed" is matchable by `getByText('Order confirmed')` and can satisfy the assertion it was meant to illustrate.
 4. **Caption re-application** — navigation destroys injected DOM, so narration is replayed from module memory after every load, never re-read from the page. Replay state is held **per page and per scene**: a new scene clears its page's state, so an earlier scene's caption or summary can never reappear.
 5. **Condition before pause** — a fixed pause is reachable only after the caller has awaited the element or state; it never substitutes for a readiness or settling wait.
 6. **Name sanitization** — output path components carry no separator and no parent segment.
@@ -134,7 +134,8 @@ async function paint(page: Page, id: string, blocks: Block[]): Promise<void> {
         node.textContent = block.text;
         card.appendChild(node);
       }
-      host.appendChild(card);
+      // Closed mode: Playwright's locators pierce open shadow roots but not closed ones.
+      host.attachShadow({ mode: 'closed' }).appendChild(card);
       document.body.appendChild(host);
     },
     { id, blocks },
@@ -186,11 +187,12 @@ export async function pointer(page: Page, x: number, y: number, options: { click
     Object.assign(host.style, { position: 'fixed', left: `${x}px`, top: `${y}px`, pointerEvents: 'none', zIndex: '2147483647' });
     const dot = document.createElement('div');
     Object.assign(dot.style, { width: '18px', height: '18px', borderRadius: '50%', background: '#f59e0b', boxShadow: '0 0 0 4px rgba(245,158,11,.35)' });
-    host.appendChild(dot);
+    const root = host.attachShadow({ mode: 'closed' });
+    root.appendChild(dot);
     if (click) {
       const ripple = document.createElement('div');
       Object.assign(ripple.style, { position: 'absolute', left: '-14px', top: '-14px', width: '28px', height: '28px', border: '3px solid #f59e0b', borderRadius: '50%' });
-      host.appendChild(ripple);
+      root.appendChild(ripple);
     }
     document.body.appendChild(host);
   }, { x, y, click: Boolean(options.click) });

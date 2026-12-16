@@ -3676,6 +3676,8 @@ test('e2e-testing decides UI, API, or Skip from the spec and uses Playwright for
   assert.match(demo, /draw a pointer/i);
   assert.match(demo, /re-attach captions and cards after every page load/i);
   assert.match(demo, /pointer-events: none.*aria-hidden/s);
+  assert.match(demo, /renders inside a \*\*closed\*\* shadow root/, 'overlays must be unreachable by locators, not merely invisible to users');
+  assert.match(demo, /no narration string may be reachable by any locator/);
   assert.match(demo, /accessibility tree and accessible-name set/i);
   assert.match(demo, /identical with demo on and off/i);
   assert.match(demo, /same scene files run unchanged in CI/i);
@@ -3721,6 +3723,8 @@ test('e2e-testing decides UI, API, or Skip from the spec and uses Playwright for
   assert.match(helper, /if \(!process\.stdin\.isTTY\) throw new Error\('demo mode needs an interactive terminal/, 'terminal attestation must abort');
   assert.match(helper, /pointerEvents: 'none'/);
   assert.match(helper, /setAttribute\('aria-hidden', 'true'\)/);
+  assert.match(helper, /attachShadow\(\{ mode: 'closed' \}\)/, 'narration must render in a closed shadow root so locators cannot reach it');
+  assert.equal(helper.split("attachShadow({ mode: 'closed' })").length - 1, 2, 'both overlay paths must be closed');
   assert.match(helper, /for \(const \[id, blocks\] of sceneOverlays\(page\)\) await paint\(page, id, blocks\);/, 'reattach must replay this page only, from module memory');
   assert.match(helper, /AFTER the element or state has already been awaited/i);
   assert.match(helper, /Name sanitization/, 'name sanitization rule missing from the helper');
