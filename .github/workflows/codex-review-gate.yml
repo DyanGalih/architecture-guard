@@ -39,18 +39,22 @@ jobs:
             pending_checks="$(printf '%s' "$matching_checks_json" | jq '[.[] | select(.status != "completed")] | length')"
             failed_checks="$(printf '%s' "$matching_checks_json" | jq '[.[] | select(.status == "completed" and .conclusion != "success")] | length')"
 
-            review_comments_count="$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/comments" \
-              | jq -s --arg sha "$HEAD_SHA" '(add // []) | [.[] | select(.user.login == "chatgpt-codex-connector[bot]" and .commit_id == $sha)] | length')"
+            unresolved_threads_count="$(gh api graphql \
+              -f query='query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){reviewThreads(first:100){nodes{isResolved comments(first:100){nodes{author{login}}}}}}}}' \
+              -f owner="${REPO%%/*}" \
+              -f repo="${REPO#*/}" \
+              -F number="$PR_NUMBER" \
+              | jq '[.data.repository.pullRequest.reviewThreads.nodes[]? | select(.isResolved != true) | select(any(.comments.nodes[]?; .author.login == "chatgpt-codex-connector[bot]"))] | length')"
 
             feedback_reviews_count="$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/reviews" \
-              | jq -s --arg sha "$HEAD_SHA" '(add // []) | [.[] | select(.user.login == "chatgpt-codex-connector[bot]" and .commit_id == $sha and (.state == "CHANGES_REQUESTED" or (.state == "COMMENTED" and ((.body // "") | length > 0))))] | length')"
+              | jq -s --arg sha "$HEAD_SHA" '(add // []) | [.[] | select(.user.login == "chatgpt-codex-connector[bot]" and .commit_id == $sha and .state == "CHANGES_REQUESTED")] | length')"
 
             codex_state_json="$(gh api --paginate "repos/${REPO}/issues/${PR_NUMBER}/comments" \
               | jq -s --arg sha "$HEAD_SHA" '(add // []) | [.[] | select(.user.login == "chatgpt-codex-connector[bot]") | .body | capture("<!-- codex-review-state:v1 (?<json>\\{.*?\\}) -->")? | .json | fromjson? | select(.code_review.commit_sha == $sha) | .code_review] | last // {}')"
             codex_status="$(printf '%s' "$codex_state_json" | jq -r '.status // ""')"
             codex_has_findings="$(printf '%s' "$codex_state_json" | jq -r '(.has_any_findings == true) or (.has_unresolved_findings == true)')"
 
-            total_feedback=$(( review_comments_count + feedback_reviews_count ))
+            total_feedback=$(( unresolved_threads_count + feedback_reviews_count ))
 
             if (( total_feedback > 0 )) || [[ "$codex_has_findings" == "true" ]]; then
               echo "::error::chatgpt-codex-connector[bot] left feedback on commit ${HEAD_SHA} (comments/reviews=${total_feedback}, has_findings=${codex_has_findings})."

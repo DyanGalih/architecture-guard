@@ -3752,6 +3752,8 @@ test('e2e-testing decides UI, API, or Skip from the spec and uses Playwright for
   assert.match(helper, /sceneOverlays\(page\)\.set\(id, blocks\)/, 'narration must be replayed from module memory, not re-read from the page');
   assert.match(helper, /new WeakMap<Page, Map<string, Block\[\]>>/, 'replay state must be scoped per page');
   assert.match(helper, /overlays\.set\(page, new Map\(\)\)/, 'a new scene must clear its page replay state');
+  assert.match(helper, /const top = id === 'e2e-demo-caption' \? '120px' : id === 'e2e-demo-summary' \? '228px' : '12px';/, 'narration cards must not overlap');
+  assert.match(helper, /for \(const id of \['e2e-demo-intro', 'e2e-demo-caption', 'e2e-demo-summary'\]\) document\.getElementById\(id\)\?\.remove\(\);/, 'a new scene must remove prior rendered narration');
   assert.match(helper, /const root = path\.resolve\(evidenceRoot\);\n\s*let rootProbe = root;\n\s*while \(!existsSync\(rootProbe\)\)/, 'a missing evidence root must walk to an existing ancestor before creation');
   assert.match(helper, /const canonicalParent = await fs\.realpath\(rootProbe\);\n\s*if \(canonicalParent !== rootProbe\) throw new Error\(`evidence root resolves through/, 'a symlinked evidence-root ancestor must be rejected before creation');
   assert.match(helper, /await fs\.mkdir\(root, \{ recursive: true \}\);\n\s*const canonicalRoot = await fs\.realpath\(root\);/, 'the fresh evidence root must be created before its canonical path is used');

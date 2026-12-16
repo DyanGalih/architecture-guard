@@ -120,8 +120,9 @@ async function paint(page: Page, id: string, blocks: Block[]): Promise<void> {
       const host = document.createElement('div');
       host.id = id;
       host.setAttribute('aria-hidden', 'true');
+      const top = id === 'e2e-demo-caption' ? '120px' : id === 'e2e-demo-summary' ? '228px' : '12px';
       Object.assign(host.style, {
-        position: 'fixed', left: '0', right: '0', top: '12px', zIndex: '2147483647',
+        position: 'fixed', left: '0', right: '0', top, zIndex: '2147483647',
         pointerEvents: 'none', display: 'flex', justifyContent: 'center', fontFamily: 'system-ui, sans-serif',
       });
       const card = document.createElement('div');
@@ -159,6 +160,9 @@ export async function intro(page: Page, meta: { key: string; title: string; poin
     { tag: 'strong', text: `${meta.key}  ${meta.title}` },
     ...meta.points.map((text) => ({ tag: 'li' as const, text })),
   ];
+  await page.evaluate(() => {
+    for (const id of ['e2e-demo-intro', 'e2e-demo-caption', 'e2e-demo-summary']) document.getElementById(id)?.remove();
+  });
   overlays.set(page, new Map());            // a new scene starts with no replayed state
   await paint(page, 'e2e-demo-intro', blocks);
 }
