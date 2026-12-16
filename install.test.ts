@@ -3793,6 +3793,18 @@ test('review-pr runs Security Review when sr-branch is registered, read-only, an
   assert.match(orchestrationPrompt('review-implementation.md'), /report it for the caller when the caller owns Security Review/);
 });
 
+test('Codex review gate paginates and counts only unresolved current feedback', () => {
+  const workflow = fs.readFileSync(path.join(repoRoot, '.github/workflows/codex-review-gate.yml'), 'utf8');
+  assert.match(workflow, /gh api graphql --paginate --slurp/);
+  assert.match(workflow, /\$endCursor:String/);
+  assert.match(workflow, /reviewThreads\(first:100,after:\$endCursor\)/);
+  assert.match(workflow, /pageInfo\{hasNextPage endCursor\}/);
+  assert.match(workflow, /author\.login == "chatgpt-codex-connector" or \.author\.login == "chatgpt-codex-connector\[bot\]"/);
+  assert.match(workflow, /\.isResolved != true/);
+  assert.match(workflow, /\.state == "CHANGES_REQUESTED"/);
+  assert.doesNotMatch(workflow, /codex_has_findings/);
+});
+
 test('review-pr offers Approve with comments only when no finding is blocking, and approves only after comments post', () => {
   const prompt = orchestrationPrompt('review-pr.md');
   const ask = prompt.slice(prompt.indexOf('## Step 6 — Show the Draft and Ask'), prompt.indexOf('## Step 7 — Post the Review'));
