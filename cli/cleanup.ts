@@ -371,32 +371,43 @@ function inventoryRepositories(cwd: string, target?: string): Array<{ name: stri
     return [{ name: path.basename(root), root }];
   }
   const { workspace } = locateWorkspace(cwd);
+  const workspaceRoot = realPath(workspace);
   const seen = new Set<string>();
   const seenCommonDirs = new Set<string>();
   const repos: Array<{ name: string; root: string }> = [];
   const addRepo = (name: string, dir: string) => {
     const resolved = realPath(dir);
-    if (seen.has(resolved) || !isGitRepository(resolved)) return;
-    const commonDir = gitCommonDir(resolved);
+    if (!isGitRepository(resolved)) return;
+    const primary = worktrees(resolved)[0]?.path;
+    const primaryReal = primary ? realPath(primary) : resolved;
+    const primaryRel = toPosixPath(path.relative(workspaceRoot, primaryReal));
+    const usePrimary = primaryReal !== resolved
+      && isGitRepository(primaryReal)
+      && insideWorkspace(workspaceRoot, primaryRel)
+      && !isExcludedWorkspacePath(primaryRel);
+    const targetRoot = usePrimary ? primaryReal : resolved;
+    const targetName = usePrimary ? primaryRel : name;
+    if (seen.has(targetRoot)) return;
+    const commonDir = gitCommonDir(targetRoot);
     if (commonDir && seenCommonDirs.has(commonDir)) return;
-    seen.add(resolved);
+    seen.add(targetRoot);
     if (commonDir) seenCommonDirs.add(commonDir);
-    repos.push({ name, root: resolved });
+    repos.push({ name: targetName, root: targetRoot });
   };
-  addRepo('workspace', workspace);
+  addRepo('workspace', workspaceRoot);
   for (const repo of configuredRepositories(workspace)) {
     addRepo(repo.name, repo.absolutePath);
   }
-  for (const relPath of discoverWorkspaceRepositories(workspace)) {
-    addRepo(relPath, path.join(workspace, relPath));
+  for (const relPath of discoverWorkspaceRepositories(workspaceRoot)) {
+    addRepo(relPath, path.join(workspaceRoot, relPath));
   }
   for (let i = 0; i < repos.length; i++) {
     const subPaths = submodulePaths(repos[i].root);
     if (!subPaths) continue;
     for (const subPath of subPaths) {
       const subDir = path.join(repos[i].root, subPath);
-      const wsRel = toPosixPath(path.relative(workspace, subDir));
-      if (insideWorkspace(workspace, wsRel) && !isExcludedWorkspacePath(wsRel)) {
+      const wsRel = toPosixPath(path.relative(workspaceRoot, subDir));
+      if (insideWorkspace(workspaceRoot, wsRel) && !isExcludedWorkspacePath(wsRel)) {
         addRepo(wsRel, subDir);
       }
     }

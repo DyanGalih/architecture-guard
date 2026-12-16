@@ -692,6 +692,8 @@ test('cleanup inventory discovers local submodules, hierarchical nested repos, a
     git(workspace, '-c', 'protocol.file.allow=always', 'submodule', 'add', subOrigin, 'libs/sub');
     git(workspace, 'commit', '-m', 'add submodule');
     const subDir = path.join(workspace, 'libs', 'sub');
+    git(subDir, 'config', 'user.name', 'Test');
+    git(subDir, 'config', 'user.email', 'test@example.com');
     git(subDir, 'checkout', '-B', 'dev');
     git(subDir, 'worktree', 'add', '-b', 'feat/sub-merged', subWt);
     fs.writeFileSync(path.join(subWt, 'sub-feat.txt'), 'ok\n');
