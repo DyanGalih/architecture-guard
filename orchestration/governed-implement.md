@@ -221,7 +221,7 @@ ELSE IF Architecture Review finds remaining non-blocking CRITICAL or HIGH violat
 ELSE:
   Continue to Step 6
 
-IF Security Review finds a policy-designated blocking violation:
+IF Security Review or Architecture Review finds a policy-designated blocking security violation (at ANY severity):
   STOP implementation completion
   Surface the security remediation tasks independently of architecture findings
 ```

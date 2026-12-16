@@ -5742,15 +5742,18 @@ test('governed-implement, review-implementation, and verify enforce audit-parity
   const verify = orchestrationPrompt('verify.md');
 
   for (const prompt of [implement, review, verify]) {
-    assert.match(prompt, /Priority 1.*Architecture & Constitution/);
-    assert.match(prompt, /Priority 2.*Security/);
-    assert.match(prompt, /Priority 3.*Correctness & Performance/);
+    const p1 = prompt.search(/Priority 1.*Architecture & Constitution/);
+    const p2 = prompt.search(/Priority 2.*Security/);
+    const p3 = prompt.search(/Priority 3.*Correctness & Performance/);
+    assert.ok(p1 !== -1 && p2 !== -1 && p3 !== -1 && p1 < p2 && p2 < p3, 'priorities must appear in order 1 -> 2 -> 3');
     assert.match(prompt, /whole touched files/i);
-    assert.match(prompt, /security\.md/);
+    assert.match(prompt, /(verifying|evaluating|evaluate|verify)[\s\S]{0,80}security\.md[\s\S]{0,80}touched files/i);
   }
 
   assert.match(implement, /mode=architecture/);
   assert.match(implement, /unresolved CRITICAL constitution, architecture, or security violations[\s\S]*?STOP implementation/);
+  assert.match(implement, /IF Security Review or Architecture Review finds a policy-designated blocking security violation \(at ANY severity\):[\s\S]*?STOP implementation completion/);
+  assert.match(review, /whole-file touched-file audit-parity scope[\s\S]*?reading the whole file rather than only changed hunks/);
   assert.match(verify, /not only `"MUST"` rules/);
-  assert.match(verify, /unresolved `CRITICAL` constitution, architecture, or security violations/);
+  assert.match(verify, /unresolved `CRITICAL` constitution, architecture, or security violations[^\n]*fail the gate/);
 });
