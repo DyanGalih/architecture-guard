@@ -94,7 +94,7 @@ context: |
   - [Layer boundaries, dependency direction]
 
   ## Security Expectations
-  - [Trust boundary rules, auth/authz standards]
+  - [Trust boundary rules, authentication standards]
 
   ## Testing Standards
   - [Per project]
@@ -115,12 +115,12 @@ rules:
 ### `openspec/architecture.md` (optional split)
 ```
 Same structure as architecture_constitution.md but stored in OpenSpec conventions.
-Layer boundaries, business logic placement, contracts, module ownership, performance constraints, P0 violations.
+Layer boundaries, module and folder structure with the Workspace Binding, naming and coding conventions, business logic placement, contracts, module ownership, performance constraints, module boundaries, authorization and access control, P0 violations.
 ```
 
 ### `openspec/security.md` (optional split)
 ```
-Trust boundaries, auth standards, data isolation, secrets management.
+Trust boundaries, authentication standards, data isolation, secrets management.
 ```
 
 ## Gap Fill Actions
