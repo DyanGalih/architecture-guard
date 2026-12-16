@@ -3752,7 +3752,12 @@ test('e2e-testing decides UI, API, or Skip from the spec and uses Playwright for
   assert.match(helper, /sceneOverlays\(page\)\.set\(id, blocks\)/, 'narration must be replayed from module memory, not re-read from the page');
   assert.match(helper, /new WeakMap<Page, Map<string, Block\[\]>>/, 'replay state must be scoped per page');
   assert.match(helper, /overlays\.set\(page, new Map\(\)\)/, 'a new scene must clear its page replay state');
-  assert.match(helper, /const top = id === 'e2e-demo-caption' \? '120px' : id === 'e2e-demo-summary' \? '228px' : '12px';/, 'narration cards must not overlap');
+  assert.match(helper, /let stack = document\.getElementById\('e2e-demo-stack'\)/, 'narration cards must share a flow stack');
+  assert.match(helper, /flexDirection: 'column'/, 'narration cards must flow vertically');
+  assert.match(helper, /alignItems: 'center', gap: '12px'/, 'narration cards must use content-sized spacing');
+  assert.match(helper, /width: '100%', pointerEvents: 'none'/, 'narration cards must remain inert inside the flow stack');
+  assert.match(helper, /stack\.appendChild\(host\)/, 'narration cards must be laid out by the shared stack');
+  assert.doesNotMatch(helper, /const top = id === 'e2e-demo-caption'/, 'narration cards must not rely on fixed content-height offsets');
   assert.match(helper, /for \(const id of \['e2e-demo-intro', 'e2e-demo-caption', 'e2e-demo-summary'\]\) document\.getElementById\(id\)\?\.remove\(\);/, 'a new scene must remove prior rendered narration');
   assert.match(helper, /const root = path\.resolve\(evidenceRoot\);\n\s*let rootProbe = root;\n\s*while \(!existsSync\(rootProbe\)\)/, 'a missing evidence root must walk to an existing ancestor before creation');
   assert.match(helper, /const canonicalParent = await fs\.realpath\(rootProbe\);\n\s*if \(canonicalParent !== rootProbe\) throw new Error\(`evidence root resolves through/, 'a symlinked evidence-root ancestor must be rejected before creation');

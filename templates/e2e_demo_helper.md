@@ -117,13 +117,22 @@ async function paint(page: Page, id: string, blocks: Block[]): Promise<void> {
   await page.evaluate(
     ({ id, blocks }) => {
       document.getElementById(id)?.remove();
+      let stack = document.getElementById('e2e-demo-stack');
+      if (!stack) {
+        stack = document.createElement('div');
+        stack.id = 'e2e-demo-stack';
+        stack.setAttribute('aria-hidden', 'true');
+        Object.assign(stack.style, {
+          position: 'fixed', left: '0', right: '0', top: '12px', zIndex: '2147483647',
+          pointerEvents: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px',
+        });
+        document.body.appendChild(stack);
+      }
       const host = document.createElement('div');
       host.id = id;
       host.setAttribute('aria-hidden', 'true');
-      const top = id === 'e2e-demo-caption' ? '120px' : id === 'e2e-demo-summary' ? '228px' : '12px';
       Object.assign(host.style, {
-        position: 'fixed', left: '0', right: '0', top, zIndex: '2147483647',
-        pointerEvents: 'none', display: 'flex', justifyContent: 'center', fontFamily: 'system-ui, sans-serif',
+        width: '100%', pointerEvents: 'none', display: 'flex', justifyContent: 'center', fontFamily: 'system-ui, sans-serif',
       });
       const card = document.createElement('div');
       Object.assign(card.style, {
@@ -147,7 +156,7 @@ async function paint(page: Page, id: string, blocks: Block[]): Promise<void> {
       }
       // Closed mode: Playwright's locators pierce open shadow roots but not closed ones.
       host.attachShadow({ mode: 'closed' }).appendChild(card);
-      document.body.appendChild(host);
+      stack.appendChild(host);
     },
     { id, blocks },
   );
