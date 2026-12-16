@@ -2839,12 +2839,12 @@ test('apply gates memory writes and branch creation, and reads correctly after m
   assert.match(installed, /If the adapter-defined "architecture-apply" action names a native update capability/);
 });
 
-test('governed-implement uses the hygiene runner and P0-only architecture blocking', () => {
+test('governed-implement uses the hygiene runner and P0/CRITICAL architecture and security blocking', () => {
   const prompt = orchestrationPrompt('governed-implement.md');
   assert.doesNotMatch(prompt, /architecture-guard resolve hygiene-rules --list/);
   assert.match(prompt, /Run \{adapter_command:hygiene\} \(the `architecture-guard hygiene --json` runner\)/);
   assert.match(prompt, /any file deletion or any fix outside that scope needs its own preview and explicit approval/);
-  assert.match(prompt, /Architecture findings block only when the Constitution marks them P0; security findings block only when the security policy designates them blocking/);
+  assert.match(prompt, /Architecture findings block when the Constitution marks them P0 or when an unresolved CRITICAL constitution, architecture, or security violation introduced or touched by the change remains; security findings also block when the security policy designates them blocking/);
 });
 
 test('legacy workflow does not claim whole-branch checks its registered verifier lacks', () => {

@@ -268,7 +268,11 @@ Produce a final `Governed Implementation Summary`.
   - Surface violations immediately; Step 5.1 tries to fix them within the approved scope
   - STOP implementation workflow if any remain after Step 5.1
   - Return early with remediation guidance
-- If CRITICAL or HIGH but not P0:
+- If Architecture Review or Security Review finds unresolved CRITICAL constitution, architecture, or security violations introduced or touched by this change:
+  - Surface violations immediately; Step 5.1 tries to fix them within the approved scope
+  - STOP implementation workflow if any remain after Step 5.1
+  - Return remediation tasks; do not mark complete until resolved
+- If HIGH (non-blocking) but not P0 or CRITICAL:
   - Continue with warning
   - Create non-blocking refactor tasks
   - Flag for post-merge remediation
@@ -333,5 +337,5 @@ If implementation repeatedly violates a standard because the standard is outdate
 
 - **Modular**: Do not mix security findings into a generic architecture list.
 - **Framework-Agnostic**: Maintain boundary concepts (Entry, Domain, Data).
-- **Non-Blocking by Default**: Architecture findings block only when the Constitution marks them P0; security findings block only when the security policy designates them blocking. Either stops the workflow (Step 5.5); severity alone never blocks.
+- **Non-Blocking by Default**: Architecture findings block when the Constitution marks them P0 or when an unresolved CRITICAL constitution, architecture, or security violation introduced or touched by the change remains; security findings also block when the security policy designates them blocking at any severity. Either stops the workflow (Step 5.5), while non-blocking HIGH, MEDIUM, and LOW findings remain non-blocking.
 - **Memory-First**: Prefer cached synthesis and selected index entries before broad file reads.
