@@ -21,6 +21,8 @@ Use this adapter when `.architecture-guard/config.yml` or `.architecture-guard/s
 | proposal | `changes/{change}/proposal.md` | Or user-provided proposal path |
 | security-constraints | `changes/{change}/security-constraints.md` | Or user-provided security constraints path, if any |
 | test-scenarios | `changes/{change}/test-scenarios.md` | Change-level test scenario artifact |
+| test-plan | `changes/{change}/test-plan.md` | Change-level test plan artifact |
+| test-tasks | `changes/{change}/test-tasks.md` | Change-level test task list artifact |
 | project-config | `.architecture-guard/flow/default.md` | |
 | layout | `.architecture-guard/layout.md` | Optional frontend layout constitution |
 | constitution-set | `.architecture-guard/constitution.md`, `.architecture-guard/architecture.md`, `.architecture-guard/security.md`, `.architecture-guard/layout.md`, plus any user-provided governance paths, plus every path declared under `governance` in `.architecture-guard/config.yml` | |
