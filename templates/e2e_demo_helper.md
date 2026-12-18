@@ -245,3 +245,5 @@ export async function outro(page: Page, shown: string[]): Promise<void> {
 ## Scene shape
 
 One scene per acceptance criterion by default. An optional continuous scene walks a whole story in a single recording; switch acting identity inside the **same browser context** so the story stays one video. Use a fresh folder per run so same-day runs never overwrite each other, and offer cleanup of the folder and any stored authentication state after handoff or a configured retention period.
+
+Each step's detailed description/caption and expected result are authored from the confirmed test case or discovery result — what happens, the data or input used, the expected outcome, and the source criterion. Show the drawn cursor pointer with mouse movement and click feedback before the real action, and keep the Playwright test as the source of truth; the recording is produced from the Playwright run, never a separate recorder.

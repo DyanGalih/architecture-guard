@@ -20,6 +20,7 @@ Use this adapter when `.architecture-guard/config.yml` or `.architecture-guard/s
 | tasks | `openspec/changes/{change}/tasks.md` | |
 | proposal | `openspec/changes/{change}/proposal.md` | |
 | security-constraints | `openspec/changes/{change}/security-constraints.md` | |
+| test-scenarios | `openspec/changes/{change}/test-scenarios.md` | Change-level test scenario artifact |
 | project-config | `openspec/config.yaml` | |
 | layout | `openspec/layout.md` | Optional frontend layout constitution |
 | constitution-set | `openspec/constitution.md`, `openspec/architecture.md`, `openspec/security.md`, and `openspec/layout.md`, plus every path declared under `governance` in `.architecture-guard/config.yml` | |
@@ -41,7 +42,7 @@ Use this adapter when `.architecture-guard/config.yml` or `.architecture-guard/s
 When this adapter is selected, establish one `CHANGE_ID` before running any OpenSpec command that reads or validates change artifacts.
 
 - Resolve `CHANGE_ID` from an explicit user-provided change name, a single active change discovered by `openspec list --json` (which lists changes; `--specs` lists durable specs instead), or a new kebab-case name approved for creation.
-- If multiple active changes are plausible, ask the user to choose. If no change exists, propose a kebab-case name and create it with `openspec new change "$CHANGE_ID"` only after explicit user approval; if the user declines, stop before writing change artifacts.
+- If multiple active changes are plausible, ask the user to choose. If no change exists, propose a kebab-case name and create it with `openspec new change "$CHANGE_ID"` only after explicit user approval; when the change is created with no specification delta (for example testing-only work), also set `skip_specs: true` in `openspec/changes/$CHANGE_ID/.openspec.yaml` as `create-change` defines; if the user declines, stop before writing change artifacts.
 - Never run `openspec instructions`, `openspec status`, or `openspec validate` without the resolved change scope.
 - Pass `--change "$CHANGE_ID"` to every `openspec instructions` and `openspec status` invocation.
 - OpenSpec validation takes the change id as its item argument, so run `openspec validate "$CHANGE_ID" --strict` rather than an unscoped validation command.
@@ -52,7 +53,7 @@ When this adapter is selected, establish one `CHANGE_ID` before running any Open
 | Canonical Key | OpenSpec Invocation or Fallback |
 |---|---|
 | create-spec | Read `openspec instructions specs --change "$CHANGE_ID" --json`, resolve `architecture-guard resolve template openspec_spec`, then create the requested change-level specs inline and validate with `openspec validate "$CHANGE_ID" --strict`|
-| change-scope | Establish one `CHANGE_ID` before any OpenSpec artifact lookup or command: from an explicit user-provided change, one unambiguous active change from `openspec list --json` (changes, not `--specs`), or a new kebab-case name approved for creation (create it with `openspec new change "$CHANGE_ID"` only after approval). If several are plausible, ask; never pick by recency or treat a capability name as a change id. Pass `--change "$CHANGE_ID"` to every `openspec instructions` and `openspec status` call, inspect progress with `openspec status --change "$CHANGE_ID" --json`, and reuse the same id for spec, design, task, analysis, verification, and archive steps. Stop and ask rather than run with an empty `CHANGE_ID`. |
+| change-scope | Establish one `CHANGE_ID` before any OpenSpec artifact lookup or command: from an explicit user-provided change, one unambiguous active change from `openspec list --json` (changes, not `--specs`), or a new kebab-case name approved for creation (create it with `openspec new change "$CHANGE_ID"` only after approval; when created with no specification delta, also set `skip_specs: true` in `openspec/changes/$CHANGE_ID/.openspec.yaml` as `create-change` defines). If several are plausible, ask; never pick by recency or treat a capability name as a change id. Pass `--change "$CHANGE_ID"` to every `openspec instructions` and `openspec status` call, inspect progress with `openspec status --change "$CHANGE_ID" --json`, and reuse the same id for spec, design, task, analysis, verification, and archive steps. Stop and ask rather than run with an empty `CHANGE_ID`. |
 | validate-spec | Run `openspec validate "$CHANGE_ID" --strict` |
 | spec-template | Resolve `architecture-guard resolve template openspec_spec` and use its schema-aware delta headings (`## ADDED Requirements`, `## MODIFIED Requirements`, `## REMOVED Requirements`); never generate a top-level `## Requirements` section |
 | create-change | If the named change does not exist, run `openspec new change "$CHANGE_ID"` only after explicit user approval of the name; otherwise reuse it. For a change created as having no specification delta, add `skip_specs: true` to `openspec/changes/$CHANGE_ID/.openspec.yaml`, because validation rejects a change with zero deltas otherwise. That `skip_specs: true` is the change's no-specification-delta marker: governed tasks and verification then read the proposal's `## Stories` section in place of a spec |
