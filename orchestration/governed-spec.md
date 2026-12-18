@@ -136,6 +136,7 @@ You must orchestrate {adapter_command:clarify-spec} workflow directly.
 1. **Execute Clarify**: Run {adapter_command:clarify-spec} to resolve ambiguities in the newly generated `{adapter_path:spec}`.
 2. Ensure clarification reads the complete constitution set resolved from the selected configuration, including every declared or present governance, architecture, security, and layout Markdown file.
 3. **Recommend on Every Question**: Apply the Ponytail Core Open Questions rule to each question clarification asks and each ambiguity it leaves open. If the clarification workflow asks a question without a recommendation, give yours with it.
+4. **Reconcile Scenarios After Clarification**: After clarification, compare the clarified `{adapter_path:spec}` with the existing `{adapter_path:test-scenarios}`, rerun the Step 5.5 scenario-first pass for changed requirements or acceptance criteria, and include any scenario edits in the next Write Approval Gate preview; write them only after approval.
 
 ### Step 7 — Architecture Validation
 
@@ -171,6 +172,7 @@ If any architectural gaps, security boundary issues, or drift are detected in St
    - Rewrite `{adapter_path:spec}` to resolve the detected gaps.
    - Re-run {adapter_command:validate-spec} after each rewrite, sharing the Step 5 cap of at most 2 repair attempts; if validation still fails, stop and report the remaining errors.
    - Run the clarification process again to ensure no new ambiguities were introduced.
+   - Re-run the Step 6 scenario reconciliation against the repaired and clarified specification, preview any changed `{adapter_path:test-scenarios}` content, and write it only after the existing Write Approval Gate approves it.
    - Re-run the Step 7 architecture validation and re-evaluate any blocking findings (Constitution P0 or policy-designated security blockers) before presenting the result; if a blocker remains, report `Blocked` and stop.
    - Present the clean result.
    - When budgeted mode uses the `regenerate` policy, recommend `ag-consolidate-specs` to refresh the fallback index.

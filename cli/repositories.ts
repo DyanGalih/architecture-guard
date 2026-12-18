@@ -184,25 +184,44 @@ export function configuredCritiqueLevel(workspace: string): { level: CritiqueLev
 // resolving symlinks.
 const e2eFolderSchema = z.string().trim().min(1);
 
+function hasUnsafeControlCharacter(value: string): boolean {
+  return Array.from(value).some(char => {
+    const code = char.codePointAt(0) ?? 0;
+    return code <= 0x1f
+      || (code >= 0x7f && code <= 0x9f)
+      || code === 0x2028
+      || code === 0x2029
+      || (code >= 0x202a && code <= 0x202e)
+      || (code >= 0x2066 && code <= 0x2069);
+  });
+}
+
+function displayConfigValue(value: unknown): string {
+  return typeof value === 'string' ? JSON.stringify(value) : String(value);
+}
+
 export type E2eLocation = { path: string; repository: string } | { error: string };
 
 function configuredE2eFolder(workspace: string, key: 'path' | 'evidence'): E2eLocation | null {
   const value = readWorkspaceConfig(workspace)?.e2e;
   if (value === undefined || value === null) return null;
-  const isMap = typeof value === 'object' && !Array.isArray(value);
-  const rawValue = isMap ? (value as Record<string, unknown>)[key] : value;
-  if (isMap && rawValue === undefined) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    return { error: 'e2e must be a map containing path and/or evidence (for example e2e: {path: e2e, evidence: e2e/evidence})' };
+  }
+  const rawValue = (value as Record<string, unknown>)[key];
+  if (rawValue === undefined) return null;
   const example = key === 'path' ? 'e2e' : 'e2e/evidence';
   const parsed = e2eFolderSchema.safeParse(rawValue);
   if (!parsed.success) return { error: `e2e.${key} must be a non-empty string naming a folder inside the workspace (for example ${example})` };
+  if (hasUnsafeControlCharacter(parsed.data)) return { error: `e2e.${key} must not contain control characters; use a single folder path` };
   const raw = parsed.data.replace(/\\/g, '/');
   if (path.isAbsolute(raw) || path.win32.isAbsolute(raw)) {
-    return { error: `e2e.${key} "${parsed.data}" is absolute; use a path relative to the workspace (for example ${example})` };
+    return { error: `e2e.${key} ${displayConfigValue(parsed.data)} is absolute; use a path relative to the workspace (for example ${example})` };
   }
   // `..` is never needed for a folder inside the workspace, and the OS resolves it after following symbolic links
   // (`hop/../x` with `hop` linked elsewhere escapes), so reject it before any lexical containment check.
   if (raw.split('/').includes('..')) {
-    return { error: `e2e.${key} "${parsed.data}" contains ".."; a parent segment can resolve outside the workspace through a symbolic link, so use a path inside it without one` };
+    return { error: `e2e.${key} ${displayConfigValue(parsed.data)} contains ".."; a parent segment can resolve outside the workspace through a symbolic link, so use a path inside it without one` };
   }
   // The workspace root itself, written literally as `.`, is a valid location: it is the containment boundary. Only the
   // literal form counts, because a lexical shortcut such as `link/..` can resolve outside through a symbolic link.
@@ -224,11 +243,11 @@ function configuredE2eFolder(workspace: string, key: 'path' | 'evidence'): E2eLo
     try {
       fs.realpathSync(prefix);
     } catch {
-      return { error: `e2e.${key} "${parsed.data}" goes through a symbolic link that does not resolve (${toPosixPath(path.relative(workspace, prefix))}); use an existing folder or a path that does not exist yet` };
+      return { error: `e2e.${key} ${displayConfigValue(parsed.data)} goes through a symbolic link that does not resolve (${toPosixPath(path.relative(workspace, prefix))}); use an existing folder or a path that does not exist yet` };
     }
   }
   if (!isRoot && !insideWorkspace(workspace, raw)) {
-    return { error: `e2e.${key} "${parsed.data}" resolves outside the workspace (through ".." or a symbolic link); use a folder inside it` };
+    return { error: `e2e.${key} ${displayConfigValue(parsed.data)} resolves outside the workspace (through ".." or a symbolic link); use a folder inside it` };
   }
   const location = isRoot ? '.' : toPosixPath(path.posix.normalize(raw));
   // The owner is the repository the files actually land in, so compare resolved paths: an in-workspace symlink such as
@@ -239,7 +258,7 @@ function configuredE2eFolder(workspace: string, key: 'path' | 'evidence'): E2eLo
   let existing = target;
   while (!fs.existsSync(existing) && path.dirname(existing) !== existing) existing = path.dirname(existing);
   if (!fs.statSync(existing).isDirectory()) {
-    return { error: `e2e.${key} "${parsed.data}" is not a directory (${toPosixPath(path.relative(canonicalPath(workspace), existing))} is a file); use a folder` };
+    return { error: `e2e.${key} ${displayConfigValue(parsed.data)} is not a directory (${toPosixPath(path.relative(canonicalPath(workspace), existing))} is a file); use a folder` };
   }
   const owner = configuredRepositories(workspace)
     .map(repository => ({ repository, root: canonicalPath(repository.absolutePath) }))

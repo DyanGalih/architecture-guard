@@ -5509,70 +5509,98 @@ test('normal compiler configuration enforces strict checking for source and test
 test('e2e.path is read by the config owner, contained in the workspace, and reported by validate-setup', () => {
   const { configuredE2eLocation } = require('./cli/repositories');
   const { validateSetup } = require('./cli/validate-setup');
-  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-'));
-  runArgs(['init', '--yes', '--agent', 'opencode', '--framework', 'none', '--forge', 'generic', '--commands', 'init'], cwd);
-  const configPath = path.join(cwd, '.architecture-guard/config.yml');
-  const original = fs.readFileSync(configPath, 'utf8');
-  fs.mkdirSync(path.join(cwd, 'app/.git'), { recursive: true });
-  const withConfig = (extra: string) => fs.writeFileSync(configPath, `${original}\nrepositories:\n  - {name: app, path: app}\n${extra}`);
-  const e2eChecks = () => validateSetup(cwd).filter((check: { message: string }) => /e2e/i.test(check.message));
+  const tempDirs: string[] = [];
+  const makeTemp = (prefix: string) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+    tempDirs.push(dir);
+    return dir;
+  };
+  const cwd = makeTemp('architecture-guard-');
+  try {
+    runArgs(['init', '--yes', '--agent', 'opencode', '--framework', 'none', '--forge', 'generic', '--commands', 'init'], cwd);
+    const configPath = path.join(cwd, '.architecture-guard/config.yml');
+    const original = fs.readFileSync(configPath, 'utf8');
+    fs.mkdirSync(path.join(cwd, 'app/.git'), { recursive: true });
+    const withConfig = (extra: string) => fs.writeFileSync(configPath, `${original}\nrepositories:\n  - {name: app, path: app}\n${extra}`);
+    const e2eChecks = () => validateSetup(cwd).filter((check: { message: string }) => /e2e/i.test(check.message));
 
-  withConfig('');
-  assert.equal(configuredE2eLocation(cwd), null);
-  assert.equal(e2eChecks().length, 0, 'no e2e key adds no e2e check');
+    withConfig('');
+    assert.equal(configuredE2eLocation(cwd), null);
+    assert.equal(e2eChecks().length, 0, 'no e2e key adds no e2e check');
 
-  withConfig('e2e:\n  path: app/e2e\n');
-  assert.deepEqual(configuredE2eLocation(cwd), { path: 'app/e2e', repository: 'app' });
-  assert.ok(e2eChecks().some((c: { level: string; message: string }) => c.level === 'info' && c.message === 'E2E location: app/e2e (repository: app)'));
+    for (const nonMap of ['suite', '42', '[e2e]']) {
+      withConfig(`e2e: ${nonMap}\n`);
+      assert.match(configuredE2eLocation(cwd)?.error ?? '', /e2e must be a map/, `${nonMap} must not be accepted as both e2e keys`);
+      assert.ok(e2eChecks().some((c: { level: string; message: string }) => c.level === 'fail' && /e2e must be a map/.test(c.message)), `${nonMap} must fail validate-setup`);
+    }
 
-  withConfig('e2e:\n  path: e2e\n');
-  assert.deepEqual(configuredE2eLocation(cwd), { path: 'e2e', repository: 'workspace' });
+    withConfig('e2e:\n  path: app/e2e\n');
+    assert.deepEqual(configuredE2eLocation(cwd), { path: 'app/e2e', repository: 'app' });
+    assert.ok(e2eChecks().some((c: { level: string; message: string }) => c.level === 'info' && c.message === 'E2E location: app/e2e (repository: app)'));
 
-  fs.mkdirSync(path.join(cwd, 'app/e2e'), { recursive: true });
-  fs.symlinkSync(path.join(cwd, 'app/e2e'), path.join(cwd, 'linked-suite'), 'dir');
-  withConfig('e2e:\n  path: linked-suite\n');
-  assert.deepEqual(configuredE2eLocation(cwd), { path: 'linked-suite', repository: 'app' }, 'the owner follows the symlink to the checkout the files land in');
+    withConfig('e2e:\n  path: e2e\n');
+    assert.deepEqual(configuredE2eLocation(cwd), { path: 'e2e', repository: 'workspace' });
 
-  for (const root of ['.', './']) {
-    withConfig(`e2e:\n  path: ${JSON.stringify(root)}\n`);
-    assert.deepEqual(configuredE2eLocation(cwd), { path: '.', repository: 'workspace' }, `${root} names the workspace root`);
-  }
-  assert.ok(e2eChecks().some((c: { level: string; message: string }) => c.level === 'info' && c.message === 'E2E location: . (repository: workspace)'));
-  fs.symlinkSync(fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-elsewhere-')), path.join(cwd, 'hop'), 'dir');
-  fs.mkdirSync(path.join(os.tmpdir(), path.basename(fs.readlinkSync(path.join(cwd, 'hop'))), 'child'), { recursive: true });
-  fs.writeFileSync(path.join(cwd, 'app/package.json'), '{}');
-  for (const [value, reason] of [['hop/../suite', /\.\./], ['app/../e2e', /\.\./], ['app/package.json', /not a directory/], ['app/package.json/e2e', /not a directory/]] as const) {
-    withConfig(`e2e:\n  path: ${value}\n`);
-    assert.match(configuredE2eLocation(cwd)?.error ?? '', reason, `${value} must be rejected`);
-  }
-  fs.symlinkSync(path.join(cwd, 'not-created-yet'), path.join(cwd, 'dangling'), 'dir');
-  fs.symlinkSync(path.join(cwd, 'loop'), path.join(cwd, 'loop'), 'dir');
-  for (const value of ['dangling', 'dangling/e2e', 'loop', 'loop/e2e']) {
-    withConfig(`e2e:\n  path: ${value}\n`);
-    assert.match(configuredE2eLocation(cwd)?.error ?? '', /symbolic link that does not resolve/, `${value} must be rejected, not treated as a folder to create`);
-  }
-  withConfig('e2e:\n  path: app/new-suite/e2e\n');
-  assert.deepEqual(configuredE2eLocation(cwd), { path: 'app/new-suite/e2e', repository: 'app' }, 'a path that does not exist yet is still valid');
-  for (const shortcut of ['app/..', 'hop/..']) {
-    withConfig(`e2e:\n  path: ${shortcut}\n`);
-    assert.match(configuredE2eLocation(cwd)?.error ?? '', /e2e\.path/, `${shortcut} must not be accepted as the workspace root`);
-  }
+    fs.mkdirSync(path.join(cwd, 'app/e2e'), { recursive: true });
+    fs.symlinkSync(path.join(cwd, 'app/e2e'), path.join(cwd, 'linked-suite'), 'dir');
+    withConfig('e2e:\n  path: linked-suite\n');
+    assert.deepEqual(configuredE2eLocation(cwd), { path: 'linked-suite', repository: 'app' }, 'the owner follows the symlink to the checkout the files land in');
 
-  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-outside-'));
-  fs.symlinkSync(outside, path.join(cwd, 'linked-e2e'), 'dir');
-  for (const [value, reason] of [['../shared-e2e', /outside the workspace/], [JSON.stringify(path.join(outside, 'e2e')), /absolute/], ['linked-e2e', /outside the workspace/], ['""', /non-empty/], ['42', /non-empty/]] as const) {
-    withConfig(`e2e:\n  path: ${value}\n`);
-    const result = configuredE2eLocation(cwd);
-    assert.match(result?.error ?? '', /e2e\.path/, `${value} must be rejected naming the key`);
-    assert.match(result.error, reason);
-    assert.ok(e2eChecks().some((c: { level: string; message: string }) => c.level === 'fail' && /e2e\.path/.test(c.message)), `${value} must fail validate-setup`);
+    for (const root of ['.', './']) {
+      withConfig(`e2e:\n  path: ${JSON.stringify(root)}\n`);
+      assert.deepEqual(configuredE2eLocation(cwd), { path: '.', repository: 'workspace' }, `${root} names the workspace root`);
+    }
+    assert.ok(e2eChecks().some((c: { level: string; message: string }) => c.level === 'info' && c.message === 'E2E location: . (repository: workspace)'));
+    const elsewhere = makeTemp('architecture-guard-elsewhere-');
+    fs.symlinkSync(elsewhere, path.join(cwd, 'hop'), 'dir');
+    fs.mkdirSync(path.join(os.tmpdir(), path.basename(fs.readlinkSync(path.join(cwd, 'hop'))), 'child'), { recursive: true });
+    fs.writeFileSync(path.join(cwd, 'app/package.json'), '{}');
+    for (const [value, reason] of [['hop/../suite', /\.\./], ['app/../e2e', /\.\./], ['app/package.json', /not a directory/], ['app/package.json/e2e', /not a directory/]] as const) {
+      withConfig(`e2e:\n  path: ${value}\n`);
+      assert.match(configuredE2eLocation(cwd)?.error ?? '', reason, `${value} must be rejected`);
+    }
+    fs.symlinkSync(path.join(cwd, 'not-created-yet'), path.join(cwd, 'dangling'), 'dir');
+    fs.symlinkSync(path.join(cwd, 'loop'), path.join(cwd, 'loop'), 'dir');
+    for (const value of ['dangling', 'dangling/e2e', 'loop', 'loop/e2e']) {
+      withConfig(`e2e:\n  path: ${value}\n`);
+      assert.match(configuredE2eLocation(cwd)?.error ?? '', /symbolic link that does not resolve/, `${value} must be rejected, not treated as a folder to create`);
+    }
+    withConfig('e2e:\n  path: app/new-suite/e2e\n');
+    assert.deepEqual(configuredE2eLocation(cwd), { path: 'app/new-suite/e2e', repository: 'app' }, 'a path that does not exist yet is still valid');
+    for (const shortcut of ['app/..', 'hop/..']) {
+      withConfig(`e2e:\n  path: ${shortcut}\n`);
+      assert.match(configuredE2eLocation(cwd)?.error ?? '', /e2e\.path/, `${shortcut} must not be accepted as the workspace root`);
+    }
+    for (const escaped of ['\\n', '\\u001b', '\\u009b', '\\u202e']) {
+      withConfig(`e2e:\n  path: "e2e${escaped}forged"\n`);
+      assert.match(configuredE2eLocation(cwd)?.error ?? '', /must not contain control characters/, `${escaped} in e2e.path must be rejected`);
+      assert.equal(validateSetup(cwd).filter((check: { message: string }) => /forged/.test(check.message)).length, 0, 'control-character input must not forge validator output');
+    }
+
+    const outside = makeTemp('architecture-guard-outside-');
+    fs.symlinkSync(outside, path.join(cwd, 'linked-e2e'), 'dir');
+    for (const [value, reason] of [['../shared-e2e', /outside the workspace/], [JSON.stringify(path.join(outside, 'e2e')), /absolute/], ['linked-e2e', /outside the workspace/], ['""', /non-empty/], ['42', /non-empty/]] as const) {
+      withConfig(`e2e:\n  path: ${value}\n`);
+      const result = configuredE2eLocation(cwd);
+      assert.match(result?.error ?? '', /e2e\.path/, `${value} must be rejected naming the key`);
+      assert.match(result.error, reason);
+      assert.ok(e2eChecks().some((c: { level: string; message: string }) => c.level === 'fail' && /e2e\.path/.test(c.message)), `${value} must fail validate-setup`);
+    }
+  } finally {
+    for (const dir of tempDirs) fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
 test('e2e.evidence is validated like e2e.path and reported by validate-setup', () => {
   const { configuredE2eEvidence, configuredE2eLocation } = require('./cli/repositories');
   const { validateSetup } = require('./cli/validate-setup');
-  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-evidence-'));
+  const tempDirs: string[] = [];
+  const makeTemp = (prefix: string) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+    tempDirs.push(dir);
+    return dir;
+  };
+  const cwd = makeTemp('architecture-guard-evidence-');
   try {
     runArgs(['init', '--yes', '--agent', 'opencode', '--framework', 'none', '--forge', 'generic', '--commands', 'init'], cwd);
     const configPath = path.join(cwd, '.architecture-guard/config.yml');
@@ -5584,6 +5612,18 @@ test('e2e.evidence is validated like e2e.path and reported by validate-setup', (
     withConfig('');
     assert.equal(configuredE2eEvidence(cwd), null);
     assert.equal(evidenceChecks().length, 0, 'no e2e key adds no evidence check');
+
+    for (const nonMap of ['suite', '42', '[e2e]']) {
+      withConfig(`e2e: ${nonMap}\n`);
+      assert.match(configuredE2eEvidence(cwd)?.error ?? '', /e2e must be a map/, `${nonMap} must not be accepted as both e2e keys`);
+      assert.equal(validateSetup(cwd).filter((check: { message: string }) => /e2e must be a map/.test(check.message)).length, 1, `${nonMap} must produce one root-shape failure`);
+    }
+
+    for (const escaped of ['\\n', '\\u001b', '\\u009b', '\\u202e']) {
+      withConfig(`e2e:\n  evidence: "evidence${escaped}forged"\n`);
+      assert.match(configuredE2eEvidence(cwd)?.error ?? '', /must not contain control characters/, `${escaped} in e2e.evidence must be rejected`);
+      assert.equal(validateSetup(cwd).filter((check: { message: string }) => /forged/.test(check.message)).length, 0, 'control-character input must not forge validator output');
+    }
 
     withConfig('e2e:\n  evidence: app/evidence\n');
     assert.deepEqual(configuredE2eEvidence(cwd), { path: 'app/evidence', repository: 'app' });
@@ -5609,19 +5649,23 @@ test('e2e.evidence is validated like e2e.path and reported by validate-setup', (
       assert.ok(evidenceChecks().some((c: { level: string; message: string }) => c.level === 'fail' && /e2e\.evidence/.test(c.message)), `${value} must fail validate-setup`);
     }
 
-    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-outside-evidence-'));
+    const outside = makeTemp('architecture-guard-outside-evidence-');
     fs.symlinkSync(outside, path.join(cwd, 'linked-out'), 'dir');
     withConfig('e2e:\n  evidence: linked-out\n');
     assert.match(configuredE2eEvidence(cwd)?.error ?? '', /outside the workspace/);
     fs.symlinkSync(path.join(cwd, 'missing-target'), path.join(cwd, 'dangling-evidence'), 'dir');
     withConfig('e2e:\n  evidence: dangling-evidence\n');
     assert.match(configuredE2eEvidence(cwd)?.error ?? '', /symbolic link that does not resolve/);
-    fs.rmSync(outside, { recursive: true, force: true });
+    withConfig('e2e:\n  path: ../bad\n  evidence: linked-out\n');
+    const distinctErrors = validateSetup(cwd).filter((check: { level: string; message: string }) => check.level === 'fail' && /e2e\.(?:path|evidence)/.test(check.message));
+    assert.equal(distinctErrors.length, 2, 'distinct path and evidence failures must both survive root-error dedup');
+    assert.match(distinctErrors[0].message, /e2e\.path/);
+    assert.match(distinctErrors[1].message, /e2e\.evidence/);
 
     const template = fs.readFileSync(path.join(repoRoot, 'templates/architecture_guard_config.yml'), 'utf8');
     assert.match(template, /# e2e:\n#\s+path: e2e\n#\s+evidence: e2e\/evidence/);
   } finally {
-    fs.rmSync(cwd, { recursive: true, force: true });
+    for (const dir of tempDirs) fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
@@ -5634,7 +5678,9 @@ test('governed-test derives positive and named negative scenarios, confirms case
   assert.match(prompt, /Do not invent speculative edge cases/);
   assert.match(prompt, /`feature` \(new feature\), `bug-fix` \(bug fix\), `performance` \(performance improvement\), or `enhancement` \(enhancement\)/);
   assert.match(prompt, /explicit in the input or confirmed by the user; never guess it from wording alone/);
-  assert.match(prompt, /report `Skip` with the reason and produce no scenarios and no scenario artifact/);
+  assert.match(prompt, /report `Skip` with the reason[\s\S]*?produce no scenarios and no scenario artifact/);
+  assert.match(prompt, /no observable behavior to test/);
+  assert.match(prompt, /Do not skip testing-only work merely because the request changes no application code/);
   assert.match(prompt, /Reuse the existing `ag-e2e-testing` capability and the demo evidence helper contract\. Never introduce a second recorder/);
   assert.match(prompt, /architecture-guard resolve template e2e_demo_helper/);
   assert.match(prompt, /previous-version video \(before\)[\s\S]*?fixed- or implemented-version video \(after\)/);
@@ -5650,11 +5696,14 @@ test('governed-test derives positive and named negative scenarios, confirms case
   assert.match(prompt, /Temporary worktree removal and run-folder cleanup are destructive actions[\s\S]*?clean up only after explicit approval/);
   assert.match(prompt, /Unmet: e2e\.evidence not configured/);
   assert.match(prompt, /Previous version unavailable/);
+  assert.match(prompt, /copy the approved test-only scene, helper, and configuration from the change checkout into the same relative paths in that base worktree/);
+  assert.match(prompt, /keep application source at the base ref and never copy application changes/);
   assert.match(prompt, /may contain credentials, tokens, email contents, or personal data/);
   assert.match(prompt, /Standalone mode/);
   assert.match(prompt, /Testing-only mode/);
   assert.match(prompt, /code is already implemented and wants tests or recordings only/);
   assert.match(prompt, /go straight to Steps 2–6 to create or update the positive and negative Playwright tests and the narrated Playwright demo scene/);
+  assert.match(prompt, /after completing Step 1's read-only input loading[\s\S]*?architecture-guard validate-setup[\s\S]*?E2E location\/evidence result/);
   assert.match(prompt, /## Step 4\.5 — Create Playwright Tests and Demo Scene/);
   assert.match(prompt, /one Playwright test per confirmed positive\/normal and negative scenario/);
   assert.match(prompt, /Derive every step's detailed description, caption, and expected-result text from the confirmed test case or discovery result/);
@@ -5685,11 +5734,22 @@ test('discovery detects development versus testing-only tasks and routes each co
   assert.match(workflow, /positive and negative Playwright tests and the narrated Playwright demo scene/);
   assert.match(workflow, /detailed per-step descriptions, step details, expected results, and drawn cursor mouse\/click feedback/);
   assert.match(workflow, /Recording runs only after explicit local demo opt-in and approval/);
+  const workflowTestingIndex = workflow.indexOf('`## Task Type` is `testing-only`');
+  const workflowSpecIndex = workflow.indexOf('If no active specification exists');
+  assert.ok(workflowTestingIndex >= 0 && workflowSpecIndex >= 0 && workflowTestingIndex < workflowSpecIndex, 'testing-only routing must precede specification creation');
+  assert.match(workflow, /report its outcome, and end this workflow path/);
 
   const backlog = orchestrationPrompt('governed-backlog.md');
   assert.match(backlog, /`development` group whose implementation review and verification passed, continue with the registered `ag-governed-test` capability/);
   assert.match(backlog, /`testing-only` group[\s\S]*?skips implementation and runs `ag-governed-test` directly/);
+  assert.match(backlog, /`testing-only` group bypasses `ag-governed-spec`, Step 5, and implementation/);
+  assert.match(backlog, /do not run `ag-governed-implement`; run the registered `ag-governed-test` capability directly/);
+  assert.match(backlog, /A testing-only group instead takes its evidence from `ag-governed-test`'s final `Governed Test Summary`/);
+  assert.match(backlog, /or, for a testing-only group, final `Governed Test Summary` evidence/);
   assert.match(backlog, /drawn cursor mouse\/click feedback/);
+  const backlogTestingIndex = backlog.indexOf('A `testing-only` group bypasses');
+  const backlogSpecIndex = backlog.indexOf('A development group runs `ag-governed-spec`');
+  assert.ok(backlogTestingIndex >= 0 && backlogSpecIndex >= 0 && backlogTestingIndex < backlogSpecIndex, 'testing-only routing must follow discovery, not specification generation');
 
   const helper = fs.readFileSync(path.join(__dirname, '..', 'templates', 'e2e_demo_helper.md'), 'utf8');
   assert.match(helper, /Each step's detailed description\/caption and expected result are authored from the confirmed test case or discovery result/);
@@ -5705,11 +5765,19 @@ test('discovery proposes scenarios and specification persists the adapter-resolv
   assert.match(discover, /proposed case type \(`feature`, `bug-fix`, `performance`, or `enhancement`\)/);
   assert.match(discover, /Discovery writes no scenario artifact/);
   assert.match(discover, /detailed step description and expected outcome for each scenario/);
+  assert.match(discover, /no observable behavior to test/);
+  assert.match(discover, /do not skip testing-only work merely because application code is unchanged/);
   const spec = orchestrationPrompt('governed-spec.md');
   assert.match(spec, /installed sibling `ag-governed-test` capability/);
   assert.match(spec, /\{adapter_path:test-scenarios\}/);
   assert.match(spec, /write the confirmed scenario set there/);
   assert.match(spec, /never creates a recorder or enables recordings/);
+  assert.match(spec, /Reconcile Scenarios After Clarification/);
+  assert.match(spec, /rerun the Step 5\.5 scenario-first pass for changed requirements or acceptance criteria/);
+  assert.match(spec, /Re-run the Step 6 scenario reconciliation against the repaired and clarified specification/);
+  assert.match(spec, /preview any changed `\{adapter_path:test-scenarios\}` content, and write it only after the existing Write Approval Gate approves it/);
+  const releaseNotes = fs.readFileSync(path.join(repoRoot, 'docs/release-notes.md'), 'utf8');
+  assert.match(releaseNotes, /express `e2e` as a map; scalar values are rejected[\s\S]*?`e2e\.evidence` key/);
 
   const expected: Record<string, string> = {
     openspec: 'openspec/changes/{change}/test-scenarios.md',

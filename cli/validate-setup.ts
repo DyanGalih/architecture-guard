@@ -225,8 +225,9 @@ export function validateSetup(projectRoot: string, sessionRoot: string = process
   if (e2e && 'error' in e2e) add('fail', e2e.error);
   else if (e2e) add('info', `E2E location: ${e2e.path} (repository: ${e2e.repository})`);
   const e2eEvidence = configuredE2eEvidence(projectRoot);
-  if (e2eEvidence && 'error' in e2eEvidence) add('fail', e2eEvidence.error);
-  else if (e2eEvidence) add('info', `E2E evidence: ${e2eEvidence.path} (repository: ${e2eEvidence.repository})`);
+  if (e2eEvidence && 'error' in e2eEvidence) {
+    if (!e2e || !('error' in e2e) || e2e.error !== e2eEvidence.error) add('fail', e2eEvidence.error);
+  } else if (e2eEvidence) add('info', `E2E evidence: ${e2eEvidence.path} (repository: ${e2eEvidence.repository})`);
   add('info', 'Flash-Mem and Security Review are host capabilities; skills detect callability at run time.');
   return checks;
 }

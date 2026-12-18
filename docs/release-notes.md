@@ -5,6 +5,14 @@
   cleanup (with explicit merge-ancestry and ignored-file safeguards), concrete
   remediation suggestions for non-eligible items, and optional opt-in
   `git origin` / remote cleanup.
+- **Governed test scenarios** (`#112`): Adds scenario-first `ag-governed-test`
+  routing and a change-level `test-scenarios` artifact. The `test-scenarios`
+  key is now required in every adapter (for example, OpenSpec maps it to
+  `openspec/changes/{change}/test-scenarios.md`), so custom adapters must add
+  that mapping before installation succeeds. `.architecture-guard/config.yml`
+  must now express `e2e` as a map; scalar values are rejected, and the optional
+  `e2e.evidence` key sets the workspace-relative destination for opt-in local
+  demo recordings.
 
 ## 3.15.1
 
