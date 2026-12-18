@@ -1,5 +1,5 @@
 ---
-description: Run the governed test SDD lane inside `ag-governed-test`: derive and confirm positive and negative test scenarios, write an approved test plan and traceable test tasks, author Playwright tests and the narrated demo scene, run and verify the suite, optionally record local demo evidence on explicit opt-in, and perform an internal read-only test review.
+description: "Run the governed test SDD lane inside `ag-governed-test`: derive and confirm positive and negative test scenarios, write an approved test plan and traceable test tasks, author Playwright tests and the narrated demo scene, run and verify the suite, optionally record local demo evidence on explicit opt-in, and perform an internal read-only test review."
 ---
 
 # Governed Test
