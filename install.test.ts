@@ -1814,6 +1814,31 @@ test('reinstall refreshes built-in adapters and flags the old root adapters dire
   assert.ok(fs.existsSync(path.join(cwd, 'adapters/resolve.md')), 'old directory is reported, never deleted');
 });
 
+test('preservation-mode init refuses a built-in adapter missing newly required keys', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-'));
+  const base = ['init', '--yes', '--agent', 'opencode', '--framework', 'openspec', '--commands', 'init'];
+  runArgs(base, cwd);
+  const adapterPath = path.join(cwd, '.architecture-guard/adapters/openspec.md');
+  const current = fs.readFileSync(adapterPath, 'utf8');
+  const stale = current.replace(/^\| test-plan \|.*\n/m, '').replace(/^\| test-tasks \|.*\n/m, '');
+  assert.notEqual(stale, current);
+  fs.writeFileSync(adapterPath, stale);
+
+  for (const mode of ['skip', 'keep-both']) {
+    const result = spawnSync(process.execPath, [installer, ...base, '--overwrite', mode], { cwd, encoding: 'utf8' });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /missing required keys/);
+    assert.match(result.stderr, /path:test-plan/);
+    assert.match(result.stderr, /path:test-tasks/);
+    assert.doesNotMatch(result.stdout, /Installation complete/);
+  }
+
+  const replaced = runArgs([...base, '--overwrite', 'replace'], cwd);
+  assert.match(replaced, /Installation complete/);
+  assert.match(fs.readFileSync(adapterPath, 'utf8'), /\| test-plan \|/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'docs/release-notes.md'), 'utf8'), /Governed test plan and tasks[\s\S]*?test-plan[\s\S]*?test-tasks/);
+});
+
 test('AGENTS.md migrates an older unmarked section even when other content surrounds it', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-'));
   const agentsPath = path.join(cwd, 'AGENTS.md');
@@ -5706,6 +5731,8 @@ test('governed-test derives positive and named negative scenarios, confirms case
   assert.match(prompt, /Standalone mode/);
   assert.match(prompt, /Testing-only mode/);
   assert.match(prompt, /code is already implemented and wants tests or recordings only/);
+  assert.match(prompt, /run the full test lane: confirm scenarios, write and approve the test plan and test tasks, create or update the positive and negative Playwright tests and the narrated Playwright demo scene, run and verify, optionally record on explicit local demo opt-in, and complete the internal test review/);
+  assert.match(prompt, /## Step 7 — Test Implementation: Playwright Tests and Demo Scene/);
   assert.match(prompt, /In testing-only mode, read the Discovery Summary Draft's `## Test Scenarios` and `## Story Set` acceptance criteria first/);
   assert.match(prompt, /treating any active `\{adapter_path:spec\}` only as context/);
   assert.match(prompt, /in the Step 4 Write Approval Gate preview, and create it only after that approval/);
@@ -5715,14 +5742,53 @@ test('governed-test derives positive and named negative scenarios, confirms case
   assert.match(prompt, /run the new or updated Playwright tests with the project's existing test command/);
   assert.match(prompt, /Verify that the repository owning the configured `e2e\.evidence` destination/);
   assert.match(prompt, /bind the local\/test endpoint to the base worktree's own revision/);
-  assert.match(prompt, /go straight to Steps 2–6 to create or update the positive and negative Playwright tests and the narrated Playwright demo scene/);
   assert.match(prompt, /after completing Step 1's read-only input loading[\s\S]*?architecture-guard validate-setup[\s\S]*?E2E location\/evidence result/);
-  assert.match(prompt, /## Step 4\.5 — Create Playwright Tests and Demo Scene/);
   assert.match(prompt, /one Playwright test per confirmed positive\/normal and negative scenario/);
   assert.match(prompt, /Derive every step's detailed description, caption, and expected-result text from the confirmed test case or discovery result/);
   assert.match(prompt, /move\/show the drawn cursor mouse pointer and click feedback/);
   assert.match(prompt, /record from Playwright only after explicit local demo opt-in and approval/);
   assert.match(prompt, /Before any write, preview the exact branch/);
+  assert.match(prompt, /\{adapter_path:test-plan\}/);
+  assert.match(prompt, /\{adapter_path:test-tasks\}/);
+  assert.match(prompt, /## Step 5 — Test Plan/);
+  assert.match(prompt, /## Step 6 — Test Tasks/);
+  assert.match(prompt, /If no approved test plan exists, stop before writing test files and request test plan approval/);
+  assert.match(prompt, /\*\*Playwright scope\*\*: `UI`, `API`, `both`, or `Skip` with the reason/);
+  assert.match(prompt, /When Playwright scope is `Skip`, record the reason and required lower-level coverage; do not require Playwright test files, a demo scene, or an application target/);
+  assert.match(prompt, /When Playwright scope is `Skip`, do not require a Playwright suite or application target/);
+  assert.match(prompt, /Skip consistency/);
+  assert.match(prompt, /carry an approved Playwright `Skip` through test plan, test tasks, implementation, verification, and review/);
+  assert.match(prompt, /\*\*Test files\*\*/);
+  assert.match(prompt, /\*\*Fixtures and data\*\*/);
+  assert.match(prompt, /\*\*Authentication state\*\*/);
+  assert.match(prompt, /\*\*External substitutes\*\*/);
+  assert.match(prompt, /\*\*Safe local or test target\*\*/);
+  assert.match(prompt, /\*\*Profile and run commands\*\*/);
+  assert.match(prompt, /\*\*Evidence plan\*\*/);
+  assert.match(prompt, /At least one task per scenario\*\*: every confirmed positive\/normal and negative scenario/);
+  assert.match(prompt, /\*\*scenario ID\*\*, \*\*source criterion\*\*, \*\*target file\*\*, and \*\*runnable check\*\*/);
+  assert.match(prompt, /\*\*Shared setup tasks\*\*/);
+  assert.match(prompt, /\*\*Demo scene task\*\*/);
+  assert.match(prompt, /\*\*Run and verify tasks\*\*/);
+  assert.match(prompt, /\*\*Optional recording task\*\*/);
+  assert.match(prompt, /update each task checkbox and evidence outcome/);
+  assert.match(prompt, /## Test-Code-Only Boundary/);
+  assert.match(prompt, /MUST NOT\*\* modify application feature code, weaken assertions, or replace assertions or readiness waits with demo calls/);
+  assert.match(prompt, /report the defect with its failure evidence for separate approval or backlog handling and leave application feature code unchanged/);
+  assert.match(prompt, /Never introduce a second recorder, runner, helper, overlay implementation, test framework, or test-review skill/);
+  assert.match(prompt, /## Step 8 — Run and Verify/);
+  assert.match(prompt, /Run the approved Playwright suite against the safe local or test target/);
+  assert.match(prompt, /refuse production or arbitrary external targets/);
+  assert.match(prompt, /Keep recording disabled; test authoring and normal runs never enable recording or produce demo evidence/);
+  assert.match(prompt, /Report pass, fail, or unmet evidence per scenario and update the test tasks checkboxes and outcomes/);
+  assert.match(prompt, /## Step 10 — Internal Test Review \(Read-Only\)/);
+  assert.match(prompt, /internal read-only test review pass over the scenarios, test plan, test tasks, Playwright tests, and demo scene/);
+  assert.match(prompt, /\*\*Traceability\*\*/);
+  assert.match(prompt, /\*\*Assertion strength\*\*/);
+  assert.match(prompt, /\*\*Isolation\*\*/);
+  assert.match(prompt, /\*\*Flakiness\*\*/);
+  assert.match(prompt, /\*\*Secrets\*\*/);
+  assert.match(prompt, /Do not introduce a separate test-review skill/);
 });
 
 test('discovery detects development versus testing-only tasks and routes each correctly', () => {
@@ -5827,6 +5893,50 @@ test('discovery proposes scenarios and specification persists the adapter-resolv
       assert.ok(rendered.includes(value), `${adapter} ${file} must resolve the scenario artifact path`);
     }
   }
+});
+
+test('test-plan and test-tasks resolve through every built-in adapter at change level', () => {
+  const expected: Record<string, { plan: string; tasks: string }> = {
+    openspec: { plan: 'openspec/changes/{change}/test-plan.md', tasks: 'openspec/changes/{change}/test-tasks.md' },
+    'spec-kit': { plan: 'specs/{feature}/test-plan.md', tasks: 'specs/{feature}/test-tasks.md' },
+    generic: { plan: 'changes/{change}/test-plan.md', tasks: 'changes/{change}/test-tasks.md' },
+  };
+  for (const [adapter, paths] of Object.entries(expected)) {
+    assert.ok(adapterFile(adapter).includes(`| test-plan | \`${paths.plan}\` |`), `${adapter} must map test-plan`);
+    assert.ok(adapterFile(adapter).includes(`| test-tasks | \`${paths.tasks}\` |`), `${adapter} must map test-tasks`);
+    for (const file of ['governed-test.md', 'governed-spec.md', 'governed-discover.md', 'workflow.md']) {
+      const rendered = materialized(file, adapter);
+      assert.doesNotMatch(rendered, /\{adapter_(?:path|command):[^}]+\}/, `${adapter} ${file} must resolve every adapter token`);
+      if (file === 'governed-test.md' || file === 'governed-spec.md' || file === 'governed-discover.md') {
+        assert.ok(rendered.includes(paths.plan), `${adapter} ${file} must resolve the test-plan path`);
+        assert.ok(rendered.includes(paths.tasks), `${adapter} ${file} must resolve the test-tasks path`);
+      }
+    }
+    assert.ok(materialized('workflow.md', adapter).includes(paths.plan), `${adapter} workflow must resolve the test-plan path`);
+    assert.ok(materialized('workflow.md', adapter).includes(paths.tasks), `${adapter} workflow must resolve the test-tasks path`);
+  }
+});
+
+test('testing-only and development flows route into the phased test lane with test-code-only boundaries', () => {
+  const discover = orchestrationPrompt('governed-discover.md');
+  assert.match(discover, /product SDD phases are skipped/);
+  assert.match(discover, /test lane itself derives and approves `\{adapter_path:test-plan\}` and `\{adapter_path:test-tasks\}`/);
+  assert.match(discover, /scenario confirmation, test plan, test tasks, Playwright test and demo-scene implementation, run and verify, optional local recording, and internal test review/);
+  assert.match(discover, /report product defects separately|product defects are reported separately/);
+
+  const spec = orchestrationPrompt('governed-spec.md');
+  assert.match(spec, /The test plan \(`\{adapter_path:test-plan\}`\) and test tasks \(`\{adapter_path:test-tasks\}`\) are created later by the `ag-governed-test` lane/);
+
+  const workflow = orchestrationPrompt('workflow.md');
+  assert.match(workflow, /runs the test lane's internal phases/);
+  assert.match(workflow, /confirm scenarios, write and approve the test plan and test tasks/);
+  assert.match(workflow, /run and verify against a safe local\/test target/);
+  assert.match(workflow, /writes only test code and artifacts and reports product defects separately/);
+
+  const backlog = orchestrationPrompt('governed-backlog.md');
+  assert.match(backlog, /run the test lane's phases — test plan, test tasks/);
+  assert.match(backlog, /`testing-only` group[\s\S]*?same phased test lane/);
+  assert.match(backlog, /product defects are reported separately/);
 });
 
 test('ag-e2e-testing asks once for the e2e location, saves it after approval, and reuses it', () => {

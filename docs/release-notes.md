@@ -13,6 +13,13 @@
   must now express `e2e` as a map; scalar values are rejected, and the optional
   `e2e.evidence` key sets the workspace-relative destination for opt-in local
   demo recordings.
+- **Governed test plan and tasks** (`#113`): Adds the required `test-plan` and
+  `test-tasks` adapter keys (for example, OpenSpec maps them to
+  `openspec/changes/{change}/test-plan.md` and
+  `openspec/changes/{change}/test-tasks.md`). Custom adapters must add both
+  mappings. Preservation-mode `init` now fails with the missing keys instead of
+  reporting completion when a preserved built-in adapter is not ready for the
+  new package.
 
 ## 3.15.1
 

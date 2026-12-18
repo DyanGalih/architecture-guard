@@ -390,7 +390,7 @@ function writeInstallerConfig(configPath: string, adapter: string, repositories:
   fs.writeFileSync(configPath, String(doc));
 }
 
-function installAdapters(targetDir: string, preserve: boolean) {
+function installAdapters(targetDir: string, preserve: boolean, selectedAdapter: string) {
   const adaptersDir = path.join(targetDir, '.architecture-guard', 'adapters');
   fs.mkdirSync(adaptersDir, { recursive: true });
   // Built-in adapters ship with the prompts and are refreshed on install; custom adapters are never touched.
@@ -402,6 +402,13 @@ function installAdapters(targetDir: string, preserve: boolean) {
     const dest = path.join(adaptersDir, file);
     if (!fs.existsSync(dest) || !preserve) {
       fs.copyFileSync(src, dest);
+    }
+  }
+  if (preserve && BUILTIN_ADAPTERS.includes(selectedAdapter)) {
+    const dest = path.join(adaptersDir, `${selectedAdapter}.md`);
+    const missing = missingAdapterKeys(fs.readFileSync(dest, 'utf8'));
+    if (missing.length) {
+      throw new Error(`Preserved adapter ${path.relative(targetDir, dest)} is missing required keys: ${missing.join(', ')}. Rerun with --overwrite replace or update the adapter map before continuing.`);
     }
   }
 
@@ -1471,7 +1478,7 @@ async function finalizeWorkspaceInstall(
   }
 
   const adapter = framework === "none" ? "generic" : framework;
-  installAdapters(targetDir, opts.overwrite === "skip" || opts.overwrite === "keep-both");
+  installAdapters(targetDir, opts.overwrite === "skip" || opts.overwrite === "keep-both", adapter);
 
   writeInstallerConfig(path.join(runtimeDir, 'config.yml'), adapter, workspaceRepositories.record, agentTeamsConfig, autopilotConfig, critiqueLevel, housekeepingIncludeOrigin);
   for (const message of workspaceRepositories.messages) console.log(message);

@@ -20,6 +20,8 @@ Use this adapter when `.architecture-guard/config.yml` or `.architecture-guard/s
 | tasks | `specs/{feature}/tasks.md` | |
 | security-constraints | `specs/{feature}/security-constraints.md` | |
 | test-scenarios | `specs/{feature}/test-scenarios.md` | Change-level test scenario artifact |
+| test-plan | `specs/{feature}/test-plan.md` | Change-level test plan artifact |
+| test-tasks | `specs/{feature}/test-tasks.md` | Change-level test task list artifact |
 | project-config | `.specify/memory/constitution.md` | |
 | layout | `.specify/memory/layout.md` | Optional frontend layout constitution |
 | constitution-set | `.specify/memory/constitution.md`, `.specify/memory/architecture_constitution.md`, `.specify/memory/security_constitution.md`, and any layout constitution under `.specify/memory/`, plus every path declared under `governance` in `.architecture-guard/config.yml` | |
