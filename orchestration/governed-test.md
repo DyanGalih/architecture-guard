@@ -141,32 +141,34 @@ Require an approved change-level test plan before creating or updating any Playw
 After the Write Approval Gate approves `{adapter_path:test-plan}`, write or update it with:
 
 - **Playwright scope**: `UI`, `API`, `both`, or `Skip` with the reason; map every confirmed scenario to the scope it exercises.
-- **Test files**: target Playwright test file paths, one or more per confirmed scenario, traceable to scenario IDs.
+- **Test files**: for `UI`, `API`, or `both`, target Playwright test file paths, one or more per confirmed scenario, traceable to scenario IDs; for `Skip`, name the required lower-level coverage and require no Playwright test file.
 - **Fixtures and data**: shared fixtures, test data setup and cleanup, and isolation between scenarios.
 - **Authentication state**: how auth is obtained, stored, reused, and kept out of committed secrets.
 - **External substitutes**: mocks, stubs, fakes, or sandbox services used instead of production or arbitrary external systems.
-- **Safe local or test target**: the approved local/test application target and base URL; never production or an arbitrary external environment.
-- **Profile and run commands**: the selected profile (`local` or `ci`) and the exact runnable commands for the approved suite.
+- **Safe local or test target**: for `UI`, `API`, or `both`, the approved local/test application target and base URL; for `Skip`, mark the Playwright target `Not required — Playwright scope Skip`. Never use production or an arbitrary external environment.
+- **Profile and run commands**: for `UI`, `API`, or `both`, the selected profile (`local` or `ci`) and the exact runnable commands for the approved suite; for `Skip`, name the lower-level checks instead of a Playwright command.
 - **Evidence plan**: the recorded evidence plan from Step 3, `e2e.evidence` status from `validate-setup`, and unmet conditions; recording remains a separate opt-in step.
 
-Keep the test plan derived from the confirmed scenarios and specification or Discovery Summary Draft; do not add speculative scope. Update it in place on resume when approved scope changes.
+When Playwright scope is `Skip`, record the reason and required lower-level coverage; do not require Playwright test files, a demo scene, or an application target. Keep the test plan derived from the confirmed scenarios and specification or Discovery Summary Draft; do not add speculative scope. Update it in place on resume when approved scope changes.
 
 ## Step 6 — Test Tasks
 
 After the Write Approval Gate approves `{adapter_path:test-tasks}` (or the same preview when plan and tasks are approved together), derive the test task list from the confirmed scenarios and approved test plan before writing test code.
 
-- **At least one task per scenario**: every confirmed positive/normal and negative scenario has one or more tasks, each citing its **scenario ID**, **source criterion**, **target file**, and **runnable check**.
+- **At least one task per scenario**: every confirmed positive/normal and negative scenario has one or more tasks, each citing its **scenario ID**, **source criterion**, **target file**, and **runnable check**; when Playwright scope is `Skip`, use the required lower-level coverage target and check instead of a Playwright file.
 - **Shared setup tasks**: shared fixtures, test data setup and cleanup, authentication state, and external substitutes.
-- **Demo scene task**: author or update the narrated Playwright demo scene from the confirmed cases.
-- **Run and verify tasks**: execute the approved suite and verify its outcome against the safe target.
+- **Demo scene task**: for `UI`, `API`, or `both`, author or update the narrated Playwright demo scene from the confirmed cases; when Playwright scope is `Skip`, record that no demo scene is required and cite the reason.
+- **Run and verify tasks**: for `UI`, `API`, or `both`, execute the approved suite and verify its outcome against the safe target; for `Skip`, verify the required lower-level coverage instead.
 - **Optional recording task**: mark it as requiring explicit local demo opt-in and separate approval; it is not run by default.
 - **Completion tracking**: update each task checkbox and evidence outcome when its test or verification check completes, so work can be reviewed and resumed per scenario.
 
-If a scenario lacks a runnable check or target file, report the gap rather than inventing a check. Keep the task list aligned with the test plan and scenarios.
+When Playwright scope is `Skip`, record the reason and the required lower-level coverage tasks; do not require Playwright files or a safe application target. If a scenario lacks a runnable check or target file, report the gap rather than inventing a check. Keep the task list aligned with the test plan and scenarios.
 
 ## Step 7 — Test Implementation: Playwright Tests and Demo Scene
 
 After the Write Approval Gate approves the exact test plan, test tasks, test, and scene files, and before any recording:
+
+When the approved Playwright scope is `Skip`, do not write Playwright test or demo scene files; report the Skip reason and required lower-level coverage, and continue with those lower-level checks within approved scope without requiring a safe Playwright target. For `UI`, `API`, or `both` scope, follow these items:
 
 1. **Positive and negative Playwright tests**: Using the installed `ag-e2e-testing` contract and the configured E2E location, write or update one Playwright test per confirmed positive/normal and negative scenario, traceable to its scenario ID and source criterion. Keep each test independent and assert its observable outcome; never weaken an assertion to make a recording look right. In testing-only mode this step replaces product specification, planning, tasks, and implementation; do not change application feature code.
 2. **Detailed Playwright demo scene**: Write or update the demo scene that drives the same test flows through the project's existing copy of the `e2e_demo_helper` contract — never a second recorder. Derive every step's detailed description, caption, and expected-result text from the confirmed test case or discovery result: what will happen, the input or data used, what result is expected, and the criterion it proves (story key, title, and one point per criterion in the intro; closing summary at the end). Use authored scenario text only, never page content or raw ticket fields.
@@ -177,6 +179,8 @@ After the Write Approval Gate approves the exact test plan, test tasks, test, an
 ## Step 8 — Run and Verify
 
 Run the approved Playwright suite against the safe local or test target named in the test plan:
+
+When Playwright scope is `Skip`, do not require a Playwright suite or application target: verify the required lower-level coverage named in the test plan, or report it `Unmet` with the reason, keep recording disabled, and record the result under `## Test Results`. For `UI`, `API`, or `both` scope:
 
 1. Execute the planned profile and run commands only against that approved safe target; refuse production or arbitrary external targets.
 2. Keep recording disabled; test authoring and normal runs never enable recording or produce demo evidence.
@@ -220,8 +224,9 @@ Only run this step when recordings were explicitly requested, the scenarios and 
 
 Before reporting completion, perform an internal read-only test review pass over the scenarios, test plan, test tasks, Playwright tests, and demo scene:
 
-- **Traceability**: every confirmed positive/normal and negative scenario maps to at least one test task and Playwright test; every task cites its scenario ID, source criterion, target file, and runnable check.
-- **Assertion strength**: tests assert observable outcomes and do not weaken assertions or skip them to pass.
+- **Traceability**: for `UI`, `API`, or `both` scope, every confirmed positive/normal and negative scenario maps to at least one test task and Playwright test; for `Skip` scope, every scenario maps to the required lower-level coverage task and check, with the Skip reason recorded. Every task cites its scenario ID, source criterion, target file, and runnable check.
+- **Skip consistency**: an approved Playwright `Skip` is carried through test plan, test tasks, implementation, verification, and review without requiring Playwright files or a safe application target; the reason and required lower-level coverage are reported.
+- **Assertion strength**: tests and required lower-level checks assert observable outcomes and do not weaken assertions or skip them to pass.
 - **Isolation**: each test is independent, with fixture and data cleanup and no order dependence.
 - **Flakiness**: readiness is awaited by condition, not sleeps or demo calls; waits match the scenario outcome.
 - **Secrets**: no credentials, tokens, or sensitive data are committed in tests, fixtures, auth state, or scenes.
@@ -239,12 +244,12 @@ Return a `Governed Test Summary`:
 - **Classification**: [development / testing-only] ([source])
 - **Test Plan**: [written or updated test-plan path, or Not requested / unmet reason]
 - **Test Tasks**: [written or updated test-tasks path, or Not requested / unmet reason]
-- **Playwright Tests**: [written or updated test file paths, or Not requested / unmet reason]
-- **Demo Scene**: [written or updated scene path, or Not requested / unmet reason]
+- **Playwright Tests**: [written or updated test file paths, or Skip: reason / Not requested / unmet reason]
+- **Demo Scene**: [written or updated scene path, or Skip: reason / Not requested / unmet reason]
 
 ## Test Results
-- **Command**: [command and profile, or Not run]
-- **Result**: [Passed / Failed / Not run: reason]
+- **Command**: [command and profile, or Not run / Skip: reason]
+- **Result**: [Passed / Failed / Not run / Skip: reason]
 - **Failures**: [failing tests or unmet run limitation, or None]
 
 ## Scenarios
@@ -257,8 +262,8 @@ Return a `Governed Test Summary`:
 - **Skip**: [reason, or None]
 
 ## Run and Verify
-- **Target and Profile**: [safe local/test target, local/ci profile]
-- **Outcome**: [pass / fail / unmet per scenario]
+- **Target and Profile**: [safe local/test target and local/ci profile, or Not required — Playwright scope Skip]
+- **Outcome**: [pass / fail / unmet per scenario, or Skip reason and lower-level coverage status]
 - **Test Review**: [Clean / Findings fixed / Report-only findings, with details]
 - **Product Defects**: [reported defects for separate approval or backlog handling, or None]
 
@@ -287,6 +292,7 @@ Return a `Governed Test Summary`:
 - **Approved plan before test code**: no Playwright test code is created or updated without an approved change-level test plan covering scope, files, fixtures, data, auth, substitutes, safe target, profile, run commands, and evidence.
 - **Traceable test tasks**: at least one task per positive and negative scenario plus shared setup, demo scene, run/verify, and optional recording tasks; each cites scenario ID, source criterion, target file, and runnable check, and updates its checkbox and evidence outcome.
 - **Playwright tests and demo from cases**: write positive and negative Playwright tests plus a narrated Playwright demo scene with detailed step descriptions, drawn cursor mouse/click, and recording derived from the test case or discovery result; testing-only tasks start directly in this test lane when code already exists.
+- **Skip scope**: carry an approved Playwright `Skip` through test plan, test tasks, implementation, verification, and review; report the reason and required lower-level coverage without requiring Playwright files or a safe application target.
 - **Test-code-only writes**: never modify application feature code, weaken assertions, or replace assertions or readiness waits with demo calls; report product defects separately for approval or backlog handling.
 - **Confirmed case types**: feature / bug-fix / performance / enhancement is explicit or user-confirmed, never guessed.
 - **One runner and one recorder**: reuse `ag-e2e-testing` and the demo helper contract; never add a second runner, framework, recorder, overlay, or test-review skill.

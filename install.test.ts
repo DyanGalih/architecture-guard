@@ -1814,6 +1814,31 @@ test('reinstall refreshes built-in adapters and flags the old root adapters dire
   assert.ok(fs.existsSync(path.join(cwd, 'adapters/resolve.md')), 'old directory is reported, never deleted');
 });
 
+test('preservation-mode init refuses a built-in adapter missing newly required keys', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-'));
+  const base = ['init', '--yes', '--agent', 'opencode', '--framework', 'openspec', '--commands', 'init'];
+  runArgs(base, cwd);
+  const adapterPath = path.join(cwd, '.architecture-guard/adapters/openspec.md');
+  const current = fs.readFileSync(adapterPath, 'utf8');
+  const stale = current.replace(/^\| test-plan \|.*\n/m, '').replace(/^\| test-tasks \|.*\n/m, '');
+  assert.notEqual(stale, current);
+  fs.writeFileSync(adapterPath, stale);
+
+  for (const mode of ['skip', 'keep-both']) {
+    const result = spawnSync(process.execPath, [installer, ...base, '--overwrite', mode], { cwd, encoding: 'utf8' });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /missing required keys/);
+    assert.match(result.stderr, /path:test-plan/);
+    assert.match(result.stderr, /path:test-tasks/);
+    assert.doesNotMatch(result.stdout, /Installation complete/);
+  }
+
+  const replaced = runArgs([...base, '--overwrite', 'replace'], cwd);
+  assert.match(replaced, /Installation complete/);
+  assert.match(fs.readFileSync(adapterPath, 'utf8'), /\| test-plan \|/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'docs/release-notes.md'), 'utf8'), /Governed test plan and tasks[\s\S]*?test-plan[\s\S]*?test-tasks/);
+});
+
 test('AGENTS.md migrates an older unmarked section even when other content surrounds it', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-'));
   const agentsPath = path.join(cwd, 'AGENTS.md');
@@ -5729,6 +5754,10 @@ test('governed-test derives positive and named negative scenarios, confirms case
   assert.match(prompt, /## Step 6 — Test Tasks/);
   assert.match(prompt, /If no approved test plan exists, stop before writing test files and request test plan approval/);
   assert.match(prompt, /\*\*Playwright scope\*\*: `UI`, `API`, `both`, or `Skip` with the reason/);
+  assert.match(prompt, /When Playwright scope is `Skip`, record the reason and required lower-level coverage; do not require Playwright test files, a demo scene, or an application target/);
+  assert.match(prompt, /When Playwright scope is `Skip`, do not require a Playwright suite or application target/);
+  assert.match(prompt, /Skip consistency/);
+  assert.match(prompt, /carry an approved Playwright `Skip` through test plan, test tasks, implementation, verification, and review/);
   assert.match(prompt, /\*\*Test files\*\*/);
   assert.match(prompt, /\*\*Fixtures and data\*\*/);
   assert.match(prompt, /\*\*Authentication state\*\*/);
