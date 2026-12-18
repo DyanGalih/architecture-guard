@@ -127,7 +127,7 @@ Resolve and apply `source_provenance` with `architecture-guard resolve template 
 
 Resolve and read the installed sibling `ag-governed-test` capability under `capability_composition`. Run its scenario-first pass against the validated `{adapter_path:spec}` and the Discovery Summary Draft's `## Test Scenarios` section; carry forward confirmed scenarios and case types, and confirm any unresolved case type with the user rather than guessing it.
 
-When the change changes observable behavior, include `{adapter_path:test-scenarios}` in the Write Approval Gate preview and, after approval, write the confirmed scenario set there. When the change changes no observable behavior, apply the capability's `Skip` rule, report the reason, and write no scenario artifact. The test plan (`{adapter_path:test-plan}`) and test tasks (`{adapter_path:test-tasks}`) are created later by the `ag-governed-test` lane after scenario confirmation, not by specification. Scenario recording belongs to `ag-governed-test` and `ag-e2e-testing`; this specification step never creates a recorder or enables recordings.
+When the scenario-first pass produces confirmed scenarios — including scenarios for existing observable behavior that a behavior-preserving change explicitly requires tested — include `{adapter_path:test-scenarios}` in the Write Approval Gate preview and, after approval, write the confirmed scenario set there. Apply the capability's `Skip` rule, report the reason, and write no scenario artifact only when there is no observable behavior to test. The test plan (`{adapter_path:test-plan}`) and test tasks (`{adapter_path:test-tasks}`) are created later by the `ag-governed-test` lane after scenario confirmation, not by specification. Scenario recording belongs to `ag-governed-test` and `ag-e2e-testing`; this specification step never creates a recorder or enables recordings.
 
 ### Step 6 — Orchestrate Specification Clarification
 
@@ -136,6 +136,7 @@ You must orchestrate {adapter_command:clarify-spec} workflow directly.
 1. **Execute Clarify**: Run {adapter_command:clarify-spec} to resolve ambiguities in the newly generated `{adapter_path:spec}`.
 2. Ensure clarification reads the complete constitution set resolved from the selected configuration, including every declared or present governance, architecture, security, and layout Markdown file.
 3. **Recommend on Every Question**: Apply the Ponytail Core Open Questions rule to each question clarification asks and each ambiguity it leaves open. If the clarification workflow asks a question without a recommendation, give yours with it.
+4. **Reconcile Scenarios After Clarification**: After clarification, compare the clarified `{adapter_path:spec}` with the existing `{adapter_path:test-scenarios}`, rerun the Step 5.5 scenario-first pass for changed requirements or acceptance criteria, and include any scenario edits in the next Write Approval Gate preview; write them only after approval.
 
 ### Step 7 — Architecture Validation
 
@@ -171,6 +172,7 @@ If any architectural gaps, security boundary issues, or drift are detected in St
    - Rewrite `{adapter_path:spec}` to resolve the detected gaps.
    - Re-run {adapter_command:validate-spec} after each rewrite, sharing the Step 5 cap of at most 2 repair attempts; if validation still fails, stop and report the remaining errors.
    - Run the clarification process again to ensure no new ambiguities were introduced.
+   - Re-run the Step 6 scenario reconciliation against the repaired and clarified specification, preview any changed `{adapter_path:test-scenarios}` content, and write it only after the existing Write Approval Gate approves it.
    - Re-run the Step 7 architecture validation and re-evaluate any blocking findings (Constitution P0 or policy-designated security blockers) before presenting the result; if a blocker remains, report `Blocked` and stop.
    - Present the clean result.
    - When budgeted mode uses the `regenerate` policy, recommend `ag-consolidate-specs` to refresh the fallback index.
