@@ -59,6 +59,7 @@ Use the shared `agent_execution` contract for sequential, read-only subagents, a
 6. Otherwise (a specific request, with no draft and no active change), apply the `scope_assessment` template to the request read-only, from the request and the files it names. When the class is **small**, apply the `backlog_queue_check` template next, with the class known. When the class is **large**, there is no breakdown yet to route or to record as the specification's stories: do not run the queue check yet, because the breakdown can name files the request did not. Run `ag-governed-discover` with the request so it decomposes the work, runs the queue check against the decomposed scope, and returns a Discovery Summary Draft, then continue as item 5 does.
 7. If no active specification exists, run the registered `ag-governed-spec` capability. Do not enter planning until specification creation and clarification succeed.
 8. If an active specification already exists, confirm the intended active change when more than one candidate is plausible.
+9. When the Discovery Summary Draft's `## Task Type` is `testing-only`, do not run specification, planning, tasks, or implementation: run the registered `ag-governed-test` capability with the draft as its seed and report its outcome. It directly creates or updates the positive and negative Playwright tests and the narrated Playwright demo scene from the test cases or discovery result, then records from Playwright only after explicit local demo opt-in and approval.
 
 ### Human Gate 0 - Approve Specification
 
@@ -74,9 +75,11 @@ After specification (and discovery, when it ran) in Step 1 succeeds, present the
 
 Present the resolved plan and task artifacts, the **Artifact Review** status (Clean, Not converged, Blocked, or Unavailable, with qualifiers), and any blocking or open findings. Obtain explicit user approval before starting implementation (or auto-approve the recommended option when running under confirmed autopilot without always-stop triggers). Approval of artifacts does not approve unrelated writes or Git operations.
 
-### Step 3 - Governed Implementation and Implementation Review Loop
+### Step 3 — Governed Implementation and Implementation Review Loop
 
 Run the registered `ag-governed-implement` capability. It owns the Implementation Review Convergence Loop (architecture review plus Security Review on the code, fixed and rerun until a pass is clean). Do not restate or rerun that loop here; report its status and pass count. In coordinated implementation mode, the lead assigns non-overlapping task and file ownership before spawning implementors. If an overlap is discovered, pause one owner and coordinate a handoff; do not rely on an invented Git locking mechanism or allow concurrent edits to the same file.
+
+For `development` work, after implementation passes its review and verification, continue with the registered `ag-governed-test` capability in workflow-bound mode for the active change and owning repository. It creates or updates the positive and negative Playwright tests and the narrated Playwright demo scene from the confirmed test cases or discovery result — detailed per-step descriptions, step details, expected results, and drawn cursor mouse/click feedback — reusing the existing `ag-e2e-testing` and demo helper contracts. Recording runs only after explicit local demo opt-in and approval; CI stays recording-free. Include its test results and any unmet evidence in Gate 2 instead of silently dropping them.
 
 ### Human Gate 2 - Review Implementation
 

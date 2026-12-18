@@ -32,8 +32,10 @@ context:
 
 # Optional location of the end-to-end test suite, relative to this workspace. `ag-e2e-testing` asks once and saves it;
 # it must stay inside the workspace (no absolute path, `..`, or symbolic link leading out).
+# `evidence` is where `ag-governed-test` writes local video evidence and uses the same containment rules.
 # e2e:
 #   path: e2e
+#   evidence: e2e/evidence
 
 # How critically each phase reviews the work it receives: standard (default) or high. `high` only adds checks; no level
 # removes a safety rule or an approval gate. A single run can use `--critique high` without changing it.

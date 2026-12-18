@@ -123,6 +123,12 @@ You must orchestrate {adapter_command:create-spec} workflow directly.
 
 Resolve and apply `source_provenance` with `architecture-guard resolve template source_provenance` in capture mode to the accepted discovery/story inputs. Preserve qualified origins and proposed sanitized source criteria with stable local requirement mappings in the adapter-resolved proposal, or spec when no proposal is supported. Use the contract's single provenance owner for multiple specs and its Stories fallback for no-delta work. Source capture is included in the existing artifact-write preview, never an implicit tracker write. Present the proposed baseline with the specification at its existing approval gate; record only actual user approval. Preserve approved baselines on resume; material source drift requires explicit reconciliation approval and affected plan/task review. Missing metadata or source access is explicit, never invented.
 
+### Step 5.5 — Scenario-First Test Scenarios
+
+Resolve and read the installed sibling `ag-governed-test` capability under `capability_composition`. Run its scenario-first pass against the validated `{adapter_path:spec}` and the Discovery Summary Draft's `## Test Scenarios` section; carry forward confirmed scenarios and case types, and confirm any unresolved case type with the user rather than guessing it.
+
+When the change changes observable behavior, include `{adapter_path:test-scenarios}` in the Write Approval Gate preview and, after approval, write the confirmed scenario set there. When the change changes no observable behavior, apply the capability's `Skip` rule, report the reason, and write no scenario artifact. Scenario recording belongs to `ag-governed-test` and `ag-e2e-testing`; this specification step never creates a recorder or enables recordings.
+
 ### Step 6 — Orchestrate Specification Clarification
 
 You must orchestrate {adapter_command:clarify-spec} workflow directly.

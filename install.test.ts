@@ -5569,6 +5569,163 @@ test('e2e.path is read by the config owner, contained in the workspace, and repo
   }
 });
 
+test('e2e.evidence is validated like e2e.path and reported by validate-setup', () => {
+  const { configuredE2eEvidence, configuredE2eLocation } = require('./cli/repositories');
+  const { validateSetup } = require('./cli/validate-setup');
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-evidence-'));
+  try {
+    runArgs(['init', '--yes', '--agent', 'opencode', '--framework', 'none', '--forge', 'generic', '--commands', 'init'], cwd);
+    const configPath = path.join(cwd, '.architecture-guard/config.yml');
+    const original = fs.readFileSync(configPath, 'utf8');
+    fs.mkdirSync(path.join(cwd, 'app/.git'), { recursive: true });
+    const withConfig = (extra: string) => fs.writeFileSync(configPath, `${original}\nrepositories:\n  - {name: app, path: app}\n${extra}`);
+    const evidenceChecks = () => validateSetup(cwd).filter((check: { message: string }) => /evidence/i.test(check.message));
+
+    withConfig('');
+    assert.equal(configuredE2eEvidence(cwd), null);
+    assert.equal(evidenceChecks().length, 0, 'no e2e key adds no evidence check');
+
+    withConfig('e2e:\n  evidence: app/evidence\n');
+    assert.deepEqual(configuredE2eEvidence(cwd), { path: 'app/evidence', repository: 'app' });
+    assert.equal(configuredE2eLocation(cwd), null, 'evidence-only config does not error on a missing path');
+    assert.ok(evidenceChecks().some((c: { level: string; message: string }) => c.level === 'info' && c.message === 'E2E evidence: app/evidence (repository: app)'));
+
+    fs.mkdirSync(path.join(cwd, 'app/evidence'), { recursive: true });
+    fs.mkdirSync(path.join(cwd, 'e2e'), { recursive: true });
+    withConfig('e2e:\n  path: e2e\n  evidence: app/evidence\n');
+    assert.deepEqual(configuredE2eLocation(cwd), { path: 'e2e', repository: 'workspace' });
+    assert.deepEqual(configuredE2eEvidence(cwd), { path: 'app/evidence', repository: 'app' });
+
+    fs.symlinkSync(path.join(cwd, 'app/evidence'), path.join(cwd, 'linked-evidence'), 'dir');
+    withConfig('e2e:\n  evidence: linked-evidence\n');
+    assert.deepEqual(configuredE2eEvidence(cwd), { path: 'linked-evidence', repository: 'app' }, 'the owner follows the symlink to the checkout the files land in');
+
+    fs.writeFileSync(path.join(cwd, 'app/file'), 'x');
+    for (const [value, reason] of [['../shared', /outside the workspace/], [JSON.stringify(path.join(cwd, 'outside')), /absolute/], ['app/../evidence', /\.\./], ['app/file', /not a directory/], ['app/file/evidence', /not a directory/], ['""', /non-empty/], ['42', /non-empty/]] as const) {
+      withConfig(`e2e:\n  evidence: ${value}\n`);
+      const result = configuredE2eEvidence(cwd);
+      assert.match(result?.error ?? '', /e2e\.evidence/, `${value} must be rejected naming the key`);
+      assert.match(result.error, reason);
+      assert.ok(evidenceChecks().some((c: { level: string; message: string }) => c.level === 'fail' && /e2e\.evidence/.test(c.message)), `${value} must fail validate-setup`);
+    }
+
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-outside-evidence-'));
+    fs.symlinkSync(outside, path.join(cwd, 'linked-out'), 'dir');
+    withConfig('e2e:\n  evidence: linked-out\n');
+    assert.match(configuredE2eEvidence(cwd)?.error ?? '', /outside the workspace/);
+    fs.symlinkSync(path.join(cwd, 'missing-target'), path.join(cwd, 'dangling-evidence'), 'dir');
+    withConfig('e2e:\n  evidence: dangling-evidence\n');
+    assert.match(configuredE2eEvidence(cwd)?.error ?? '', /symbolic link that does not resolve/);
+    fs.rmSync(outside, { recursive: true, force: true });
+
+    const template = fs.readFileSync(path.join(repoRoot, 'templates/architecture_guard_config.yml'), 'utf8');
+    assert.match(template, /# e2e:\n#\s+path: e2e\n#\s+evidence: e2e\/evidence/);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test('governed-test derives positive and named negative scenarios, confirms case types, and reuses demo evidence for before/after recordings', () => {
+  const prompt = orchestrationPrompt('governed-test.md');
+  assert.ok(require('./cli/install').COMMANDS.includes('governed-test'));
+  assert.match(prompt, /\{adapter_path:test-scenarios\}/);
+  assert.match(prompt, /one positive success scenario in Given\/When\/Then form/);
+  assert.match(prompt, /negative scenario only for a failure path the input actually names/);
+  assert.match(prompt, /Do not invent speculative edge cases/);
+  assert.match(prompt, /`feature` \(new feature\), `bug-fix` \(bug fix\), `performance` \(performance improvement\), or `enhancement` \(enhancement\)/);
+  assert.match(prompt, /explicit in the input or confirmed by the user; never guess it from wording alone/);
+  assert.match(prompt, /report `Skip` with the reason and produce no scenarios and no scenario artifact/);
+  assert.match(prompt, /Reuse the existing `ag-e2e-testing` capability and the demo evidence helper contract\. Never introduce a second recorder/);
+  assert.match(prompt, /architecture-guard resolve template e2e_demo_helper/);
+  assert.match(prompt, /previous-version video \(before\)[\s\S]*?fixed- or implemented-version video \(after\)/);
+  assert.match(prompt, /record one implemented-version walkthrough video/);
+  assert.match(prompt, /description\/caption narrative and a drawn cursor pointer/);
+  assert.match(prompt, /Before each step, a caption\/description naming what will happen, the data or input used, the expected result, and why[\s\S]*?element highlight, and a drawn cursor pointer/);
+  assert.match(prompt, /An intro card holding the story key, title, and one stated point per acceptance criterion/);
+  assert.match(prompt, /A closing summary card of what the scene showed/);
+  assert.match(prompt, /Local demo evidence is explicit opt-in/);
+  assert.match(prompt, /CI stays recording-free/);
+  assert.match(prompt, /isolated temporary git worktree/);
+  assert.match(prompt, /Never checkout, switch, stash, reset, or otherwise mutate the user's checkout/);
+  assert.match(prompt, /Temporary worktree removal and run-folder cleanup are destructive actions[\s\S]*?clean up only after explicit approval/);
+  assert.match(prompt, /Unmet: e2e\.evidence not configured/);
+  assert.match(prompt, /Previous version unavailable/);
+  assert.match(prompt, /may contain credentials, tokens, email contents, or personal data/);
+  assert.match(prompt, /Standalone mode/);
+  assert.match(prompt, /Testing-only mode/);
+  assert.match(prompt, /code is already implemented and wants tests or recordings only/);
+  assert.match(prompt, /go straight to Steps 2–6 to create or update the positive and negative Playwright tests and the narrated Playwright demo scene/);
+  assert.match(prompt, /## Step 4\.5 — Create Playwright Tests and Demo Scene/);
+  assert.match(prompt, /one Playwright test per confirmed positive\/normal and negative scenario/);
+  assert.match(prompt, /Derive every step's detailed description, caption, and expected-result text from the confirmed test case or discovery result/);
+  assert.match(prompt, /move\/show the drawn cursor mouse pointer and click feedback/);
+  assert.match(prompt, /record from Playwright only after explicit local demo opt-in and approval/);
+  assert.match(prompt, /Before any write, preview the exact branch/);
+});
+
+test('discovery detects development versus testing-only tasks and routes each correctly', () => {
+  const discover = orchestrationPrompt('governed-discover.md');
+  assert.match(discover, /### Step 1\.5 — Task Type Detection/);
+  assert.match(discover, /Classify the target task as `development` or `testing-only`/);
+  assert.match(discover, /behavior the user wants tested already exists in the codebase/);
+  assert.match(discover, /verify read-only by direct file inspection or existing implementation evidence/);
+  assert.match(discover, /ask one question with your recommended classification and why; never guess/);
+  assert.match(discover, /^## Task Type$/m);
+  assert.match(discover, /testing-only` classification routes directly to `ag-governed-test` with the Discovery Summary Draft as its seed/);
+  assert.match(discover, /no specification, plan, task, or implementation phase runs/);
+  assert.match(discover, /development` classification keeps the current route/);
+  assert.match(discover, /continues into `ag-governed-test` after implementation/);
+  assert.match(discover, /positive and negative Playwright tests plus an opt-in narrated Playwright demo recording/);
+  assert.match(discover, /detailed step description and expected outcome/);
+  assert.match(discover, /Task type explicit\*\*: Detect and record `development` versus `testing-only` read-only/);
+
+  const workflow = orchestrationPrompt('workflow.md');
+  assert.match(workflow, /Task Type` is `testing-only`[\s\S]*?do not run specification, planning, tasks, or implementation[\s\S]*?run the registered `ag-governed-test` capability/);
+  assert.match(workflow, /continue with the registered `ag-governed-test` capability in workflow-bound mode/);
+  assert.match(workflow, /positive and negative Playwright tests and the narrated Playwright demo scene/);
+  assert.match(workflow, /detailed per-step descriptions, step details, expected results, and drawn cursor mouse\/click feedback/);
+  assert.match(workflow, /Recording runs only after explicit local demo opt-in and approval/);
+
+  const backlog = orchestrationPrompt('governed-backlog.md');
+  assert.match(backlog, /`development` group whose implementation review and verification passed, continue with the registered `ag-governed-test` capability/);
+  assert.match(backlog, /`testing-only` group[\s\S]*?skips implementation and runs `ag-governed-test` directly/);
+  assert.match(backlog, /drawn cursor mouse\/click feedback/);
+
+  const helper = fs.readFileSync(path.join(__dirname, '..', 'templates', 'e2e_demo_helper.md'), 'utf8');
+  assert.match(helper, /Each step's detailed description\/caption and expected result are authored from the confirmed test case or discovery result/);
+  assert.match(helper, /drawn cursor pointer with mouse movement and click feedback/);
+  assert.match(helper, /recording is produced from the Playwright run, never a separate recorder/);
+});
+
+test('discovery proposes scenarios and specification persists the adapter-resolved test-scenarios artifact', () => {
+  const discover = orchestrationPrompt('governed-discover.md');
+  assert.match(discover, /## Test Scenarios$/m);
+  assert.match(discover, /ag-governed-test` capability in read-only draft mode/);
+  assert.match(discover, /positive\/normal scenario per testable behavior/);
+  assert.match(discover, /proposed case type \(`feature`, `bug-fix`, `performance`, or `enhancement`\)/);
+  assert.match(discover, /Discovery writes no scenario artifact/);
+  assert.match(discover, /detailed step description and expected outcome for each scenario/);
+  const spec = orchestrationPrompt('governed-spec.md');
+  assert.match(spec, /installed sibling `ag-governed-test` capability/);
+  assert.match(spec, /\{adapter_path:test-scenarios\}/);
+  assert.match(spec, /write the confirmed scenario set there/);
+  assert.match(spec, /never creates a recorder or enables recordings/);
+
+  const expected: Record<string, string> = {
+    openspec: 'openspec/changes/{change}/test-scenarios.md',
+    'spec-kit': 'specs/{feature}/test-scenarios.md',
+    generic: 'changes/{change}/test-scenarios.md',
+  };
+  for (const [adapter, value] of Object.entries(expected)) {
+    assert.ok(adapterFile(adapter).includes(`| test-scenarios | \`${value}\` |`), `${adapter} must map test-scenarios`);
+    for (const file of ['governed-test.md', 'governed-spec.md']) {
+      const rendered = materialized(file, adapter);
+      assert.doesNotMatch(rendered, /\{adapter_(?:path|command):[^}]+\}/, `${adapter} ${file} must resolve every adapter token`);
+      assert.ok(rendered.includes(value), `${adapter} ${file} must resolve the scenario artifact path`);
+    }
+  }
+});
+
 test('ag-e2e-testing asks once for the e2e location, saves it after approval, and reuses it', () => {
   const prompt = orchestrationPrompt('e2e-testing.md');
   assert.match(prompt, /`e2e\.path`/);

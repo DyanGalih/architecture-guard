@@ -80,6 +80,17 @@ Check for the availability of:
 3. If either capability is missing, degrade gracefully. Without `flash-mem`, load the governance files as described in Flash-Mem-First Architecture Context Retrieval above.
 4. Resolve the `backlog_queue_check` template with `architecture-guard resolve template backlog_queue_check` and apply its **Detect the Queue** section now (it skips itself when the caller is `ag-governed-backlog`). When a backlog queue is active, give its one-line status so the discussion can take the queued work into account. Its overlap check and question wait for Step 5, because the scope is not final until the breakdown is agreed.
 
+### Step 1.5 — Task Type Detection
+
+Classify the target task as `development` or `testing-only` before shaping the handoff:
+
+- **`testing-only`**: the behavior the user wants tested already exists in the codebase (verify read-only by direct file inspection or existing implementation evidence), or the user explicitly states the code is already implemented and asks for tests or recordings only. Discovery does not propose application code changes.
+- **`development`**: the requested behavior is missing or must change, and the request asks to build, fix, improve, or enhance it; the current lifecycle route applies.
+
+If the evidence is ambiguous, ask one question with your recommended classification and why; never guess. Record the confirmed classification under `## Task Type` in the Discovery Summary Draft.
+
+A `testing-only` classification routes directly to `ag-governed-test` with the Discovery Summary Draft as its seed after any blocking/P0 conflicts are resolved: no specification, plan, task, or implementation phase runs. A `development` classification keeps the current route (`ag-workflow`, the delivery team, or the backlog), and the workflow continues into `ag-governed-test` after implementation for positive and negative Playwright tests plus an opt-in narrated Playwright demo recording.
+
 ### Step 2 — Architecture Context Retrieval
 
 Retrieve the most relevant architectural context for the user's idea before starting the discussion. Use `flash-mem` first.
@@ -144,7 +155,8 @@ Once you and the user are aligned on the feature details and any blocking/P0 con
 1. Conclude the discussion.
 2. When a backlog queue is active, apply the template's **Check Overlap** section to the final scope (the Scope Assessment and any Backlog Breakdown from Step 4), then ask its question (Add to queue, Run directly, or Resume backlog first) with its recommendation.
 3. Generate a structured **Discovery Summary Draft**, recording the answer in its `## Backlog Queue` section.
-4. Recommend the route from the Scope Assessment, as changed by the queue choice: the backlog route (a large class whose breakdown has more than one group, or one group that contains a spike or needs stakeholder approval) or an **Add to queue** choice goes to team delivery as described below. A **small** class, and a large class whose breakdown forms one group with no spike, runs as a single flow through `ag-workflow`, unless it needs stakeholder User Story approval: small work then goes to `ag-governed-delivery-team` (single-feature path), as the `scope_assessment` Route table says. When the caller is `ag-workflow` or another skill that runs the specification next, return the draft to that caller as the specification seed; do not run `ag-governed-spec` yourself.
+4. Recommend the route from the Scope Assessment and the **Task Type** classification, as changed by the queue choice: a `testing-only` task routes directly to `ag-governed-test` with this draft as its seed, skipping specification, planning, tasks, and implementation; a `development` task uses the routes below and continues into `ag-governed-test` after implementation. The backlog route (a large class whose breakdown has more than one group, or one group that contains a spike or needs stakeholder approval) or an **Add to queue** choice goes to team delivery as described below. A **small** class, and a large class whose breakdown forms one group with no spike, runs as a single flow through `ag-workflow`, unless it needs stakeholder User Story approval: small work then goes to `ag-governed-delivery-team` (single-feature path), as the `scope_assessment` Route table says. When the caller is `ag-workflow` or another skill that runs the specification next, return the draft to that caller as the specification seed; do not run `ag-governed-spec` yourself.
+5. Complete the draft's `## Test Scenarios` section using the scenario-first rules of the installed `ag-governed-test` capability in read-only draft mode: one positive/normal scenario per testable behavior, negative scenarios only for failure paths the discussion named, each with its source criterion and a proposed case type (`feature`, `bug-fix`, `performance`, or `enhancement`) for user confirmation. Include the detailed step description and expected outcome for each scenario so the Playwright demo can be authored from the test cases or discovery result. Record `Skip` with its reason when the work changes no observable behavior. Discovery writes no scenario artifact. For `testing-only` tasks, keep the draft as the complete seed for direct test creation.
 
 ## Output Structure
 
@@ -155,6 +167,10 @@ When the discussion is concluded and aligned, the command MUST return:
 
 ## Feature Overview
 [Summary of the agreed-upon feature]
+
+## Task Type
+- **Classification**: [development / testing-only] ([evidence from read-only codebase inspection or user statement, or user override with reason])
+- **Route**: [development — current route with ag-governed-test after implementation / testing-only — ag-governed-test directly, no specification, plan, tasks, or implementation]
 
 ## Architecture Alignment
 - **Constraints Respected**: [How the feature aligns with the constitution]
@@ -173,6 +189,10 @@ When the discussion is concluded and aligned, the command MUST return:
 - **Do next**: [KEY: summary, why it is follow-up work] or None
 - **Conflicts**: [KEY: summary, what conflicts, and the user's decision, or Open with your recommendation] or None
 - **Owned elsewhere**: [KEY: summary (assignee), coordinate with] or None
+
+## Test Scenarios
+- **Scenario**: [S1: positive or negative Given/When/Then, detailed step description and expected outcome, proposed case type: feature / bug-fix / performance / enhancement, source criterion: AC1]
+- **Skip**: [reason] or None
 
 ## Backlog Breakdown
 The breakdown is **populated** when it lists at least one item; "Single feature (none)" is not populated.
@@ -213,7 +233,11 @@ The breakdown is **populated** when it lists at least one item; "Single feature 
 - [Proposed decision/constraint/lesson, rationale, and intended Flash-Mem type; or "None"]
 
 ## Recommended Next Step
-Follow the **Route** in the Scope Assessment, as changed by the Backlog Queue choice:
+Follow the **Route** in the Scope Assessment, as changed by the Task Type and Backlog Queue choice:
+
+When **Task Type** is `testing-only`, run `ag-governed-test` with this Discovery Summary Draft as its seed. The code is already implemented, so it directly creates or updates the positive and negative Playwright tests and the narrated Playwright demo scene from the test cases or discovery result (detailed step descriptions, drawn cursor mouse with click feedback) and records from Playwright only after explicit local demo opt-in and approval. Do not run `ag-governed-spec`, planning, tasks, or implementation for testing-only work.
+
+For a **development** task, continue with the route below. After implementation, the workflow continues into `ag-governed-test` to create positive and negative Playwright tests and the narrated Playwright demo scene from the confirmed test cases or discovery result, and to record only after explicit local demo opt-in and approval.
 
 For a **small** class (a single feature with exactly one user story and no large signal in the Scope Assessment, or work the user kept as one change after declining the breakdown), and for a **large** class whose breakdown forms a single group with no spike (every story of the group becomes a story of one specification), when neither needs stakeholder User Story approval, run `ag-workflow` with this Discovery Summary Draft as its seed (suggested change name: `<suggested-feature-name>`). It runs the specification, plan, tasks, implementation, and final review as one flow with its own gates, without repeating discovery. To drive each phase yourself instead, run `ag-governed-spec` with this draft as its seed; it records the Story Set in the change, establishes the change through {adapter_command:create-change} after its branch and write-approval gates, then writes and validates the specification. After the specification is accepted, choose a delivery workflow:
 - For solo developers: run `ag-governed-delivery`.
@@ -228,6 +252,7 @@ When the Backlog Queue choice is **Resume backlog first**, run `ag-governed-back
 ## Guardrails
 
 - **Conversational**: The goal is discussion and alignment, not outputting massive markdown files immediately.
+- **Task type explicit**: Detect and record `development` versus `testing-only` read-only; testing-only runs `ag-governed-test` directly, development runs the current route and then `ag-governed-test`.
 - **Non-Blocking Governance**: Treat the architecture constitution as authoritative context. Clearly warn on drift, recommend compliant alternatives, and only stop the path when a rule is explicitly blocking or P0.
 - **Ponytail Pragmatism**: Advocate for the simplest, lowest-effort solution that satisfies the user's goal without over-engineering.
 - **Strictly Read-Only**: Discovery is strictly read-only. Do not create, modify, delete, install, upgrade, or format source files, dependency manifests, lockfiles, tests, specs, plans, tasks, or configuration. Only inspect files and discuss options. Implementation requires an explicit transition to governed-spec, governed-plan, or governed-implement.

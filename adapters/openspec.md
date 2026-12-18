@@ -20,6 +20,7 @@ Use this adapter when `.architecture-guard/config.yml` or `.architecture-guard/s
 | tasks | `openspec/changes/{change}/tasks.md` | |
 | proposal | `openspec/changes/{change}/proposal.md` | |
 | security-constraints | `openspec/changes/{change}/security-constraints.md` | |
+| test-scenarios | `openspec/changes/{change}/test-scenarios.md` | Change-level test scenario artifact |
 | project-config | `openspec/config.yaml` | |
 | layout | `openspec/layout.md` | Optional frontend layout constitution |
 | constitution-set | `openspec/constitution.md`, `openspec/architecture.md`, `openspec/security.md`, and `openspec/layout.md`, plus every path declared under `governance` in `.architecture-guard/config.yml` | |
