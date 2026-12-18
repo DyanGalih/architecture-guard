@@ -189,6 +189,8 @@ function hasUnsafeControlCharacter(value: string): boolean {
     const code = char.codePointAt(0) ?? 0;
     return code <= 0x1f
       || (code >= 0x7f && code <= 0x9f)
+      || code === 0x061c
+      || (code >= 0x200e && code <= 0x200f)
       || code === 0x2028
       || code === 0x2029
       || (code >= 0x202a && code <= 0x202e)
@@ -211,9 +213,9 @@ function configuredE2eFolder(workspace: string, key: 'path' | 'evidence'): E2eLo
   const rawValue = (value as Record<string, unknown>)[key];
   if (rawValue === undefined) return null;
   const example = key === 'path' ? 'e2e' : 'e2e/evidence';
+  if (typeof rawValue === 'string' && hasUnsafeControlCharacter(rawValue)) return { error: `e2e.${key} must not contain control characters; use a single folder path` };
   const parsed = e2eFolderSchema.safeParse(rawValue);
   if (!parsed.success) return { error: `e2e.${key} must be a non-empty string naming a folder inside the workspace (for example ${example})` };
-  if (hasUnsafeControlCharacter(parsed.data)) return { error: `e2e.${key} must not contain control characters; use a single folder path` };
   const raw = parsed.data.replace(/\\/g, '/');
   if (path.isAbsolute(raw) || path.win32.isAbsolute(raw)) {
     return { error: `e2e.${key} ${displayConfigValue(parsed.data)} is absolute; use a path relative to the workspace (for example ${example})` };

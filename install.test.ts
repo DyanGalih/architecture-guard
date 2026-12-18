@@ -5571,10 +5571,12 @@ test('e2e.path is read by the config owner, contained in the workspace, and repo
       withConfig(`e2e:\n  path: ${shortcut}\n`);
       assert.match(configuredE2eLocation(cwd)?.error ?? '', /e2e\.path/, `${shortcut} must not be accepted as the workspace root`);
     }
-    for (const escaped of ['\\n', '\\u001b', '\\u009b', '\\u202e']) {
-      withConfig(`e2e:\n  path: "e2e${escaped}forged"\n`);
-      assert.match(configuredE2eLocation(cwd)?.error ?? '', /must not contain control characters/, `${escaped} in e2e.path must be rejected`);
-      assert.equal(validateSetup(cwd).filter((check: { message: string }) => /forged/.test(check.message)).length, 0, 'control-character input must not forge validator output');
+    for (const escaped of ['\\n', '\\t', '\\u001b', '\\u009b', '\\u061c', '\\u200e', '\\u200f', '\\u202e']) {
+      for (const value of [`e2e${escaped}forged`, `${escaped}forged`, `forged${escaped}`]) {
+        withConfig(`e2e:\n  path: "${value}"\n`);
+        assert.match(configuredE2eLocation(cwd)?.error ?? '', /must not contain control characters/, `${value} in e2e.path must be rejected before trimming`);
+        assert.equal(validateSetup(cwd).filter((check: { message: string }) => /forged/.test(check.message)).length, 0, 'control-character input must not forge validator output');
+      }
     }
 
     const outside = makeTemp('architecture-guard-outside-');
@@ -5619,10 +5621,12 @@ test('e2e.evidence is validated like e2e.path and reported by validate-setup', (
       assert.equal(validateSetup(cwd).filter((check: { message: string }) => /e2e must be a map/.test(check.message)).length, 1, `${nonMap} must produce one root-shape failure`);
     }
 
-    for (const escaped of ['\\n', '\\u001b', '\\u009b', '\\u202e']) {
-      withConfig(`e2e:\n  evidence: "evidence${escaped}forged"\n`);
-      assert.match(configuredE2eEvidence(cwd)?.error ?? '', /must not contain control characters/, `${escaped} in e2e.evidence must be rejected`);
-      assert.equal(validateSetup(cwd).filter((check: { message: string }) => /forged/.test(check.message)).length, 0, 'control-character input must not forge validator output');
+    for (const escaped of ['\\n', '\\t', '\\u001b', '\\u009b', '\\u061c', '\\u200e', '\\u200f', '\\u202e']) {
+      for (const value of [`evidence${escaped}forged`, `${escaped}forged`, `forged${escaped}`]) {
+        withConfig(`e2e:\n  evidence: "${value}"\n`);
+        assert.match(configuredE2eEvidence(cwd)?.error ?? '', /must not contain control characters/, `${value} in e2e.evidence must be rejected before trimming`);
+        assert.equal(validateSetup(cwd).filter((check: { message: string }) => /forged/.test(check.message)).length, 0, 'control-character input must not forge validator output');
+      }
     }
 
     withConfig('e2e:\n  evidence: app/evidence\n');
@@ -5702,6 +5706,15 @@ test('governed-test derives positive and named negative scenarios, confirms case
   assert.match(prompt, /Standalone mode/);
   assert.match(prompt, /Testing-only mode/);
   assert.match(prompt, /code is already implemented and wants tests or recordings only/);
+  assert.match(prompt, /In testing-only mode, read the Discovery Summary Draft's `## Test Scenarios` and `## Story Set` acceptance criteria first/);
+  assert.match(prompt, /treating any active `\{adapter_path:spec\}` only as context/);
+  assert.match(prompt, /in the Step 4 Write Approval Gate preview, and create it only after that approval/);
+  assert.match(prompt, /include creating a no-specification-delta change with \{adapter_command:create-change\}/);
+  assert.match(prompt, /including the accepted draft\/request criteria and retained provenance baseline in its `## Stories` owner/);
+  assert.match(prompt, /## Test Results/);
+  assert.match(prompt, /run the new or updated Playwright tests with the project's existing test command/);
+  assert.match(prompt, /Verify that the repository owning the configured `e2e\.evidence` destination/);
+  assert.match(prompt, /bind the local\/test endpoint to the base worktree's own revision/);
   assert.match(prompt, /go straight to Steps 2–6 to create or update the positive and negative Playwright tests and the narrated Playwright demo scene/);
   assert.match(prompt, /after completing Step 1's read-only input loading[\s\S]*?architecture-guard validate-setup[\s\S]*?E2E location\/evidence result/);
   assert.match(prompt, /## Step 4\.5 — Create Playwright Tests and Demo Scene/);
@@ -5730,6 +5743,8 @@ test('discovery detects development versus testing-only tasks and routes each co
 
   const workflow = orchestrationPrompt('workflow.md');
   assert.match(workflow, /Task Type` is `testing-only`[\s\S]*?do not run specification, planning, tasks, or implementation[\s\S]*?run the registered `ag-governed-test` capability/);
+  assert.match(workflow, /apply `ag-governed-discover` Step 1\.5's task-type detection read-only to the direct request/);
+  assert.match(workflow, /or the direct request is classified `testing-only`/);
   assert.match(workflow, /continue with the registered `ag-governed-test` capability in workflow-bound mode/);
   assert.match(workflow, /positive and negative Playwright tests and the narrated Playwright demo scene/);
   assert.match(workflow, /detailed per-step descriptions, step details, expected results, and drawn cursor mouse\/click feedback/);
@@ -5743,9 +5758,22 @@ test('discovery detects development versus testing-only tasks and routes each co
   assert.match(backlog, /`development` group whose implementation review and verification passed, continue with the registered `ag-governed-test` capability/);
   assert.match(backlog, /`testing-only` group[\s\S]*?skips implementation and runs `ag-governed-test` directly/);
   assert.match(backlog, /`testing-only` group bypasses `ag-governed-spec`, Step 5, and implementation/);
+  assert.match(backlog, /create its change with \{adapter_command:create-change\} as a change having no specification delta/);
+  assert.match(backlog, /record the accepted Story set in the change's `## Stories` owner/);
+  assert.match(backlog, /together with the retained `source_provenance` baseline/);
+  assert.match(backlog, /For fix, light, and testing-only lanes writing no-delta `## Stories`/);
+  assert.match(backlog, /### Step 4\.5 - Classify Fix and Light Groups/);
+  assert.match(backlog, /a stacked group runs only in the second pass after Gate P, once its dependency is `published`/);
+  assert.match(backlog, /Steps 4\.5, 5, and 6 and Gates I and P then run once more for stacked groups/);
+  assert.match(backlog, /when its dependency is not `published`, park it as `waiting on <group>`/);
+  assert.match(backlog, /when its dependency is not `published`, the stacked group is parked as `waiting on <group>`/);
+  assert.match(backlog, /create or reuse its worktree and branch as Step 4 item 1 describes and set it to `specifying`/);
+  assert.match(backlog, /run `ag-governed-discover` in read-only draft mode with the group's items/);
+  assert.match(backlog, /a development group returns to `planned` for its existing lane in Step 5/);
   assert.match(backlog, /do not run `ag-governed-implement`; run the registered `ag-governed-test` capability directly/);
   assert.match(backlog, /A testing-only group instead takes its evidence from `ag-governed-test`'s final `Governed Test Summary`/);
   assert.match(backlog, /or, for a testing-only group, final `Governed Test Summary` evidence/);
+  assert.match(backlog, /including its `Test Results` verdict/);
   assert.match(backlog, /drawn cursor mouse\/click feedback/);
   const backlogTestingIndex = backlog.indexOf('A `testing-only` group bypasses');
   const backlogSpecIndex = backlog.indexOf('A development group runs `ag-governed-spec`');
@@ -5776,6 +5804,13 @@ test('discovery proposes scenarios and specification persists the adapter-resolv
   assert.match(spec, /rerun the Step 5\.5 scenario-first pass for changed requirements or acceptance criteria/);
   assert.match(spec, /Re-run the Step 6 scenario reconciliation against the repaired and clarified specification/);
   assert.match(spec, /preview any changed `\{adapter_path:test-scenarios\}` content, and write it only after the existing Write Approval Gate approves it/);
+  assert.match(spec, /including scenarios for existing observable behavior that a behavior-preserving change explicitly requires tested/);
+  assert.match(spec, /only when there is no observable behavior to test/);
+  const openspecAdapter = adapterFile('openspec');
+  assert.match(openspecAdapter, /change-scope[^\n]*when created with no specification delta[^\n]*skip_specs: true/);
+  const archive = orchestrationPrompt('governed-archive.md');
+  assert.match(archive, /Never create a new change during archive/);
+  assert.match(archive, /if no unambiguous active change exists, stop and ask/);
   const releaseNotes = fs.readFileSync(path.join(repoRoot, 'docs/release-notes.md'), 'utf8');
   assert.match(releaseNotes, /express `e2e` as a map; scalar values are rejected[\s\S]*?`e2e\.evidence` key/);
 

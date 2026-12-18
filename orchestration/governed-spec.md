@@ -127,7 +127,7 @@ Resolve and apply `source_provenance` with `architecture-guard resolve template 
 
 Resolve and read the installed sibling `ag-governed-test` capability under `capability_composition`. Run its scenario-first pass against the validated `{adapter_path:spec}` and the Discovery Summary Draft's `## Test Scenarios` section; carry forward confirmed scenarios and case types, and confirm any unresolved case type with the user rather than guessing it.
 
-When the change changes observable behavior, include `{adapter_path:test-scenarios}` in the Write Approval Gate preview and, after approval, write the confirmed scenario set there. When the change changes no observable behavior, apply the capability's `Skip` rule, report the reason, and write no scenario artifact. Scenario recording belongs to `ag-governed-test` and `ag-e2e-testing`; this specification step never creates a recorder or enables recordings.
+When the scenario-first pass produces confirmed scenarios — including scenarios for existing observable behavior that a behavior-preserving change explicitly requires tested — include `{adapter_path:test-scenarios}` in the Write Approval Gate preview and, after approval, write the confirmed scenario set there. Apply the capability's `Skip` rule, report the reason, and write no scenario artifact only when there is no observable behavior to test. Scenario recording belongs to `ag-governed-test` and `ag-e2e-testing`; this specification step never creates a recorder or enables recordings.
 
 ### Step 6 — Orchestrate Specification Clarification
 

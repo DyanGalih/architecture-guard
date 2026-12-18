@@ -18,7 +18,7 @@ The selected adapter's bindings for this command are:
 
 ## Change Scope
 
-Before any SDD artifact lookup or command, establish the active change scope with {adapter_command:change-scope}, unless the user or a calling skill gave explicit artifact paths. If no unambiguous scope can be resolved, stop and ask the user rather than continuing without one.
+Before any SDD artifact lookup or command, establish the active change scope with {adapter_command:change-scope}, unless the user or a calling skill gave explicit artifact paths. If no unambiguous scope can be resolved, stop and ask the user rather than continuing without one. In testing-only mode, when no active change exists, do not create one during scope resolution: include creating a no-specification-delta change with {adapter_command:create-change} — including the accepted draft/request criteria and retained provenance baseline in its `## Stories` owner — in the Step 4 Write Approval Gate preview, and create it only after that approval, applying whatever that command defines for such a change so validation does not reject it.
 
 ## Standalone Resource Resolution
 
@@ -79,7 +79,7 @@ Use the host command's native argument text as an optional change name, artifact
 
 ## Step 1 — Load Inputs
 
-1. Read the active specification `{adapter_path:spec}`, or the Discovery Summary Draft's `## Test Scenarios` and `## Story Set` sections when no specification delta exists. If neither is available, ask the user for the acceptance criteria; never invent criteria. Extract every requirement or acceptance criterion with its identifier; when there is no identifier, number them `AC1`, `AC2`, … in document order and say so.
+1. Select the input source by mode. In testing-only mode, read the Discovery Summary Draft's `## Test Scenarios` and `## Story Set` acceptance criteria first (or the direct request's acceptance criteria when no draft exists), treating any active `{adapter_path:spec}` only as context. In development and workflow-bound modes, read the active `{adapter_path:spec}` first, falling back to the Discovery Summary Draft's `## Test Scenarios` and `## Story Set` sections when no specification delta exists. If neither is available, ask the user for the acceptance criteria; never invent criteria. Extract every requirement or acceptance criterion with its identifier; when there is no identifier, number them `AC1`, `AC2`, … in document order and say so.
 2. Read `{adapter_path:test-scenarios}` when it already exists, and `{adapter_path:plan}` / `{adapter_path:tasks}` when present, to avoid duplicating scenarios and to find evidence tasks.
 3. Read every declared or present constitution, architecture, security, and layout Markdown file resolved from the selected configuration, including its testing rules.
 4. Run `architecture-guard validate-setup <workspace>` (the directory holding `.architecture-guard/`, even when invoked inside an application repository) and read its `E2E location:` and `E2E evidence:` lines. Never invent an `e2e.path` or `e2e.evidence` location.
@@ -115,7 +115,7 @@ When `plan-only` is given, stop after presenting the scenario table and evidence
 
 ## Step 4 — Write Approval Gate
 
-Before any write, preview the exact branch, owning repository, and target artifacts — including `{adapter_path:test-scenarios}` and any scene or test files — and obtain explicit user approval. Accept an existing caller approval only for the identical action, phase, exact targets, and owning repository; distinct decisions require new approval. A newly discovered target path requires a new preview and renewed approval.
+Before any write, preview the exact branch, owning repository, and target artifacts — including any new no-specification-delta change, `{adapter_path:test-scenarios}`, and any scene or test files — and obtain explicit user approval. Accept an existing caller approval only for the identical action, phase, exact targets, and owning repository; distinct decisions require new approval. A newly discovered target path requires a new preview and renewed approval.
 
 1. **Branch**: run `git branch --show-current` in the repository that owns each written file. If it is `main`, `master`, `dev`, `develop`, `development`, `staging`, or another protected branch, include creating and switching to `feature/<change-name>` in the preview and do it only after approval. Never write artifacts on a protected branch and preserve existing uncommitted changes.
 2. **Scenario artifact**: after approval, write the confirmed scenario set to `{adapter_path:test-scenarios}`. On a rerun, update that file in place with added, changed, or removed scenarios. Keep each scenario's ID, source criterion, case type, flow, Given/When/Then, and evidence plan. When the decision is `Skip`, write no scenario artifact and report the reason.
@@ -129,6 +129,7 @@ After the Write Approval Gate approves the exact test and scene files, and befor
 2. **Detailed Playwright demo scene**: Write or update the demo scene that drives the same test flows through the project's existing copy of the `e2e_demo_helper` contract — never a second recorder. Derive every step's detailed description, caption, and expected-result text from the confirmed test case or discovery result: what will happen, the input or data used, what result is expected, and the criterion it proves (story key, title, and one point per criterion in the intro; closing summary at the end). Use authored scenario text only, never page content or raw ticket fields.
 3. **Cursor and step detail**: In the scene, move/show the drawn cursor mouse pointer and click feedback with `pointer(page, x, y, { click })`, outline the element under test with `highlight()`, and call `caption()` with the detailed step description before the real action. Keep all assertions and readiness waits identical with demo on and off; narration is presentation only.
 4. **No recording yet**: creating test and scene files does not authorize enabling demo evidence, installing Playwright, or running the recorder. Step 5 still requires its own explicit local-profile opt-in and approval.
+5. **Run tests and report the verdict**: run the new or updated Playwright tests with the project's existing test command and the configured profile on a safe local/test target, and record the command, pass/fail result, and any unmet run limitation under `## Test Results` in the Governed Test Summary. Test failures or an unrun required suite keep the work from a passing verdict; written files alone are not a pass. This run does not approve recordings.
 
 ## Step 5 — Record Evidence (Approved Local Runs Only)
 
@@ -147,12 +148,12 @@ Only run this step when recordings were explicitly requested, the scenarios and 
 - When `e2e.evidence` is absent, report `Unmet: e2e.evidence not configured` and write no recording. Never invent a default evidence directory.
 - When `e2e.evidence` is reported as invalid, report the validation error and write nothing; never write to that path.
 - Write only under the configured evidence directory. Create one fresh folder per run inside it named `<KEY>-<scene>-<env>-<date>` (or an equivalent case/version marker) with every component sanitized of separators and parent segments. Verify containment on canonical resolved paths and reject a run folder that resolves through a symbolic link.
-- Before capture, warn that recordings, traces, screenshots, authentication state, and integration evidence may contain credentials, tokens, email contents, or personal data; collect only the evidence needed to prove each criterion. Keep Playwright output directories and authentication state ignored by the owning application repository.
+- Before capture, warn that recordings, traces, screenshots, authentication state, and integration evidence may contain credentials, tokens, email contents, or personal data; collect only the evidence needed to prove each criterion. Verify that the repository owning the configured `e2e.evidence` destination — the repository reported by `validate-setup` — ignores the recording outputs, Playwright output directories, and authentication state before capture; if that destination repository does not ignore them, report the evidence unmet and write no recording.
 
 ### Previous and fixed versions
 
 - **Fixed/implemented version**: record on the change branch in the owning application repository with the same helper and scene, showing the criterion's implemented outcome. For a `feature` case this is the only recording.
-- **Previous version**: capture the base ref the change will merge into (never `HEAD` or the change branch). If the base ref is not supplied or unambiguous, ask the user; never guess. Create an isolated temporary git worktree of that base ref in a temporary directory outside the user's checkout (for example `git worktree add --detach <temp-dir>/previous <base-ref>`), copy the approved test-only scene, helper, and configuration from the change checkout into the same relative paths in that base worktree, and run the previous-version recording there only; keep application source at the base ref and never copy application changes. Never checkout, switch, stash, reset, or otherwise mutate the user's checkout or working tree, and preserve uncommitted changes.
+- **Previous version**: capture the base ref the change will merge into (never `HEAD` or the change branch). If the base ref is not supplied or unambiguous, ask the user; never guess. Create an isolated temporary git worktree of that base ref in a temporary directory outside the user's checkout (for example `git worktree add --detach <temp-dir>/previous <base-ref>`), copy the approved test-only scene, helper, and configuration from the change checkout into the same relative paths in that base worktree, bind the local/test endpoint to the base worktree's own revision (start a dedicated server from that worktree on a distinct port or verify the served revision; never reuse a server serving the change revision), and run the previous-version recording there only; keep application source at the base ref and never copy application changes. If the endpoint cannot be bound to the intended revision, report `Previous version unavailable` with the reason. Never checkout, switch, stash, reset, or otherwise mutate the user's checkout or working tree, and preserve uncommitted changes.
 - When the base ref or previous application cannot start, its dependencies or required safe configuration/data are unavailable, report `Previous version unavailable` with the reason. Do not produce a single clip mislabeled as before and after; report the previous-version evidence as unmet.
 - Recording is presentation only: assertion outcomes must be identical with demo on and off, and the same scene files must run in CI with no overlay, pause, slow motion, or recording. Never replace an assertion or readiness wait with a demo call, and never add one that exists only to narrate. A fixed presentation pause is allowed only after the element or state was already awaited by condition, only while `evidence=demo` is on, and only using configured pacing; never invent numeric pacing values.
 
@@ -172,6 +173,11 @@ Return a `Governed Test Summary`:
 - **Classification**: [development / testing-only] ([source])
 - **Playwright Tests**: [written or updated test file paths, or Not requested / unmet reason]
 - **Demo Scene**: [written or updated scene path, or Not requested / unmet reason]
+
+## Test Results
+- **Command**: [command and profile, or Not run]
+- **Result**: [Passed / Failed / Not run: reason]
+- **Failures**: [failing tests or unmet run limitation, or None]
 
 ## Scenarios
 | ID | Source Criterion | Case Type | Flow | Given / When / Then | Evidence |

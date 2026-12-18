@@ -10,7 +10,7 @@ Before executing this command, read `.architecture-guard/adapters/resolve.md` an
 
 ## Change Scope
 
-Before any SDD artifact lookup or command, establish the active change scope with {adapter_command:change-scope}. If no unambiguous scope can be resolved, stop and ask the user rather than continuing without one.
+Before any SDD artifact lookup or command, establish the active change scope with {adapter_command:change-scope}. If no unambiguous scope can be resolved, stop and ask the user rather than continuing without one. Never create a new change during archive; if no unambiguous active change exists, stop and ask instead of using or creating a different change.
 
 ## Standalone Resource Resolution
 
