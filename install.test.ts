@@ -5791,6 +5791,82 @@ test('governed-test derives positive and named negative scenarios, confirms case
   assert.match(prompt, /Do not introduce a separate test-review skill/);
 });
 
+test('senior functional test cases define the case record, dual-mode rendition, environments, rigor, coverage, report, and autopilot integration', () => {
+  const prompt = orchestrationPrompt('governed-test.md');
+  assert.match(prompt, /senior functional tester/);
+  assert.match(prompt, /one reusable functional case record per case naming `id`, `title`, `flow`/);
+  assert.match(prompt, /preconditions, test data, numbered steps each with an expected result, postconditions and cleanup, tags, automation status/);
+  assert.match(prompt, /`environment` \(`local`, `remote`, or `either`; default `local`\)/);
+  assert.match(prompt, /test level \(`ui`, `api`, or `lower-level \(<owning test>\)`\)/);
+  assert.match(prompt, /person can run it from the record alone and exactly one Playwright test can automate it/);
+  assert.match(prompt, /Execution results MUST NOT be stored in the reusable case record/);
+  assert.match(prompt, /validation rule, conflict, not-found, state or business-rule error, failure handling/);
+  assert.match(prompt, /pair each negative case with a positive-neighbour case/);
+  assert.match(prompt, /never derive authorization-denial, access-control, abuse, exploit, fuzzing, or scanner cases/);
+  assert.match(prompt, /Out of scope — security testing \(see security-review\)/);
+  assert.match(prompt, /update that file in place[\s\S]*?never regenerate it from scratch/);
+  assert.match(prompt, /project's own remote test\/staging/);
+  assert.match(prompt, /Read-only cases run on either environment; write cases require disposable or seeded data plus explicit per-run approval/);
+  assert.match(prompt, /run-scoped data markers with cleanup, auth state per environment never committed, a readiness check before the suite, and recorded revision binding/);
+  assert.match(prompt, /Red-first proof[\s\S]*?isolated temporary worktree[\s\S]*?record the failing assertion[\s\S]*?Red-first unmet/);
+  assert.match(prompt, /Regression impact[\s\S]*?search the existing suite first, and select the existing regression cases or suites/);
+  assert.match(prompt, /Suite tiers and profiles[\s\S]*?`smoke`[\s\S]*?`regression`[\s\S]*?`ci` runs at least `smoke` plus cases touching changed areas/);
+  assert.match(prompt, /For `performance`, record a before-and-after measurement per `evidence_first`[\s\S]*?video is optional illustration only/);
+  assert.match(prompt, /apply `ui_governance` alongside Playwright authoring/);
+  assert.match(prompt, /confirm every acceptance criterion maps to at least one case and every case maps to a passing automated run or a recorded manual result/);
+  assert.match(prompt, /unsafe gap/);
+  assert.match(prompt, /prevents? a clean-pass verdict/);
+  assert.match(prompt, /Persist `test-report\.md` beside the test tasks \*\*only\*\* when a remote or manual run produced evidence, the change is stakeholder-facing, or the user asks/);
+  assert.match(prompt, /per-target revision, per-case results, the coverage table, `Unmet` items, approved `Skip`, defects, an exit-criteria verdict \(`Passed` \/ `Passed with risks` \/ `Unmet`\), and residual risk/);
+  assert.match(prompt, /reference the test tasks, Playwright\/CI report, and `ag-test-guide` results instead of duplicating them/);
+  assert.match(prompt, /offer the manual rendition of the same confirmed cases through the installed `ag-test-guide` capability/);
+  assert.match(prompt, /mismatched or unidentifiable revision, or an unavailable target, is `Unmet`, never a pass/);
+  assert.match(prompt, /connection failure is an environment problem, not a product defect/);
+
+  const discover = orchestrationPrompt('governed-discover.md');
+  assert.match(discover, /Ask the test-depth question once during discovery/);
+  assert.match(discover, /functional manual and automated \(recommended\), automated only, or skipped with a reason/);
+  assert.match(discover, /record the answer as `- \*\*Depth\*\*:` under `## Test Scenarios`/);
+  assert.match(discover, /Do not ask the test-depth question again later/);
+  assert.match(discover, /negative scenarios only for failure paths the discussion named or named functional error classes \(validation, conflict, not-found, state or business-rule error, failure handling\)/);
+  assert.match(discover, /Never propose authorization-denial, access-control, abuse, exploit, fuzzing, or scanner cases/);
+  assert.match(discover, /senior functional case record fields by name/);
+  assert.match(discover, /level \(`ui`, `api`, `lower-level \(<owning test>\)`\)/);
+  assert.match(discover, /## Test Scenarios\n- \*\*Depth\*\*:/);
+
+  const spec = orchestrationPrompt('governed-spec.md');
+  assert.match(spec, /carry that answer into the change and into `\{adapter_path:test-scenarios\}` so the test lane uses it without asking the test-depth question again/);
+  assert.match(spec, /discovery `Skip` that the specification's observable behavior contradicts MUST be escalated to the user at the specification Write Approval Gate with a recommendation instead of silently persisting the Skip/);
+  assert.match(spec, /update `\{adapter_path:test-scenarios\}` in place and preserve case IDs, depth, environment, level, and manual steps; never regenerate it from scratch/);
+
+  const workflow = orchestrationPrompt('workflow.md');
+  assert.match(workflow, /approved `- \*\*Depth\*\*:` answer from discovery or the specification without asking the test-depth question again/);
+  assert.match(workflow, /confirm the coverage join \(`AC -> case -> run result`\), classifying any missing link, unrun required suite, or unexplained `Skip` as an `unsafe gap` finding that stops autopilot/);
+  assert.match(workflow, /Persist `test-report\.md` beside the test tasks only when the lane's conditions require it/);
+  assert.match(workflow, /coverage confirmation \(`AC -> case -> run result`\), the persisted test report path when written, `Unmet` items/);
+  assert.match(workflow, /local demo recording, worktree cleanup, tracker writes, and `unsafe gap` coverage findings always stop for explicit human approval/);
+
+  const e2e = orchestrationPrompt('e2e-testing.md');
+  assert.match(e2e, /Workflow-bound dispatch is read-only/);
+  assert.match(e2e, /when a workflow dispatches this capability during implementation verification, report scope, flow analysis, and findings only; do not create or edit test files, fixtures, demo scenes, or configuration/);
+  assert.match(e2e, /Test authoring happens only in the `ag-governed-test` lane/);
+  assert.match(e2e, /For a remote target, use only the project's own test\/staging environment, named with its base URL and approved for that run/);
+  assert.match(e2e, /never point a test at production or an unnamed host/);
+  assert.match(e2e, /Verify readiness before the suite and record the served revision; a mismatch or unavailable target is `Unmet`/);
+
+  const autopilot = fs.readFileSync(path.join(repoRoot, 'templates/autopilot.md'), 'utf8');
+  assert.match(autopilot, /`ag-governed-test`\*\*: Routine intermediate test-plan and test-tasks write gates/);
+  assert.match(autopilot, /Test-lane Coverage Gaps and Protected Actions/);
+  assert.match(autopilot, /acceptance criterion with no case, a case with no passing automated run or recorded manual result, or an unexplained `Skip`/);
+  assert.match(autopilot, /Local demo recording, worktree cleanup, and tracker writes always stop for explicit human approval/);
+
+  const manual = fs.readFileSync(path.join(repoRoot, 'docs/reference-manual.md'), 'utf8');
+  assert.match(manual, /Senior functional test SDD lane for local and the project's own remote test\/staging target/);
+  assert.match(manual, /Manual rendition of the same confirmed functional cases/);
+  const releaseNotes = fs.readFileSync(path.join(repoRoot, 'docs/release-notes.md'), 'utf8');
+  assert.match(releaseNotes, /Senior functional test cases[\s\S]*?ag-governed-test[\s\S]*?test-report\.md[\s\S]*?unsafe gap/);
+});
+
 test('discovery detects development versus testing-only tasks and routes each correctly', () => {
   const discover = orchestrationPrompt('governed-discover.md');
   assert.match(discover, /### Step 1\.5 — Task Type Detection/);
@@ -6111,19 +6187,24 @@ test('the shared workspace guard follows symlinks before ".." and rejects links 
   }
 });
 
-test('ag-test-guide writes a traced manual checklist only for criteria automated tests cannot cover', () => {
+test('ag-test-guide renders the manual rendition of the same confirmed functional cases', () => {
   assert.ok(require('./cli/install').COMMANDS.includes('test-guide'), 'test-guide must be registered');
   const prompt = orchestrationPrompt('test-guide.md');
-  for (const section of ['## Coverage Triage', '## Step Derivation', '## Safety', '## Write the Checklist', '## Interactive Page', '## Report']) {
+  for (const section of ['## Case Rendition', '## Step Derivation', '## Safety', '## Write the Checklist', '## Interactive Page', '## Report']) {
     assert.ok(prompt.includes(section), `missing ${section}`);
   }
-  assert.match(prompt, /write no checklist/i, 'no file when every criterion is automated');
-  assert.match(prompt, /cites? (its|the) source/i);
+  assert.match(prompt, /write no checklist/i, 'no file when no confirmed functional cases exist');
+  assert.match(prompt, /cite its source/i);
   assert.match(prompt, /never invent/i);
+  assert.match(prompt, /manual rendition of a change's confirmed functional cases/i);
+  assert.match(prompt, /`\{adapter_path:test-scenarios\}` owns the reusable case record/);
+  assert.match(prompt, /without a disjoint checklist/);
+  assert.match(prompt, /include every positive and negative case, whether automated or lower-level/i);
+  assert.match(prompt, /For a case with level `lower-level \(<owning test>\)`, name the owning test and keep the manual steps/);
   assert.match(prompt, /`test-guide\.md` in the folder that holds `\{adapter_path:tasks\}`/);
-  assert.match(prompt, /keep(s|ing)? the (recorded )?results already recorded|keep(s|ing)? (the )?recorded Pass\/Fail/i);
-  assert.match(prompt, /outstanding `not measured` (evidence )?record/i, 'unmeasured evidence is triaged on its own');
-  assert.match(prompt, /no `not measured` record remains/i, 'a checklist is skipped only when no evidence remains to capture');
+  assert.match(prompt, /keep the results already recorded/i);
+  assert.match(prompt, /outstanding `not measured` evidence record/i);
+  assert.match(prompt, /no confirmed functional cases exist/i, 'a checklist is skipped only when there is no case to render');
   assert.match(prompt, /`stale \(<commit>, <environment>\)`/, 'results from another commit or setup are marked stale');
   assert.match(prompt, /\| Pass\/Fail \| Commit and environment \|/, 'each result records the commit and environment it was captured on');
   assert.match(prompt, /architecture-guard resolve template evidence_first/);

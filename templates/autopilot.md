@@ -19,6 +19,7 @@ Autopilot approval is an opt-in project configuration declared under `approvals.
 
 When active, autopilot automatically selects the agent's recommended option without pausing for manual confirmation across routine intermediate gates:
 - **`ag-workflow`**: Gate 0 (Specification), Gate 1 (Plan & Tasks), Gate 2 (Implementation Review), Gate 3 (Pre-Archive Review).
+- **`ag-governed-test`**: Routine intermediate test-plan and test-tasks write gates (not local demo recording, worktree cleanup, tracker writes, or coverage-gap findings, which are always-stop triggers).
 - **`ag-governed-delivery` / `ag-governed-spec` / `ag-governed-plan` / `ag-governed-tasks` / `ag-governed-implement`**: Respective intermediate specification, plan, task, and implementation review approval checkpoints.
 - **`ag-governed-backlog`**: Gate Q (Queue Approval), Gate S (Specification Approval), Gate I (Implementation Scope Approval).
 
@@ -34,6 +35,7 @@ Autopilot MUST immediately suspend automated approval, present the blocker with 
 7. **External State Mutations**: Any outbound issue synchronization (Jira/GitHub), durable memory write (Flash-Mem), or feature archival (`ag-governed-archive`).
 8. **Stakeholder Approval**: Stakeholder User Story approval in `ag-governed-delivery-team` Phase 3 (which requires explicit human sign-off).
 9. **Upstream Critique Findings**: Any `over-building` or `unsafe gap` Layer Critique finding (`ponytail_core` §Layer Critique), at any gate that presents it, including the `decisions` of `ag-governed-backlog` Gates S and I.
+10. **Test-lane Coverage Gaps and Protected Actions**: Any coverage gap in `ag-governed-test` — an acceptance criterion with no case, a case with no passing automated run or recorded manual result, or an unexplained `Skip` — classified as an `unsafe gap` finding. Local demo recording, worktree cleanup, and tracker writes always stop for explicit human approval even when routine test-lane gates are otherwise eligible.
 
 ## 4. Pre-PR Hard Stop Boundary
 

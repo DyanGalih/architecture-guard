@@ -1,5 +1,5 @@
 ---
-description: Write a manual test checklist with an evidence table for the acceptance criteria that automated tests cannot cover, traced to the change's criteria and evidence tasks.
+description: Render the manual rendition of a change's confirmed functional cases into a repeatable checklist with evidence, tracing every step to its case ID and acceptance criterion or evidence record.
 ---
 
 # Test Guide
@@ -54,7 +54,7 @@ Resolve and apply the `budgeted_context_sdd` template with `architecture-guard r
 
 ## Goal
 
-Give a tester a repeatable manual checklist, with evidence, for the acceptance criteria of one change that automated tests cannot cover, and a summary they can paste into a ticket. Cover nothing that an automated test already covers.
+Give a tester the manual rendition of a change's confirmed functional cases so a person can execute the same cases that Playwright automates, with evidence, and a summary they can paste into a ticket. `{adapter_path:test-scenarios}` owns the reusable case record; this checklist renders the manual run of the same cases (Go to / Do / Expect / Pass-Fail + evidence) without a disjoint checklist and without redefining the case.
 
 ## User Input
 
@@ -69,36 +69,35 @@ Use the host command's native argument text as an optional change name or artifa
 
 ## Step 1 — Load Inputs
 
-1. Read the change's acceptance criteria from `{adapter_path:spec}`, or from the proposal's `## Stories` section when the change has no specification delta. Keep each criterion's identifier; when there is none, number them `AC1`, `AC2`, … in document order and say so.
+1. Read the change's confirmed functional case records from `{adapter_path:test-scenarios}`, or from the proposal's `## Stories` section when the change has no specification delta. Keep each case's identifier; when there is none, number them `AC1`, `AC2`, … in document order and say so. Also read acceptance criteria from `{adapter_path:spec}` to confirm every criterion maps to a case.
 2. Read `{adapter_path:tasks}` and `{adapter_path:plan}` for test tasks and the tests they name.
 3. Resolve the evidence-first contract with `architecture-guard resolve template evidence_first` and read the change's evidence records, including every `not measured` record (label, pre-fix commit, data setup, before-and-after capture steps, expected direction, checksum canonicalization).
 
-## Coverage Triage
+## Case Rendition
 
-Classify every acceptance criterion:
+Render one manual rendition for every confirmed functional case, citing the same case ID and source criterion:
 
-- **Automated**: an automated test or test task covers it. Name the test.
-- **Manual**, for exactly one reason: no automated test covers it; its evidence is `not measured`; or it needs a real environment or human judgment (for example a visual check or a third-party system).
-
-Then list every outstanding `not measured` evidence record as its own manual item, citing its evidence task, even when the criterion it belongs to is automated: a performance baseline from a source finding is one such record, and only a manual capture records it.
-
-When no criterion is manual and no `not measured` record remains, report that every criterion is covered by automated tests, list them with their tests, and write no checklist.
+- Include every positive and negative case, whether automated or lower-level; do not exclude a case merely because an automated test covers it.
+- For a case with level `lower-level (<owning test>)`, name the owning test and keep the manual steps.
+- When no confirmed functional cases exist (for example `Skip` with no observable behavior), report that there is no case to render and write no checklist.
+- Also list every outstanding `not measured` evidence record as its own manual item, citing its evidence task, even when the criterion it belongs to has automated coverage: a performance baseline from a source finding is one such record, and only a manual capture records it.
 
 ## Step Derivation
 
-For each manual criterion, write numbered steps as **Go to** (where), **Do** (the action), and **Expect** (the observable result), each with a Pass/Fail mark, and make each step cite its source (criterion ID or evidence task).
+For each confirmed case, write numbered steps as **Go to** (where), **Do** (the action), and **Expect** (the observable result), each with a Pass/Fail mark, and make each step cite its source: case ID and source criterion or evidence task.
 
+- Keep the case record as the single source; render its numbered steps, data, and expected results here without redefining the case record or inventing new steps.
 - A `not measured` record supplies the pre-fix commit, the data setup, the capture steps, the expected direction of the change, and the checksum, exactly as recorded.
-- Red first: capture the **Before** column on the pre-fix commit, or on the base for new behavior, so the check is seen to fail or to show the old behavior before the **After** column is captured.
+- Red first: capture the **Before** column on the pre-fix commit, or on the base for new behavior, so the check is seen to fail or to show the old behavior before the **After** column is captured. This is the manual counterpart of the lane's red-first proof.
 - When a needed detail is missing (a URL, an account, a data value), do not guess: add it under Gaps with the value you recommend and why.
 
 ## Safety
 
-Apply the evidence-first contract's Shared-Environment Safety rules (`architecture-guard resolve template evidence_first`) to every step that touches a shared or non-local environment: read-only operations only. Mark every step that writes data `writes data` and limit it to a disposable test environment. Never run the steps yourself.
+Apply the evidence-first contract's Shared-Environment Safety rules (`architecture-guard resolve template evidence_first`) to every step that touches a shared or non-local environment: read-only operations only. Allow only the project's own test/staging environment, never production. Mark every step that writes data `writes data`, limit it to a disposable test environment, and require disposable/seeded data plus per-run approval; never run the steps yourself.
 
 ## Write the Checklist
 
-Preview the target, then write `test-guide.md` in the folder that holds `{adapter_path:tasks}`. On a rerun, update that file in place: add, change, or remove steps to match the criteria, and keep the results already recorded (Pass/Fail marks and evidence values) for steps that did not change, each with the commit and environment it was captured on. When the change commit or the setup differs from that record, mark the result `stale (<commit>, <environment>)`, keep it as history, and leave the step to be run again: a result counts only for the commit and environment it was captured on. Use this template:
+Preview the target, then write `test-guide.md` in the folder that holds `{adapter_path:tasks}`. On a rerun, update that file in place: add, change, or remove steps to match the confirmed cases, and keep the results already recorded (Pass/Fail marks and evidence values) for steps that did not change, each with the commit and environment it was captured on. When the change commit or the setup differs from that record, mark the result `stale (<commit>, <environment>)`, keep it as history, and leave the step to be run again: a result counts only for the commit and environment it was captured on. Use this template:
 
 ```markdown
 # Test Guide: <change>
@@ -107,19 +106,19 @@ Preview the target, then write `test-guide.md` in the folder that holds `{adapte
 - Environment: <local / test / shared, and its URL>
 - Commits: before <pre-fix commit or base>, after <change commit>
 - Data setup: <from the evidence record, or None>
-- Safety: read-only on shared environments; steps marked `writes data` run only on a disposable test environment.
+- Safety: read-only on shared environments; steps marked `writes data` run only on a disposable test environment with per-run approval.
 
-## Covered by automated tests
-| Criterion | Test |
-|---|---|
+## Cases
+| Case ID | Source criterion | Flow | Level | Automated test or owning test |
+|---|---|---|---|---|
 
 ## Steps
-| # | Source | Go to | Do | Expect | Pass/Fail | Commit and environment |
-|---|---|---|---|---|---|---|
+| Case ID | Step | Source | Go to | Do | Expect | Pass/Fail | Commit and environment |
+|---|---|---|---|---|---|---|---|
 
 ## Evidence
-| Step | Before | Expected | After | Commit and environment |
-|---|---|---|---|---|
+| Case ID | Step | Before | Expected | After | Commit and environment |
+|---|---|---|---|---|---|
 
 ## Gaps
 - <missing detail, recommended value, why> or None
@@ -127,7 +126,7 @@ Preview the target, then write `test-guide.md` in the folder that holds `{adapte
 ## Results summary
 - Environment and commit:
 - Passed: <n> / <total>; Failed: <n>; Stale or not run: <n>
-- Failures: <step, expected, actual, evidence>
+- Failures: <case/step, expected, actual, evidence>
 ```
 
 ## Interactive Page
@@ -136,4 +135,4 @@ Offer an interactive version of the checklist only when a page-publishing host c
 
 ## Report
 
-Return the checklist path (or that none was written), the automated and manual counts, each manual criterion with its reason, the gaps, and the interactive page status.
+Return the checklist path (or that none was written), the rendered, automated, and lower-level case counts, each case with its reason when unrendered, the gaps, and the interactive page status.

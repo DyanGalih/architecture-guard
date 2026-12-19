@@ -1,5 +1,21 @@
-## 3.17.0
+## 3.18.0
 
+- **Senior functional test cases**: Extends `ag-governed-test` with one
+  reusable functional case record that is both manually runnable (`ag-test-guide`)
+  and automated by Playwright, functional negative classes with security testing
+  delegated to `security-review`, local plus the project's own remote
+  test/staging targets (production refused; writes need disposable/seeded data
+  and per-run approval), per-case levels, red-first proof for fixes, revision
+  binding and readiness, regression-impact selection, `smoke`/`regression`
+  tiers, run-scoped data markers, performance measurement through
+  `evidence_first`, and `ui_governance` for rendered UI. Discovery asks test
+  depth once; the specification carries it and escalates a contradicted `Skip`.
+  The test lane confirms coverage (`AC -> case -> run result`), reports gaps or
+  unexplained `Skip` as `unsafe gap` findings that always stop autopilot, and
+  persists `test-report.md` beside test tasks only when a remote/manual run,
+  stakeholder-facing change, or request requires it. Routine test-lane gates
+  join autopilot eligibility; recording, cleanup, and tracker writes stay
+  always-stop. Workflow-bound `ag-e2e-testing` dispatch is read-only.
 - **Governed test scenarios** (`#112`): Adds scenario-first `ag-governed-test`
   routing and a change-level `test-scenarios` artifact. The `test-scenarios`
   key is now required in every adapter (for example, OpenSpec maps it to

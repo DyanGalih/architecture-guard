@@ -111,9 +111,10 @@ Demo mode turns a local run into a narrated recording for a reviewer who will no
 ## Operating Constraints
 
 - **Decision first**: Steps 1–3 are read-only. Do not install anything, create files, or run tests before the Write Approval Gate in Step 4.
+- **Workflow-bound dispatch is read-only**: when a workflow dispatches this capability during implementation verification, report scope, flow analysis, and findings only; do not create or edit test files, fixtures, demo scenes, or configuration. Test authoring happens only in the `ag-governed-test` lane.
 - **Playwright only**: Write every e2e test with Playwright. Do not introduce another e2e framework.
 - **Ponytail**: Prefer no e2e test over a redundant one. A criterion that a unit, component, or integration test fully covers does not get an e2e test.
-- **Safe targets**: Run tests only against a local, ephemeral, or dedicated test environment. Never point a test at production, and never reset, truncate, or wipe a persistent or shared database to prepare test data.
+- **Safe targets**: Run tests only against a local, ephemeral, or dedicated test environment. For a remote target, use only the project's own test/staging environment, named with its base URL and approved for that run; never point a test at production or an unnamed host, and never reset, truncate, or wipe a persistent or shared database to prepare test data. Verify readiness before the suite and record the served revision; a mismatch or unavailable target is `Unmet`.
 - **No secrets in files**: Credentials and tokens come from environment variables; never write them into tests, config, or fixtures.
 - **Artifact boundaries**: Do not edit the specification or plan, and never commit or push. If a criterion is too vague to test end to end, report it as a spec gap for the user or `ag-governed-spec` to clarify, with the reading you recommend.
 
