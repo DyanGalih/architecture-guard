@@ -248,6 +248,12 @@ test('ag-release computes versions from one canonical manifest and gates local a
   assert.match(prompt, /single-quote every identifier/);
   assert.match(prompt, /clean worktree[\s\S]*it is dirty[\s\S]*Blocked/);
   assert.match(prompt, /existing-conflicting-tag[\s\S]*Blocked/);
+  assert.match(prompt, /For an initial release where no manifest declares a version and no root `VERSION` file exists[\s\S]*all commits reachable from `HEAD`[\s\S]*implicit `0\.0\.0` baseline/);
+  assert.match(prompt, /repository has no commits[\s\S]*No changes to release/);
+  assert.match(prompt, /range is empty[\s\S]*Prepared release detected[\s\S]*resume Gate 2[\s\S]*fresh explicit Gate 2 approval/);
+  assert.match(prompt, /including values drifted from the canonical version/);
+  assert.match(prompt, /update every version field on the known mirror surfaces to the target version even when its recorded value has drifted from the canonical manifest/);
+  assert.match(prompt, /verify every known mirror surface version field equals the target version/);
 });
 
 test('every command loads the shared capability composition contract', () => {
