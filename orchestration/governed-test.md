@@ -1,5 +1,5 @@
 ---
-description: "Run the governed test SDD lane inside `ag-governed-test`: derive and confirm positive and negative test scenarios, write an approved test plan and traceable test tasks, author Playwright tests and the narrated demo scene, run and verify the suite, optionally record local demo evidence on explicit opt-in, and perform an internal read-only test review."
+description: "Run the senior functional test SDD lane inside `ag-governed-test` for local and the project's own remote test/staging environment: derive reusable functional case records (manual and automated renditions) from positive and negative test scenarios, confirm case types, write an approved test plan and traceable test tasks, author Playwright tests and the narrated demo scene, apply red-first, revision-binding, regression-impact, level, tier, run-scoped-data, measurement, and UI-governance rules, run and verify the suite, conditionally persist a test report, optionally record local demo evidence on explicit opt-in, and perform an internal read-only test review."
 ---
 
 # Governed Test
@@ -57,21 +57,26 @@ Resolve and apply the `budgeted_context_sdd` template with `architecture-guard r
 
 ## Goal
 
-Act as a governed tester inside one top-level `ag-governed-test` command with this internal test SDD lane:
+Act as a governed senior functional tester inside one top-level `ag-governed-test` command with this internal test SDD lane:
 
-1. **Test scenarios** — Derive positive/normal and negative test scenarios from discovery or the active specification before the behavior is locked in, and classify every case by type.
+1. **Test scenarios** — Derive functional positive/normal and negative test scenarios from discovery or the active specification before the behavior is locked in, classify every case by type, and record each as a reusable functional case record.
 2. **Test plan** — Write and obtain approval for the change-level test plan before any Playwright test code exists.
 3. **Test tasks** — Derive traceable test tasks from the confirmed scenarios before implementing tests.
 4. **Test implementation** — Author or update only test artifacts, Playwright tests, fixtures, and the narrated demo scene.
-5. **Run and verify** — Execute the approved Playwright suite against a safe local or test target, update task status, and report pass, fail, or unmet outcomes.
+5. **Run and verify** — Execute the approved Playwright suite against a safe local or approved remote test/staging target, apply readiness, revision-binding, red-first, and regression rules, update task status, and report pass, fail, or unmet outcomes.
 6. **Optional local demo recording** — record from Playwright only after explicit local demo opt-in and approval.
-7. **Internal test review** — Run a read-only review over scenarios, plan, tasks, tests, and the demo scene before reporting completion.
+7. **Internal test review** — Run a read-only review over scenarios, case records, plan, tasks, tests, and the demo scene before reporting completion.
+8. **Test report** — Confirm the coverage join (`AC -> case -> run result`), classify gaps and unexplained `Skip` as `unsafe gap` findings, and conditionally persist `test-report.md` beside the test tasks.
 
 Additional obligations:
 
 - Trace every scenario to the requirement or acceptance criterion it proves.
-- Persist the scenario set, test plan, and test tasks as change-level artifacts resolved through `{adapter_path:test-scenarios}`, `{adapter_path:test-plan}`, and `{adapter_path:test-tasks}`.
-- For bug fixes, performance improvements, and enhancements, show visual proof of both the previous version and the fixed version; for new features, show one implemented-version walkthrough.
+- Persist the scenario set, test plan, and test tasks as change-level artifacts resolved through `{adapter_path:test-scenarios}`, `{adapter_path:test-plan}`, and `{adapter_path:test-tasks}`. The scenario artifact owns one reusable senior functional case record per case; update it in place, preserve IDs and existing manual steps, and never regenerate it from scratch.
+- Treat every case as one record with two renditions: `{adapter_path:test-scenarios}` is the single owner, and `ag-test-guide` renders the manual run of the same case (Go to / Do / Expect / Pass-Fail + evidence) without duplicating its text. Execution results live only in the report, test tasks, and test guide, never in the reusable case record.
+- Keep the lane functional only. Security testing — pentest, abuse or exploit cases, fuzzing, scanners, authorization-denial cases, tenant-isolation attacks, and OWASP WSTG/CWE mapping — is out of scope and owned by `security-review`; record such proposals as `Out of scope — security testing (see security-review)`.
+- Support local and the project's own remote test/staging environment (never production). Read-only cases run on either; write cases require disposable or seeded data plus explicit per-run approval. Remote runs use run-scoped data markers with cleanup, auth state per environment never committed, a readiness check before the suite, and recorded revision binding.
+- Apply test rigor: per-case level (`ui`, `api`, or `lower-level (<owning test>)`), red-first proof for `bug-fix` and behavior-changing `enhancement` cases, regression-impact selection and search of the existing suite before authoring, suite tiers (`smoke` and `regression`) with explicit profile selection, red-first and revision binding, performance measurement through `evidence_first`, and `ui_governance` when scope includes a rendered UI.
+- For bug fixes, performance improvements, and enhancements, show visual proof of both the previous version and the fixed version; for new features, show one implemented-version walkthrough. Performance cases record a measured before-and-after comparison per `evidence_first`; video is optional illustration only.
 - Reuse the existing `ag-e2e-testing` capability and the demo evidence helper contract. Never introduce a second recorder, runner, helper, overlay implementation, test framework, or test-review skill.
 
 ## Test-Code-Only Boundary
@@ -101,18 +106,20 @@ Use the host command's native argument text as an optional change name, artifact
 
 ## Step 2 — Derive Test Scenarios First
 
-1. **Positive/normal flow**: for every testable behavior or acceptance criterion, write one positive success scenario in Given/When/Then form showing the intended outcome.
-2. **Negative flow**: add a negative scenario only for a failure path the input actually names — a validation rule, denied authorization, conflict, missing dependency, or stated error condition. Do not invent speculative edge cases.
-3. **Traceability**: assign each scenario a stable ID (`S1`, `S2`, …), cite its source criterion ID, and state the observable outcome it asserts. A scenario with no source criterion is reported as a spec gap, not invented.
-4. **Case type**: classify each case as exactly one of: `feature` (new feature), `bug-fix` (bug fix), `performance` (performance improvement), or `enhancement` (enhancement). The case type must be explicit in the input or confirmed by the user; never guess it from wording alone. Ask with a recommended type whenever it is ambiguous.
-5. **Non-behavioral input**: report `Skip` with the reason only when there is no observable behavior to test — documentation, formatting, or configuration only, or a behavior-preserving refactor with no existing user-facing behavior named by the request — and produce no scenarios and no scenario artifact. Do not skip testing-only work merely because the request changes no application code: testing coverage for existing observable behavior still produces scenarios and tests.
-6. Present the proposed scenarios, case types, source criteria, and any `Skip` decision to the user for confirmation before writing. `ag-governed-discover` may run this pass in read-only draft mode and carry the proposal into its Discovery Summary Draft.
+1. **Positive/normal flow**: for every testable functional behavior or acceptance criterion, write one positive success scenario in Given/When/Then form showing the intended outcome.
+2. **Negative flow**: add a negative scenario only for a failure path the input actually names — a validation rule, conflict, not-found, state or business-rule error, failure handling, missing dependency, or stated error condition; pair each negative case with a positive-neighbour case proving the allowed operation. Do not invent speculative edge cases.
+3. **Security exclusion**: never derive authorization-denial, access-control, abuse, exploit, fuzzing, or scanner cases. Record such a proposal as `Out of scope — security testing (see security-review)` and name `security-review` as the owner.
+4. **Case record and traceability**: assign each case a stable ID (`S1`, `S2`, …), cite its source criterion ID, and write one reusable functional case record per case naming `id`, `title`, `flow` (positive or negative), source criterion, preconditions, test data, numbered steps each with an expected result, postconditions and cleanup, tags, automation status, `environment` (`local`, `remote`, or `either`; default `local`), test level (`ui`, `api`, or `lower-level (<owning test>)`), and the target test file and test name. Give each case enough detail that a person can run it from the record alone and exactly one Playwright test can automate it, traceable to its case ID. A case with no source criterion is reported as a spec gap, not invented. Execution results MUST NOT be stored in the reusable case record.
+5. **Case type**: classify each case as exactly one of: `feature` (new feature), `bug-fix` (bug fix), `performance` (performance improvement), or `enhancement` (enhancement). The case type must be explicit in the input or confirmed by the user; never guess it from wording alone. Ask with a recommended type whenever it is ambiguous.
+6. **Non-behavioral input**: report `Skip` with the reason only when there is no observable behavior to test — documentation, formatting, or configuration only, or a behavior-preserving refactor with no existing user-facing behavior named by the request — and produce no scenarios and no scenario artifact. Do not skip testing-only work merely because the request changes no application code: testing coverage for existing observable behavior still produces scenarios and tests.
+7. **Depth answer**: when discovery or the specification supplies the `- **Depth**:` answer under `## Test Scenarios`, use it without asking the depth question again unless the approved scope changed materially. Record one reference to the discovered depth on update.
+8. **Present and confirm**: present the proposed scenarios, case types, source criteria, environment, level, and any `Skip` decision to the user for confirmation before writing. `ag-governed-discover` may run this pass in read-only draft mode and carry the proposal into its Discovery Summary Draft.
 
 ## Step 3 — Evidence Plan
 
 The case type determines the recorded evidence:
 
-- **`bug-fix`, `performance`, `enhancement`**: record two videos — a previous-version video (before) that shows the failure, slow behavior, or missing enhancement, and a fixed- or implemented-version video (after) that shows the correction or enhancement. Never present a single clip as both before and after.
+- **`bug-fix`, `performance`, `enhancement`**: record two videos — a previous-version video (before) that shows the failure, slow behavior, or missing enhancement, and a fixed- or implemented-version video (after) that shows the correction or enhancement. Never present a single clip as both before and after. For `performance`, record a before-and-after measurement per `evidence_first` (same data, pre-fix commit, checksum canonicalization); video is optional illustration only.
 - **`feature`**: record one implemented-version walkthrough video.
 
 Every recording plan names the case type, the version recorded (previous base or fixed/implemented change branch), the proof or criterion each video shows, and the expected observable result.
@@ -127,11 +134,11 @@ Each scenario carries enough detailed step information for the Playwright test a
 
 ## Step 4 — Write Approval Gate
 
-Before any write, preview the exact branch, owning repository, and target artifacts — including any new no-specification-delta change, `{adapter_path:test-scenarios}`, `{adapter_path:test-plan}`, `{adapter_path:test-tasks}`, and any scene or test files — and obtain explicit user approval. Accept an existing caller approval only for the identical action, phase, exact targets, and owning repository; distinct decisions require new approval. A newly discovered target path requires a new preview and renewed approval.
+Before any write, preview the exact branch, owning repository, and target artifacts — including any new no-specification-delta change, `{adapter_path:test-scenarios}`, `{adapter_path:test-plan}`, `{adapter_path:test-tasks}`, `test-report.md` when its persistence conditions hold, and any scene or test files — and obtain explicit user approval. Accept an existing caller approval only for the identical action, phase, exact targets, and owning repository; distinct decisions require new approval. A newly discovered target path or remote environment requires a new preview and renewed approval.
 
 1. **Branch**: run `git branch --show-current` in the repository that owns each written file. If it is `main`, `master`, `dev`, `develop`, `development`, `staging`, or another protected branch, include creating and switching to `feature/<change-name>` in the preview and do it only after approval. Never write artifacts on a protected branch and preserve existing uncommitted changes.
-2. **Scenario artifact**: after approval, write the confirmed scenario set to `{adapter_path:test-scenarios}`. On a rerun, update that file in place with added, changed, or removed scenarios. Keep each scenario's ID, source criterion, case type, flow, Given/When/Then, and evidence plan. When the decision is `Skip`, write no scenario artifact and report the reason.
-3. **Approval scope for later phases**: approval to write the scenario artifact does not approve the test plan, test tasks, test files, demo scene, package installation, enabling demo evidence, or recordings. Each preview lists its own exact targets; an approved artifact may be revised only within the approved scope.
+2. **Scenario artifact**: after approval, write the confirmed scenario set to `{adapter_path:test-scenarios}`. On a rerun, update that file in place with added, changed, or removed scenarios; never regenerate it from scratch. Keep each scenario's ID, source criterion, case type, flow, Given/When/Then, evidence plan, case record fields (environment, level, preconditions, data, numbered steps with expected results, postconditions, tags, automation status, target test), depth line, and existing manual steps.
+3. **Approval scope for later phases**: approval to write the scenario artifact does not approve the test plan, test tasks, test files, demo scene, package installation, enabling demo evidence, recordings, or any remote write run. Each preview lists its own exact targets; an approved artifact may be revised only within the approved scope. Remote write cases require disposable or seeded data and explicit per-run approval in addition to this artifact approval.
 4. **No recorder writes yet**: writing the scenario artifact does not approve creating test or scene files, installing packages, enabling demo evidence, or running recordings.
 
 ## Step 5 — Test Plan
@@ -141,13 +148,16 @@ Require an approved change-level test plan before creating or updating any Playw
 After the Write Approval Gate approves `{adapter_path:test-plan}`, write or update it with:
 
 - **Playwright scope**: `UI`, `API`, `both`, or `Skip` with the reason; map every confirmed scenario to the scope it exercises.
-- **Test files**: for `UI`, `API`, or `both`, target Playwright test file paths, one or more per confirmed scenario, traceable to scenario IDs; for `Skip`, name the required lower-level coverage and require no Playwright test file.
-- **Fixtures and data**: shared fixtures, test data setup and cleanup, and isolation between scenarios.
-- **Authentication state**: how auth is obtained, stored, reused, and kept out of committed secrets.
+- **Per-case level**: map every case to `ui`, `api`, or `lower-level (<owning test>)`; a lower-level case names its owning test and is not duplicated as a Playwright test.
+- **Test files**: for `UI`, `API`, or `both`, target Playwright test file paths, one or more per confirmed scenario, traceable to scenario IDs and case IDs; for `Skip`, name the required lower-level coverage and require no Playwright test file.
+- **Fixtures and data**: shared fixtures, test data setup and cleanup, run-scoped data markers (a unique run id or timestamp prefix on every created record), cleanup of created records, and isolation between scenarios. Never rely on pre-existing remote records for writes.
+- **Authentication state**: how auth is obtained, stored, reused per environment, and kept out of committed secrets; never commit authentication state.
 - **External substitutes**: mocks, stubs, fakes, or sandbox services used instead of production or arbitrary external systems.
-- **Safe local or test target**: for `UI`, `API`, or `both`, the approved local/test application target and base URL; for `Skip`, mark the Playwright target `Not required — Playwright scope Skip`. Never use production or an arbitrary external environment.
+- **Regression impact**: name the touched areas or boundaries, search the existing suite first, and select the existing regression cases or suites to run; author a new case only where the risk has no existing coverage.
+- **Safe local or test target**: each case uses its declared `environment` (`local`, `remote`, or `either`); for `UI`, `API`, or `both`, name the approved local or own remote test/staging base URL for that run. Production is never a target. Read-only cases run on either environment; write cases require disposable or seeded data plus explicit per-run approval. For a remote target, verify readiness before the suite and record the served revision.
+- **Suite tiers and profiles**: classify cases into `smoke` (acceptance-critical subset) and `regression` (the rest); state which profile (`local` or `ci`) runs which tier and area. `ci` runs at least `smoke` plus cases touching changed areas.
 - **Profile and run commands**: for `UI`, `API`, or `both`, the selected profile (`local` or `ci`) and the exact runnable commands for the approved suite; for `Skip`, name the lower-level checks instead of a Playwright command.
-- **Evidence plan**: the recorded evidence plan from Step 3, `e2e.evidence` status from `validate-setup`, and unmet conditions; recording remains a separate opt-in step.
+- **Evidence plan**: the recorded evidence plan from Step 3, `e2e.evidence` status from `validate-setup`, and unmet conditions; recording remains a separate opt-in step. For `performance`, cite the `evidence_first` measurement instead of treating video as proof.
 
 When Playwright scope is `Skip`, record the reason and required lower-level coverage; do not require Playwright test files, a demo scene, or an application target. Keep the test plan derived from the confirmed scenarios and specification or Discovery Summary Draft; do not add speculative scope. Update it in place on resume when approved scope changes.
 
@@ -155,10 +165,11 @@ When Playwright scope is `Skip`, record the reason and required lower-level cove
 
 After the Write Approval Gate approves `{adapter_path:test-tasks}` (or the same preview when plan and tasks are approved together), derive the test task list from the confirmed scenarios and approved test plan before writing test code.
 
-- **At least one task per scenario**: every confirmed positive/normal and negative scenario has one or more tasks, each citing its **scenario ID**, **source criterion**, **target file**, and **runnable check**; when Playwright scope is `Skip`, use the required lower-level coverage target and check instead of a Playwright file.
-- **Shared setup tasks**: shared fixtures, test data setup and cleanup, authentication state, and external substitutes.
+- **At least one task per scenario**: every confirmed positive/normal and negative scenario has one or more tasks, each citing its **scenario ID**, **source criterion**, **target file**, and **runnable check**; when Playwright scope is `Skip`, use the required lower-level coverage target and check instead of a Playwright file. A `lower-level (<owning test>)` case cites its owning test and keeps its manual steps; it does not get a duplicate Playwright task.
+- **Shared setup tasks**: shared fixtures, test data setup and cleanup, run-scoped data markers on remote, authentication state per environment, and external substitutes.
 - **Demo scene task**: for `UI`, `API`, or `both`, author or update the narrated Playwright demo scene from the confirmed cases; when Playwright scope is `Skip`, record that no demo scene is required and cite the reason.
 - **Run and verify tasks**: for `UI`, `API`, or `both`, execute the approved suite and verify its outcome against the safe target; for `Skip`, verify the required lower-level coverage instead.
+- **Remote write and approval task**: when any case has `environment: remote` and writes data, record the disposable or seeded data setup and the explicit per-run approval requirement; without them the task is refused.
 - **Optional recording task**: mark it as requiring explicit local demo opt-in and separate approval; it is not run by default.
 - **Completion tracking**: update each task checkbox and evidence outcome when its test or verification check completes, so work can be reviewed and resumed per scenario.
 
@@ -170,24 +181,30 @@ After the Write Approval Gate approves the exact test plan, test tasks, test, an
 
 When the approved Playwright scope is `Skip`, do not write Playwright test or demo scene files; report the Skip reason and required lower-level coverage, and continue with those lower-level checks within approved scope without requiring a safe Playwright target. For `UI`, `API`, or `both` scope, follow these items:
 
-1. **Positive and negative Playwright tests**: Using the installed `ag-e2e-testing` contract and the configured E2E location, write or update one Playwright test per confirmed positive/normal and negative scenario, traceable to its scenario ID and source criterion. Keep each test independent and assert its observable outcome; never weaken an assertion to make a recording look right. In testing-only mode this step replaces product specification, planning, tasks, and implementation; do not change application feature code.
+1. **Positive and negative Playwright tests**: Using the installed `ag-e2e-testing` contract and the configured E2E location, write or update one Playwright test per confirmed positive/normal and negative scenario (whose level is `ui` or `api`), traceable to its scenario ID, case ID, and source criterion. Keep each test independent and assert its observable outcome; never weaken an assertion to make a recording look right. Cases whose level is `lower-level (<owning test>)` are covered by their owning test and receive no duplicate Playwright test; keep their manual steps in the case record. In testing-only mode this step replaces product specification, planning, tasks, and implementation; do not change application feature code.
 2. **Detailed Playwright demo scene**: Write or update the demo scene that drives the same test flows through the project's existing copy of the `e2e_demo_helper` contract — never a second recorder. Derive every step's detailed description, caption, and expected-result text from the confirmed test case or discovery result: what will happen, the input or data used, what result is expected, and the criterion it proves (story key, title, and one point per criterion in the intro; closing summary at the end). Use authored scenario text only, never page content or raw ticket fields.
 3. **Cursor and step detail**: In the scene, move/show the drawn cursor mouse pointer and click feedback with `pointer(page, x, y, { click })`, outline the element under test with `highlight()`, and call `caption()` with the detailed step description before the real action. Keep all assertions and readiness waits identical with demo on and off; narration is presentation only.
-4. **Test-code-only writes**: write only test files, fixtures, test data helpers, and the demo scene. Report product defects separately with failure evidence and do not edit application feature code, weaken assertions, or replace assertions or readiness waits with demo calls.
-5. **No recording yet**: creating test and scene files does not authorize enabling demo evidence, installing Playwright, or running the recorder. Recording still requires its own explicit local-profile opt-in and approval; run and report the test verdict in Step 8 below.
+4. **UI governance**: When the approved scope includes a rendered web UI, resolve and apply `ui_governance` alongside Playwright authoring for its applicable state, keyboard, focus, reduced-motion, responsive, console, and honest-unavailable-evidence checks; do not duplicate its rules.
+5. **Test-code-only writes**: write only test files, fixtures, test data helpers, and the demo scene. Report product defects separately with failure evidence and do not edit application feature code, weaken assertions, or replace assertions or readiness waits with demo calls. Execution results never enter the reusable case record.
+6. **No recording yet**: creating test and scene files does not authorize enabling demo evidence, installing Playwright, or running the recorder. Recording still requires its own explicit local-profile opt-in and approval; run and report the test verdict in Step 8 below.
 
 ## Step 8 — Run and Verify
 
-Run the approved Playwright suite against the safe local or test target named in the test plan:
+Run the approved Playwright suite against the safe local or test target named in the test plan, or the project's own approved remote test/staging target when the plan names it. Never target production or an arbitrary external host.
 
 When Playwright scope is `Skip`, do not require a Playwright suite or application target: verify the required lower-level coverage named in the test plan, or report it `Unmet` with the reason, keep recording disabled, and record the result under `## Test Results`. For `UI`, `API`, or `both` scope:
 
-1. Execute the planned profile and run commands only against that approved safe target; refuse production or arbitrary external targets.
-2. Keep recording disabled; test authoring and normal runs never enable recording or produce demo evidence.
-3. **Run tests and report the verdict**: run the new or updated Playwright tests with the project's existing test command and the configured profile on the safe local/test target. Record the command, pass/fail result, and any unmet run limitation under `## Test Results` in the Governed Test Summary. Test failures or an unrun required suite keep the work from a passing verdict; written files alone are not a pass.
-4. Report pass, fail, or unmet evidence per scenario and update the test tasks checkboxes and outcomes.
-5. When a test fails because of a product defect, report the defect with failure evidence for separate approval or backlog handling and leave application feature code unchanged. Fix only in-scope test code after approval when the test itself is wrong; never weaken assertions or change application code to force a pass.
-6. Treat missing dependencies, an unavailable safe target, or an unrunnable suite as `Unmet` with the reason, not as passed.
+1. **Readiness and revision binding**: before running, check that the target is ready (bounded health/readiness check) and record the revision each target serves (the local build or the remote's deployed commit). A mismatched or unidentifiable revision, or an unavailable target, is `Unmet`, never a pass. A connection failure is an environment problem, not a product defect.
+2. Execute the planned profile and run commands only against that approved safe target; refuse production or arbitrary external targets. Use the approved environment for each case (`local`, `remote`, or `either`). Any remote write needs disposable or seeded data and explicit per-run approval; refuse it with the safe alternative named when either is missing. Stamp every created record with a run-scoped marker and clean it up.
+3. **Red-first proof**: for `bug-fix` and behavior-changing `enhancement` cases, first run the new automated test against the base ref in an isolated temporary worktree (copying only approved test files, helper, and configuration; never mutating the user's checkout or copying application changes) and record the failing assertion. Bind that run to the base worktree's own revision the same way the previous-version recording is bound: start a dedicated server from the base worktree on a distinct port or verify the served revision equals the base SHA, and never reuse a server serving the change revision or a remote target, which serves its deployed commit. Report a passing fixed-version result only after that failure is shown. When the base ref or its revision binding cannot run, report `Red-first unmet`; never report a pass without it.
+4. **Tiers and regression**: run the approved `smoke` and `regression` tiers selected for the active profile, including the existing regression cases or suites named in the plan; `ci` runs at least `smoke` plus cases touching changed areas. For `performance` cases, record the `evidence_first` measurement (same data, pre-fix commit, checksum canonicalization) and treat video as optional illustration.
+5. Keep recording disabled; test authoring and normal runs never enable recording or produce demo evidence.
+6. **Run tests and report the verdict**: run the new or updated Playwright tests with the project's existing test command and the configured profile on the safe local/test target. Record the command, target and served revision, pass/fail result, and any unmet run limitation under `## Test Results` in the Governed Test Summary. Test failures or an unrun required suite keep the work from a passing verdict; written files alone are not a pass.
+7. Report pass, fail, or unmet evidence per scenario and update the test tasks checkboxes and outcomes. Results never modify the reusable case record.
+8. When a test fails because of a product defect, report the defect with failure evidence for separate approval or backlog handling and leave application feature code unchanged. Fix only in-scope test code after approval when the test itself is wrong; never weaken assertions or change application code to force a pass.
+9. Treat missing dependencies, an unavailable safe target, or an unrunnable suite as `Unmet` with the reason, not as passed.
+
+After the run, offer the manual rendition of the same confirmed cases through the installed `ag-test-guide` capability when a person needs to execute or verify cases manually. The manual view cites the same case IDs and never replaces or duplicates the automated results or the reusable case record.
 
 ## Step 9 — Record Evidence (Approved Local Runs Only)
 
@@ -222,18 +239,28 @@ Only run this step when recordings were explicitly requested, the scenarios and 
 
 ## Step 10 — Internal Test Review (Read-Only)
 
-Before reporting completion, perform an internal read-only test review pass over the scenarios, test plan, test tasks, Playwright tests, and demo scene:
+Before reporting completion, perform an internal read-only test review pass over the scenarios, test plan, test tasks, Playwright tests, and demo scene, together with their case records:
 
-- **Traceability**: for `UI`, `API`, or `both` scope, every confirmed positive/normal and negative scenario maps to at least one test task and Playwright test; for `Skip` scope, every scenario maps to the required lower-level coverage task and check, with the Skip reason recorded. Every task cites its scenario ID, source criterion, target file, and runnable check.
+- **Traceability**: for `UI`, `API`, or `both` scope, every confirmed positive/normal and negative scenario maps to at least one test task and Playwright test; for `Skip` scope, every scenario maps to the required lower-level coverage task and check, with the Skip reason recorded. Every task cites its scenario ID, source criterion, target file, and runnable check. A `lower-level (<owning test>)` case names its owning test and is not duplicated in Playwright.
+- **Coverage confirmation**: before requiring a case, classify each acceptance criterion as in-scope functional or as an approved exclusion (`Not applicable — <reason>`): an approved non-behavioral `Skip` (documentation, formatting, configuration only, or a behavior-preserving refactor with no observable behavior) or a security-owned criterion delegated to `security-review` needs no case and is not a gap. Confirm every in-scope functional acceptance criterion maps to at least one case and every case maps to a passing automated run or a recorded manual result. Any other missing link or unexplained `Skip` is classified as an `unsafe gap` finding and prevents a clean-pass verdict.
+- **Revision and readiness**: each run records a readiness check and the revision each target served; a mismatch or unavailable target is `Unmet`.
+- **Red-first**: `bug-fix` and behavior-changing `enhancement` cases have a recorded base-ref failure; otherwise the result is `Red-first unmet`.
+- **Regression and tiers**: the plan's named existing regression cases or suites ran, `smoke` and `regression` tiers are defined, and the active profile ran what the plan selects (`ci` includes at least `smoke` and changed-area cases).
+- **Environment and data**: remote writes had disposable/seeded data and explicit per-run approval, created records carry a run-scoped marker and are cleaned up, auth state stays per environment and uncommitted, and production was never targeted.
 - **Skip consistency**: an approved Playwright `Skip` is carried through test plan, test tasks, implementation, verification, and review without requiring Playwright files or a safe application target; the reason and required lower-level coverage are reported.
 - **Assertion strength**: tests and required lower-level checks assert observable outcomes and do not weaken assertions or skip them to pass.
 - **Isolation**: each test is independent, with fixture and data cleanup and no order dependence.
 - **Flakiness**: readiness is awaited by condition, not sleeps or demo calls; waits match the scenario outcome.
 - **Secrets**: no credentials, tokens, or sensitive data are committed in tests, fixtures, auth state, or scenes.
+- **Case-record boundary**: execution results never modify the reusable case record.
 
 Fix in-scope findings in test artifacts, test code, fixtures, or the demo scene only after the required write approval, then rerun affected checks. Report out-of-scope product defects separately and leave application feature code unchanged. Record the review result in the summary. Do not introduce a separate test-review skill.
 
 ## Step 11 — Report
+
+Confirm the coverage join before reporting: record approved non-behavioral `Skip` and `security-review`-owned criteria as `Not applicable — <reason>` instead of requiring a case, and confirm every in-scope functional acceptance criterion maps to at least one case and every case maps to a passing automated run or a recorded manual result. Report any other missing link, unrun required suite, or unexplained `Skip` as an `unsafe gap` finding; never return a clean-pass verdict while one remains.
+
+Persist `test-report.md` beside the test tasks **only** when a remote or manual run produced evidence, the change is stakeholder-facing, or the user asks. Otherwise return the in-conversation summary only. A persisted report requires write approval and must state per-target revision, per-case results, the coverage table, `Unmet` items, approved `Skip`, defects, an exit-criteria verdict (`Passed` / `Passed with risks` / `Unmet`), and residual risk. It must reference the test tasks, Playwright/CI report, and `ag-test-guide` results instead of duplicating them.
 
 Return a `Governed Test Summary`:
 
@@ -246,30 +273,49 @@ Return a `Governed Test Summary`:
 - **Test Tasks**: [written or updated test-tasks path, or Not requested / unmet reason]
 - **Playwright Tests**: [written or updated test file paths, or Skip: reason / Not requested / unmet reason]
 - **Demo Scene**: [written or updated scene path, or Skip: reason / Not requested / unmet reason]
+- **Test Report**: [test-report.md path beside test tasks, or Not persisted: reason]
+- **Depth**: [functional manual+automated / automated only / skip: reason]
 
 ## Test Results
 - **Command**: [command and profile, or Not run / Skip: reason]
 - **Result**: [Passed / Failed / Not run / Skip: reason]
 - **Failures**: [failing tests or unmet run limitation, or None]
 
+## Test Environment and Revision
+- **Local Target**: [approved local target and its served revision, or Not used]
+- **Remote Target**: [approved own test/staging base URL, readiness check, and served revision, or Not used]
+- **Write Approval**: [per-run approval for remote writes, disposable data marker, and cleanup, or Not required / refused reason]
+
 ## Scenarios
-| ID | Source Criterion | Case Type | Flow | Given / When / Then | Evidence |
-|:---|:---|:---|:---|:---|:---|
-| S1 | AC1 | feature / bug-fix / performance / enhancement | positive / negative | ... | ... |
+| ID | Source Criterion | Case Type | Flow | Level | Environment | Given / When / Then | Evidence |
+|:---|:---|:---|:---|:---|:---|:---|:---|
+| S1 | AC1 | feature / bug-fix / performance / enhancement | positive / negative | ui / api / lower-level (<owning test>) | local / remote / either | ... | ... |
+
+## Coverage
+| Acceptance Criterion | Cases | Run Result |
+|:---|:---|:---|
+| AC1 | S1, S2 | [pass / fail / unmet / skip reason] |
 
 ## Case Type Confirmation
 - **Confirmed with user**: [Yes/No, and any unresolved ambiguity]
 - **Skip**: [reason, or None]
+- **Approved Skip**: [each Skip with its approved reason, or None]
 
 ## Run and Verify
-- **Target and Profile**: [safe local/test target and local/ci profile, or Not required — Playwright scope Skip]
+- **Target and Profile**: [safe local/own remote test-staging target, served revision, readiness, and local/ci profile, or Not required — Playwright scope Skip]
+- **Red-first**: [base-ref failing assertion recorded / Red-first unmet / Not applicable]
+- **Regression and Tiers**: [existing regression cases or suites selected; smoke and regression tiers and active profile selection]
 - **Outcome**: [pass / fail / unmet per scenario, or Skip reason and lower-level coverage status]
+- **Unmet Items**: [unmet evidence or run limitations with reasons, or None]
+- **Coverage Gaps**: [unsafe gap findings or uncovered criteria, or None]
 - **Test Review**: [Clean / Findings fixed / Report-only findings, with details]
 - **Product Defects**: [reported defects for separate approval or backlog handling, or None]
+- **Verdict**: [Passed / Passed with risks / Unmet]
 
 ## Evidence Plan
 - **Case Type**: [approved case type]
 - **Recordings**: [previous + fixed / single implemented walkthrough]
+- **Measurement**: [evidence_first before/after measurement for performance, or Not applicable]
 - **Destination**: [validated e2e.evidence path, configured repository, or unmet reason]
 
 ## Recordings
@@ -288,16 +334,23 @@ Return a `Governed Test Summary`:
 
 ## Guardrails
 
-- **Scenario-first, not edge-case spray**: one positive/normal scenario for every testable behavior; negative scenarios only for failure paths the input names.
-- **Approved plan before test code**: no Playwright test code is created or updated without an approved change-level test plan covering scope, files, fixtures, data, auth, substitutes, safe target, profile, run commands, and evidence.
-- **Traceable test tasks**: at least one task per positive and negative scenario plus shared setup, demo scene, run/verify, and optional recording tasks; each cites scenario ID, source criterion, target file, and runnable check, and updates its checkbox and evidence outcome.
+- **Functional only**: derive functional cases only; security testing, abuse/exploit, authorization-denial, fuzzing, scanners, and WSTG/CWE mapping are out of scope and belong to `security-review`.
+- **Senior functional case record**: one reusable record per case with preconditions, data, numbered steps with expected results, postconditions/cleanup, tags, automation status, environment, level, and target test; manually runnable without code reading and automated by one Playwright test or its named owning test; execution results never stored in the record.
+- **Dual-mode rendition**: `test-scenarios` owns the case record; `ag-test-guide` renders the manual run of the same case without a disjoint checklist; both cite the same case ID.
+- **Local and own remote test/staging**: never production; read-only cases run on either, write cases need disposable/seeded data plus explicit per-run approval, run-scoped data markers with cleanup, auth state per environment never committed, readiness check before running, and served revision recorded (mismatch is `Unmet`).
+- **Red-first and regression**: run `bug-fix` and behavior-changing `enhancement` tests against the base ref first and record the failing assertion; report `Red-first unmet` when unavailable; select existing regression cases/suites by touched areas and define `smoke`/`regression` tiers with profile selection (`ci` runs at least `smoke` plus changed-area cases).
+- **Measurement and UI governance**: performance proof is an `evidence_first` before/after measurement (video optional); rendered UI scope applies `ui_governance`; never treat video as measurement proof.
+- **Coverage and report**: record approved non-behavioral `Skip` and `security-review`-owned criteria as `Not applicable — <reason>`, confirm `AC -> case -> run result` for in-scope functional criteria, classify other gaps or unexplained `Skip` as `unsafe gap` findings that stop autopilot, and persist `test-report.md` beside test tasks only when evidence must outlive the conversation.
+- **Scenario-first, not edge-case spray**: one positive/normal scenario for every testable behavior; negative scenarios only for failure paths the input names or named functional error classes, each with a positive neighbour.
+- **Approved plan before test code**: no Playwright test code is created or updated without an approved change-level test plan covering scope, per-case level, files, fixtures, data, auth per environment, substitutes, safe local/remote target, regression impact, profile and tiers, run commands, and evidence.
+- **Traceable test tasks**: at least one task per positive and negative scenario plus shared setup, demo scene, run/verify, and optional recording tasks; each cites scenario ID, source criterion, target file, and runnable check, and updates its checkbox and evidence outcome. Lower-level cases cite their owning test and keep manual steps without duplicate Playwright tests.
 - **Playwright tests and demo from cases**: write positive and negative Playwright tests plus a narrated Playwright demo scene with detailed step descriptions, drawn cursor mouse/click, and recording derived from the test case or discovery result; testing-only tasks start directly in this test lane when code already exists.
 - **Skip scope**: carry an approved Playwright `Skip` through test plan, test tasks, implementation, verification, and review; report the reason and required lower-level coverage without requiring Playwright files or a safe application target.
 - **Test-code-only writes**: never modify application feature code, weaken assertions, or replace assertions or readiness waits with demo calls; report product defects separately for approval or backlog handling.
 - **Confirmed case types**: feature / bug-fix / performance / enhancement is explicit or user-confirmed, never guessed.
 - **One runner and one recorder**: reuse `ag-e2e-testing` and the demo helper contract; never add a second runner, framework, recorder, overlay, or test-review skill.
-- **Run and verify**: execute only against the approved safe local/test target, report pass/fail/unmet per scenario, and update test tasks.
-- **Internal test review**: read-only check of traceability, assertion strength, isolation, flakiness, and secrets before completion.
+- **Run and verify**: execute only against the approved safe local or own test/staging target, report pass/fail/unmet per scenario, and update test tasks.
+- **Internal test review**: read-only check of traceability, coverage, revision, red-first, regression, levels, data, assertion strength, isolation, flakiness, and secrets before completion.
 - **Honest evidence**: missing destination or unavailable previous version is reported unmet, never replaced by an invented path or misleading clip.
 - **Local only**: demo evidence is explicit local opt-in and CI stays recording-free.
 - **Read-review-write boundary**: no files or recordings without approval; cleanup and tracker writes require separate approval; never weaken an assertion to make a recording look right.
