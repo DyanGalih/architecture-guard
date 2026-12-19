@@ -69,7 +69,7 @@ Use the host command's native argument text as an optional change name or artifa
 
 ## Step 1 — Load Inputs
 
-1. Read the change's confirmed functional case records from `{adapter_path:test-scenarios}`, or from the proposal's `## Stories` section when the change has no specification delta. Keep each case's identifier; when there is none, number them `AC1`, `AC2`, … in document order and say so. Also read acceptance criteria from `{adapter_path:spec}` to confirm every criterion maps to a case.
+1. Always read the change's confirmed functional case records from `{adapter_path:test-scenarios}`, keeping each case's identifier and numbered steps; when a case has no identifier, number cases `S1`, `S2`, … in document order and say so. Read acceptance criteria from `{adapter_path:spec}` to confirm every in-scope functional criterion maps to a case; when the change has no specification delta, read acceptance criteria from the proposal's `## Stories` section (or the Discovery Summary Draft's acceptance criteria when no proposal exists) instead of requiring `{adapter_path:spec}`. Record approved non-behavioral `Skip` and `security-review`-owned criteria as `Not applicable — <reason>` instead of requiring a case.
 2. Read `{adapter_path:tasks}` and `{adapter_path:plan}` for test tasks and the tests they name.
 3. Resolve the evidence-first contract with `architecture-guard resolve template evidence_first` and read the change's evidence records, including every `not measured` record (label, pre-fix commit, data setup, before-and-after capture steps, expected direction, checksum canonicalization).
 
@@ -79,7 +79,7 @@ Render one manual rendition for every confirmed functional case, citing the same
 
 - Include every positive and negative case, whether automated or lower-level; do not exclude a case merely because an automated test covers it.
 - For a case with level `lower-level (<owning test>)`, name the owning test and keep the manual steps.
-- When no confirmed functional cases exist (for example `Skip` with no observable behavior), report that there is no case to render and write no checklist.
+- When both the confirmed case set and the outstanding `not measured` evidence-record set are empty (for example `Skip` with no observable behavior), report that there is no case or evidence to render and write no checklist.
 - Also list every outstanding `not measured` evidence record as its own manual item, citing its evidence task, even when the criterion it belongs to has automated coverage: a performance baseline from a source finding is one such record, and only a manual capture records it.
 
 ## Step Derivation

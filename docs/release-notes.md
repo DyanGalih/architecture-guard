@@ -16,6 +16,9 @@
   stakeholder-facing change, or request requires it. Routine test-lane gates
   join autopilot eligibility; recording, cleanup, and tracker writes stay
   always-stop. Workflow-bound `ag-e2e-testing` dispatch is read-only.
+
+## 3.17.0
+
 - **Governed test scenarios** (`#112`): Adds scenario-first `ag-governed-test`
   routing and a change-level `test-scenarios` artifact. The `test-scenarios`
   key is now required in every adapter (for example, OpenSpec maps it to
