@@ -28,8 +28,8 @@
   module-structure and authorization-model questions.
 - **Implement, review, and verify alignment** (`#108`): Aligns
   `ag-governed-implement`, `ag-review-implementation`, and `ag-verify` with the
-  audit's prioritized whole-file evaluation order and constitution-only review
-  basis, so architecture, security, and correctness checks share one scope.
+  audit's prioritized whole-file evaluation order, so architecture, security,
+  and correctness checks share one scope.
 - **Housekeeping cleanup improvements** (`#105`, `#106`, `#107`): Adds
   automatic worktree inventory, the `housekeeping.include_origin` setting
   (local-only by default), and discovery of local submodules and nested git
