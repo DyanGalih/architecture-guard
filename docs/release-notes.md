@@ -1,10 +1,5 @@
-## 3.16.0
+## 3.17.0
 
-- **Active local-first housekeeping** (`#102`): Upgrades `ag-housekeeping` to an
-  active single-pass propose-and-confirm workflow focused on mandatory local
-  cleanup (with explicit merge-ancestry and ignored-file safeguards), concrete
-  remediation suggestions for non-eligible items, and optional opt-in
-  `git origin` / remote cleanup.
 - **Governed test scenarios** (`#112`): Adds scenario-first `ag-governed-test`
   routing and a change-level `test-scenarios` artifact. The `test-scenarios`
   key is now required in every adapter (for example, OpenSpec maps it to
@@ -17,9 +12,38 @@
   `test-tasks` adapter keys (for example, OpenSpec maps them to
   `openspec/changes/{change}/test-plan.md` and
   `openspec/changes/{change}/test-tasks.md`). Custom adapters must add both
-  mappings. Preservation-mode `init` now fails with the missing keys instead of
-  reporting completion when a preserved built-in adapter is not ready for the
-  new package.
+  mappings. Discovery now classifies `development` and `testing-only` work, a
+  testing-only change can use the adapter's no-specification-delta marker, and
+  preservation-mode `init` fails with the missing keys instead of reporting
+  completion when a preserved built-in adapter is not ready for the new package.
+- **Narrated demo recordings** (`#110`): Adds opt-in local Playwright demo
+  evidence through the shared e2e demo helper, including before/after
+  walkthrough recordings and `e2e.evidence` staging. Recording stays local and
+  opt-in; CI remains recording-free.
+- **Constitution module roles** (`#109`): Adds `Module and Folder Structure`
+  with a fixed module-role vocabulary and Workspace Binding, `Naming and Coding
+  Conventions` that record naming intent and language-neutral safety rules, and
+  `Authorization and Access Control` with recorded authorization models. The
+  governance constitution gains `Operational Standards`; `init` asks the
+  module-structure and authorization-model questions.
+- **Implement, review, and verify alignment** (`#108`): Aligns
+  `ag-governed-implement`, `ag-review-implementation`, and `ag-verify` with the
+  audit's prioritized whole-file evaluation order and constitution-only review
+  basis, so architecture, security, and correctness checks share one scope.
+- **Housekeeping cleanup improvements** (`#105`, `#106`, `#107`): Adds
+  automatic worktree inventory, the `housekeeping.include_origin` setting
+  (local-only by default), and discovery of local submodules and nested git
+  worktrees during cleanup.
+- **Packaging** (`#111`): Fixes the npm package `bin` path so a globally
+  installed `architecture-guard` CLI is preserved.
+
+## 3.16.0
+
+- **Active local-first housekeeping** (`#102`): Upgrades `ag-housekeeping` to an
+  active single-pass propose-and-confirm workflow focused on mandatory local
+  cleanup (with explicit merge-ancestry and ignored-file safeguards), concrete
+  remediation suggestions for non-eligible items, and optional opt-in
+  `git origin` / remote cleanup.
 
 ## 3.15.1
 
