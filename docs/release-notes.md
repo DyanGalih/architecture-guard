@@ -16,6 +16,17 @@
   stakeholder-facing change, or request requires it. Routine test-lane gates
   join autopilot eligibility; recording, cleanup, and tracker writes stay
   always-stop. Workflow-bound `ag-e2e-testing` dispatch is read-only.
+- **Governed release skill** (`ag-release`): Adds one canonical version owner
+  (a declared manifest such as `package.json` or `composer.json`, with an
+  approved `VERSION` fallback), drift-safe baseline selection from an ancestor
+  tag or the manifest-introducing commit, semantic major/minor/patch
+  classification from committed changes, and synchronization of every
+  current-version documentation mirror without rewriting historical release
+  notes. Gate 1 previews and prepares the approved local release commit and
+  annotated tag; Gate 2 requires explicit approval before non-force tag push
+  and host release creation through optional forge `release-view` and
+  `release-create` actions, with non-destructive conflict guards and manual
+  fallback for hosts without a release API.
 
 ## 3.17.0
 
