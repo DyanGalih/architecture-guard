@@ -140,6 +140,7 @@ const COMMANDS = [
   'consolidate-specs',
   'governed-archive',
   'housekeeping',
+  'release',
 ];
 
 const COMMAND_ALIASES: Record<string, string[]> = {

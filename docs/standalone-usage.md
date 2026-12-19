@@ -60,7 +60,7 @@ Override the persisted adapter for one installed command with its `--adapter` in
 
 ## 4. Choose Your Commands
 
-Pick from 23 governance commands:
+Pick from 28 governance commands:
 
 | Command | When |
 | :--- | :--- |
@@ -90,6 +90,8 @@ Pick from 23 governance commands:
 | `refactor-generator` | Turn violations into structured refactor tasks |
 | `consolidate-specs` | Budgeted/offline spec index (optional) |
 | `governed-archive` | Archive — verify, then finalize a completed feature |
+| `housekeeping` | Inventory completed SDD work, repositories, worktrees, and queues, then propose explicitly approved cleanup |
+| `release` | Canonical manifest version bump, synchronized docs and release notes, approved local commit and annotated tag, and explicit Gate 2 host release publication through the forge adapter |
 
 You can select one, several, or `all`. The `review` alias selects `review-artifacts` and `review-implementation`, and the `pr` alias selects the pull-request skills; the installer writes only the commands you pick.
 

@@ -208,6 +208,54 @@ test('housekeeping is registered with bounded, approval-gated cleanup rules', ()
   assert.match(prompt, /never report the action as independently security-reviewed/);
 });
 
+test('ag-release computes versions from one canonical manifest and gates local and remote release actions', () => {
+  assert.ok(require('./cli/install').COMMANDS.includes('release'), 'release must be registered');
+  const prompt = orchestrationPrompt('release.md');
+  for (const section of [
+    '## Canonical Version Owner',
+    '## Baseline Selection',
+    '## Semantic Bump Classification',
+    '## Version Synchronization and Release Notes',
+    '## Gate 1 — Local Release Preparation',
+    '## Gate 2 — Remote Publication',
+    '## Verification and Failure Handling',
+    '## Guardrails',
+  ]) {
+    assert.ok(prompt.includes(section), `missing ${section}`);
+  }
+  assert.match(prompt, /package\.json[\s\S]*composer\.json[\s\S]*pyproject\.toml[\s\S]*Cargo\.toml[\s\S]*pom\.xml[\s\S]*\*\.csproj[\s\S]*\*\.gemspec[\s\S]*pubspec\.yaml/);
+  assert.match(prompt, /different versions[\s\S]*Blocked[\s\S]*recommend the canonical owner/);
+  assert.match(prompt, /root `VERSION` file[\s\S]*Gate 1/);
+  assert.match(prompt, /never infer the current version from tags, releases, or release notes/i);
+  assert.match(prompt, /git merge-base --is-ancestor[\s\S]*refs\/tags\/v<current> HEAD/);
+  assert.match(prompt, /most recent commit that introduced the current version/);
+  assert.match(prompt, /No changes to release[\s\S]*no edit, commit, tag, or release/);
+  assert.match(prompt, /BREAKING CHANGE[\s\S]*BREAKING-CHANGE/);
+  assert.match(prompt, /major[\s\S]*minor[\s\S]*patch\/bug-fix/);
+  assert.match(prompt, /lockfiles[\s\S]*historical release-note sections/);
+  assert.match(prompt, /reuse that section unchanged/);
+  assert.match(prompt, /Never rewrite older sections/);
+  assert.match(prompt, /chore\(release\): bump version to <version>/);
+  assert.match(prompt, /annotated tag `v<version>`/);
+  assert.match(prompt, /verification fails[\s\S]*Partial[\s\S]*create no commit, tag, push, or release/);
+  assert.match(prompt, /Gate 2[\s\S]*MUST NOT be auto-approved under autopilot/);
+  assert.match(prompt, /\{forge_command:release-view\}/);
+  assert.match(prompt, /\{forge_command:release-create\}/);
+  assert.match(prompt, /Never overwrite an existing release, move a tag, force-push/);
+  assert.match(prompt, /does not support release creation[\s\S]*manual/);
+  assert.match(prompt, /symlinks or paths that escape the repository root/);
+  assert.match(prompt, /temporary file outside the repository/);
+  assert.match(prompt, /single-quote every identifier/);
+  assert.match(prompt, /clean worktree[\s\S]*it is dirty[\s\S]*Blocked/);
+  assert.match(prompt, /existing-conflicting-tag[\s\S]*Blocked/);
+  assert.match(prompt, /For an initial release where no manifest declares a version and no root `VERSION` file exists[\s\S]*all commits reachable from `HEAD`[\s\S]*implicit `0\.0\.0` baseline/);
+  assert.match(prompt, /repository has no commits[\s\S]*No changes to release/);
+  assert.match(prompt, /range is empty[\s\S]*Prepared release detected[\s\S]*resume Gate 2[\s\S]*fresh explicit Gate 2 approval/);
+  assert.match(prompt, /including values drifted from the canonical version/);
+  assert.match(prompt, /update every version field on the known mirror surfaces to the target version even when its recorded value has drifted from the canonical manifest/);
+  assert.match(prompt, /verify every known mirror surface version field equals the target version/);
+});
+
 test('every command loads the shared capability composition contract', () => {
   const root = path.join(__dirname, '..');
   const contract = fs.readFileSync(path.join(root, 'templates', 'capability_composition.md'), 'utf8');
@@ -2060,6 +2108,49 @@ test('every built-in forge defines every forge key, and FORGES.md lists exactly 
   const listed = (label: string) => [...requiredValue(doc.match(new RegExp(`^- ${label}: (.*)$`, 'm')))[1].matchAll(/`([a-z0-9-]+)`/g)].map(match => match[1]).sort();
   assert.deepEqual(listed('Command Map'), [...FORGE_KEYS].sort());
   assert.deepEqual(listed('Optional Command Map'), [...OPTIONAL_FORGE_KEYS].sort());
+});
+
+test('forge adapters define optional release actions with temporary-file bodies and manual fallbacks', () => {
+  const { BUILTIN_FORGES, OPTIONAL_FORGE_KEYS, forgeCommands, materializeForgeTokens } = forgeModule();
+  for (const key of ['release-view', 'release-create']) assert.ok(OPTIONAL_FORGE_KEYS.includes(key), `${key} is optional`);
+  for (const name of BUILTIN_FORGES) {
+    const commands = forgeCommands(fs.readFileSync(path.join(repoRoot, 'adapters/forges', `${name}.md`), 'utf8'));
+    for (const key of ['release-view', 'release-create']) {
+      assert.ok(commands.has(key), `adapters/forges/${name}.md defines ${key}`);
+      assert.ok(commands.get(key), `adapters/forges/${name}.md has a non-empty ${key}`);
+    }
+  }
+  const github = forgeCommands(fs.readFileSync(path.join(repoRoot, 'adapters/forges/github.md'), 'utf8')).get('release-create');
+  assert.match(github, /temporary file outside the repository/);
+  assert.match(github, /--notes-file/);
+  assert.match(github, /never pass the body/);
+  const gitlab = forgeCommands(fs.readFileSync(path.join(repoRoot, 'adapters/forges/gitlab.md'), 'utf8')).get('release-create');
+  assert.match(gitlab, /temporary file outside the repository/);
+  assert.match(gitlab, /--input/);
+  for (const name of ['bitbucket', 'azure-devops', 'generic']) {
+    const create = forgeCommands(fs.readFileSync(path.join(repoRoot, 'adapters/forges', `${name}.md`), 'utf8')).get('release-create');
+    assert.match(create, /Unsupported/);
+    assert.match(create, /manual publication/);
+  }
+
+  for (const forge of BUILTIN_FORGES) {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-release-forge-'));
+    runArgs(['init', '--yes', '--agent', 'opencode', '--framework', 'none', '--forge', forge, '--commands', 'release'], cwd);
+    const skill = fs.readFileSync(path.join(cwd, '.opencode/commands/ag-release.md'), 'utf8');
+    assert.doesNotMatch(skill, /\{forge_command:|\{adapter_(path|command):/, `${forge}: ag-release`);
+    assert.match(skill, new RegExp(`## Resolved Forge Actions \\(${forge}\\)`), `${forge}: ag-release`);
+    assert.match(skill, /release-view/);
+    assert.match(skill, /release-create/);
+  }
+
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-release-custom-forge-'));
+  fs.mkdirSync(path.join(cwd, '.architecture-guard/forges'), { recursive: true });
+  const generic = fs.readFileSync(path.join(repoRoot, 'adapters/forges/generic.md'), 'utf8');
+  const withoutRelease = generic.split('\n').filter(line => !line.startsWith('| release-view |') && !line.startsWith('| release-create |')).join('\n');
+  fs.writeFileSync(path.join(cwd, '.architecture-guard/forges/custom.md'), withoutRelease);
+  const out = materializeForgeTokens('View {forge_command:release-view}; create {forge_command:release-create}.', 'custom', cwd);
+  assert.match(out, /- \*\*release-view\*\*: Unsupported by this forge adapter; do not offer or attempt this action/);
+  assert.match(out, /- \*\*release-create\*\*: Unsupported by this forge adapter; do not offer or attempt this action/);
 });
 
 test('forge auto-detection maps origin remotes to built-in forges', () => {
