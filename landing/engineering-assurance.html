@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Engineering Assurance - Architecture Guard</title>
-    <meta name="description" content="Artifact and implementation reviews, drift refactoring, 14-rule deterministic hygiene, Playwright E2E authoring, and Pull Request Engineering.">
+    <meta name="description" content="Artifact and implementation reviews, drift refactoring, 14-rule deterministic hygiene, governed Playwright testing, whole-codebase audit, and Pull Request Engineering.">
     <script>
         try {
             if (localStorage.getItem('ag-theme') === 'dark') {
@@ -70,9 +70,9 @@
             </div>
             <div class="glass-card rounded-2xl p-6 space-y-2">
                 <span class="text-xs font-mono text-purple-600 dark:text-purple-400 font-bold">AG-CAP-ASR-03, ASR-05, ASR-09</span>
-                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Refactor, Verify &amp; E2E</h2>
+                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Refactor, Verify, Test &amp; Audit</h2>
                 <p class="text-sm text-slate-600 dark:text-slate-400">
-                    Convert non-blocking drift via <code>ag-refactor-generator</code>, run 4-tier verification with <code>ag-verify</code> (paired with <code>sr-branch</code>), and author Playwright tests via <code>ag-e2e-testing</code>.
+                    Convert non-blocking drift via <code>ag-refactor-generator</code>, run 4-tier verification with <code>ag-verify</code> (paired with <code>sr-branch</code>), and author Playwright tests plus a narrated demo scene via <code>ag-governed-test</code> (with <code>ag-test-guide</code> for the manual rendition). Workflow-bound <code>ag-e2e-testing</code> dispatch is read-only verification; <code>ag-audit</code> audits whole codebases read-only.
                 </p>
             </div>
         </section>

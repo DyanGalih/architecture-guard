@@ -58,7 +58,7 @@
                 <span class="text-xs font-mono text-cyan-600 dark:text-cyan-400 font-bold">AG-CAP-GOV-01</span>
                 <h2 class="text-lg font-bold text-slate-900 dark:text-white">Layered Constitutions</h2>
                 <p class="text-sm text-slate-600 dark:text-slate-400">
-                    Separates philosophy (<code>constitution.md</code>), module boundaries (<code>architecture_constitution.md</code>), and security rules (<code>security_constitution.md</code>) with 12 optional framework presets.
+                    Separates philosophy (<code>constitution.md</code>), module boundaries (<code>architecture_constitution.md</code>), and security rules (<code>security_constitution.md</code>) with 13 optional framework presets.
                 </p>
             </div>
             <div class="glass-card rounded-2xl p-6 space-y-2">
@@ -95,6 +95,14 @@
                 <div class="p-4 rounded-xl bg-slate-50 dark:bg-navy-900/60 border border-slate-200 dark:border-white/10">
                     <div class="font-bold text-slate-900 dark:text-white">Gated Archival</div>
                     <p class="text-xs text-slate-600 dark:text-slate-400 mt-1"><code>ag-governed-archive</code> verifies completion and enforces protected-branch rules before PR creation.</p>
+                </div>
+                <div class="p-4 rounded-xl bg-slate-50 dark:bg-navy-900/60 border border-slate-200 dark:border-white/10">
+                    <div class="font-bold text-slate-900 dark:text-white">Governed Release</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 mt-1"><code>ag-release</code> owns the canonical version, semantic bump, synchronized docs and release notes, local tag, and explicit publication gate.</p>
+                </div>
+                <div class="p-4 rounded-xl bg-slate-50 dark:bg-navy-900/60 border border-slate-200 dark:border-white/10">
+                    <div class="font-bold text-slate-900 dark:text-white">Test Lane &amp; Housekeeping</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 mt-1"><code>ag-governed-test</code> runs the functional test SDD lane; <code>ag-housekeeping</code> approval-gates cleanup of completed work and local artifacts.</p>
                 </div>
             </div>
             <div class="pt-2 flex flex-wrap gap-4 text-xs font-semibold">

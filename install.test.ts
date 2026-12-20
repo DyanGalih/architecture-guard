@@ -6662,3 +6662,48 @@ test('governed-implement, review-implementation, and verify enforce audit-parity
   assert.match(verify, /not only `"MUST"` rules/);
   assert.match(verify, /unresolved `CRITICAL` constitution, architecture, or security violations[^\n]*fail the gate/);
 });
+
+test('S1 landing index showcases new capabilities', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'landing', 'index.html'), 'utf8');
+  assert.match(html, /Latest Release v3\.18\.0: Senior Tester, Release &amp; Repository Operations/);
+  assert.ok(!html.includes('v3.17.0'), 'landing index must not advertise v3.17.0');
+  assert.match(html, /id="new-capabilities"/);
+  const cards = html.match(/<div class="glass-card rounded-2xl p-6 space-y-3 flex flex-col min-w-0 break-words">/g) ?? [];
+  assert.equal(cards.length, 4);
+  assert.match(html, /Senior Tester[\s\S]*?ag-governed-test[\s\S]*?ag-test-guide/);
+  assert.match(html, /Governed Release[\s\S]*?ag-release/);
+  assert.match(html, /Housekeeping[\s\S]*?ag-housekeeping/);
+  assert.match(html, /Whole-Codebase Audit[\s\S]*?ag-audit/);
+});
+
+test('S2 landing documentation modal lists new skills', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'landing', 'index.html'), 'utf8');
+  const modal = html.slice(html.indexOf('id="docs-modal"'));
+  assert.match(modal, /5\. Senior Tester, Release, Housekeeping &amp; Audit/);
+  for (const skill of ['ag-governed-test', 'ag-test-guide', 'ag-release', 'ag-housekeeping', 'ag-audit']) {
+    assert.ok(modal.includes(skill), `${skill} must appear in the documentation modal`);
+  }
+  assert.match(html, /window\.openDocsModal\s*=\s*function/);
+  assert.match(html, /window\.closeDocsModal\s*=\s*function/);
+  assert.match(html, /event\.key === 'Escape'/);
+  assert.match(html, /event\.key !== 'Tab'/);
+  assert.match(html, /trigger\.focus\(\)/);
+});
+
+test('S3 assurance page assigns testing roles accurately', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'landing', 'engineering-assurance.html'), 'utf8');
+  assert.match(html, /author Playwright tests[\s\S]{0,120}ag-governed-test/);
+  assert.match(html, /ag-e2e-testing[\s\S]{0,120}read-only verification/);
+  assert.ok(html.includes('ag-test-guide'));
+  assert.ok(html.includes('ag-audit'));
+  assert.doesNotMatch(html, /author Playwright tests via <code>ag-e2e-testing<\/code>/);
+  assert.doesNotMatch(html, /Playwright E2E authoring/);
+});
+
+test('S4 governance page lists new delivery skills and 13 presets', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'landing', 'governance-delivery.html'), 'utf8');
+  assert.match(html, /13 optional framework presets/);
+  assert.doesNotMatch(html, /12 optional framework presets/);
+  assert.match(html, /Governed Release[\s\S]{0,200}ag-release/);
+  assert.match(html, /Test Lane &amp; Housekeeping[\s\S]{0,200}ag-governed-test[\s\S]{0,200}ag-housekeeping/);
+});
