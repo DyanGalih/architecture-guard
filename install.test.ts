@@ -259,14 +259,19 @@ test('ag-release computes versions from one canonical manifest and gates local a
   assert.match(prompt, /Report excluded coincidental current-version matches without editing them/);
   assert.match(prompt, /When `docs\/release-notes\.md` is absent, draft a standalone `## <target>` release body[\s\S]*without creating the file/);
   assert.match(prompt, /excluding the target version itself/);
+  assert.match(prompt, /determine its publication state read-only through the forge adapter before diverting to recovery/);
+  assert.match(prompt, /matching published hosted release already exists[\s\S]*continue to normal bump classification/);
+  assert.match(prompt, /fails with an error other than confirmed not-found, report `Unavailable` and stop `Blocked` without preparing a bump/);
   assert.match(prompt, /`HEAD` has advanced past the release commit[\s\S]*Prepared release detected/);
   assert.match(prompt, /Partial local preparation detected[\s\S]*create only the missing annotated tag/);
   assert.match(prompt, /If tag creation fails after the commit exists, report `Partial` with the commit SHA and missing tag/);
   assert.match(prompt, /bind the adapter to the same host and repository as the Gate 2 approved push remote/);
   assert.match(prompt, /Treat a lookup error other than a confirmed not-found as `Unavailable` and stop `Blocked`/);
   assert.match(prompt, /draft or prerelease as an unpublished existing record, stop `Blocked`/);
-  assert.match(prompt, /confirm local `HEAD` equals the approved release commit SHA and the local annotated tag `v<version>` resolves to that commit/);
-  assert.match(prompt, /Verify the remote branch and tag each resolve to the approved commit SHA/);
+  assert.match(prompt, /confirm the local annotated tag `v<version>` resolves to the approved release commit SHA/);
+  assert.match(prompt, /For a newly prepared release, also confirm local `HEAD` equals the approved release commit SHA/);
+  assert.match(prompt, /resumed-publication recovery path[\s\S]*never push the newer unapproved `HEAD`[\s\S]*never rewind an advanced remote branch/);
+  assert.match(prompt, /Verify the remote tag resolves to the approved commit SHA and the remote branch resolves to the approved commit SHA \(newly prepared\) or contains it \(recovery path\)/);
   assert.match(prompt, /re-verify through the forge adapter that the remote tag still resolves to the approved release commit SHA/);
 });
 
@@ -2134,9 +2139,13 @@ test('forge adapters define optional release actions with temporary-file bodies 
       assert.ok(commands.get(key), `adapters/forges/${name}.md has a non-empty ${key}`);
     }
   }
-  const githubCommands = forgeCommands(fs.readFileSync(path.join(repoRoot, 'adapters/forges/github.md'), 'utf8'));
+  const githubDoc = fs.readFileSync(path.join(repoRoot, 'adapters/forges/github.md'), 'utf8');
+  assert.doesNotMatch(githubDoc, /approved origin/);
+  const githubCommands = forgeCommands(githubDoc);
   const githubView = githubCommands.get('release-view');
   assert.match(githubView, /-R <owner>\/<repo>/);
+  assert.match(githubView, /approved push remote host and <owner>\/<repo>/);
+  assert.match(githubView, /deriving <owner>\/<repo> from the approved push remote/);
   assert.match(githubView, /confirmed not-found\/HTTP 404 response as the release being absent/);
   assert.match(githubView, /lookup failures as unavailable/);
   const github = githubCommands.get('release-create');
@@ -2144,17 +2153,21 @@ test('forge adapters define optional release actions with temporary-file bodies 
   assert.match(github, /--notes-file/);
   assert.match(github, /never pass the body/);
   assert.match(github, /-R <owner>\/<repo>/);
-  assert.match(github, /approved origin host and <owner>\/<repo>/);
-  const gitlabCommands = forgeCommands(fs.readFileSync(path.join(repoRoot, 'adapters/forges/gitlab.md'), 'utf8'));
+  assert.match(github, /approved push remote host and <owner>\/<repo>/);
+  const gitlabDoc = fs.readFileSync(path.join(repoRoot, 'adapters/forges/gitlab.md'), 'utf8');
+  assert.doesNotMatch(gitlabDoc, /approved origin/);
+  const gitlabCommands = forgeCommands(gitlabDoc);
   const gitlabView = gitlabCommands.get('release-view');
   assert.match(gitlabView, /projects\/<project>\/releases\/<tag>/);
-  assert.match(gitlabView, /derive URL-encoded <project> from the approved origin remote/);
+  assert.match(gitlabView, /--hostname <approved push remote host>/);
+  assert.match(gitlabView, /derive URL-encoded <project> from the approved push remote/);
   assert.doesNotMatch(gitlabView, /projects\/:fullpath/);
   const gitlab = gitlabCommands.get('release-create');
   assert.match(gitlab, /temporary file outside the repository/);
   assert.match(gitlab, /--input/);
+  assert.match(gitlab, /--hostname <approved push remote host>/);
   assert.match(gitlab, /projects\/<project>\/releases/);
-  assert.match(gitlab, /derive URL-encoded <project> from the approved origin remote/);
+  assert.match(gitlab, /derive URL-encoded <project> from the approved push remote/);
   assert.doesNotMatch(gitlab, /projects\/:fullpath/);
   for (const name of ['bitbucket', 'azure-devops', 'generic']) {
     const create = forgeCommands(fs.readFileSync(path.join(repoRoot, 'adapters/forges', `${name}.md`), 'utf8')).get('release-create');
