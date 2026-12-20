@@ -254,6 +254,20 @@ test('ag-release computes versions from one canonical manifest and gates local a
   assert.match(prompt, /including values drifted from the canonical version/);
   assert.match(prompt, /update every version field on the known mirror surfaces to the target version even when its recorded value has drifted from the canonical manifest/);
   assert.match(prompt, /verify every known mirror surface version field equals the target version/);
+  assert.match(prompt, /Identify release-owned version references before editing/);
+  assert.match(prompt, /exclude dependency-version fields[\s\S]*fixtures[\s\S]*unrelated literals/);
+  assert.match(prompt, /Report excluded coincidental current-version matches without editing them/);
+  assert.match(prompt, /When `docs\/release-notes\.md` is absent, draft a standalone `## <target>` release body[\s\S]*without creating the file/);
+  assert.match(prompt, /excluding the target version itself/);
+  assert.match(prompt, /`HEAD` has advanced past the release commit[\s\S]*Prepared release detected/);
+  assert.match(prompt, /Partial local preparation detected[\s\S]*create only the missing annotated tag/);
+  assert.match(prompt, /If tag creation fails after the commit exists, report `Partial` with the commit SHA and missing tag/);
+  assert.match(prompt, /bind the adapter to the same host and repository as the Gate 2 approved push remote/);
+  assert.match(prompt, /Treat a lookup error other than a confirmed not-found as `Unavailable` and stop `Blocked`/);
+  assert.match(prompt, /draft or prerelease as an unpublished existing record, stop `Blocked`/);
+  assert.match(prompt, /confirm local `HEAD` equals the approved release commit SHA and the local annotated tag `v<version>` resolves to that commit/);
+  assert.match(prompt, /Verify the remote branch and tag each resolve to the approved commit SHA/);
+  assert.match(prompt, /re-verify through the forge adapter that the remote tag still resolves to the approved release commit SHA/);
 });
 
 test('every command loads the shared capability composition contract', () => {
@@ -2120,13 +2134,28 @@ test('forge adapters define optional release actions with temporary-file bodies 
       assert.ok(commands.get(key), `adapters/forges/${name}.md has a non-empty ${key}`);
     }
   }
-  const github = forgeCommands(fs.readFileSync(path.join(repoRoot, 'adapters/forges/github.md'), 'utf8')).get('release-create');
+  const githubCommands = forgeCommands(fs.readFileSync(path.join(repoRoot, 'adapters/forges/github.md'), 'utf8'));
+  const githubView = githubCommands.get('release-view');
+  assert.match(githubView, /-R <owner>\/<repo>/);
+  assert.match(githubView, /confirmed not-found\/HTTP 404 response as the release being absent/);
+  assert.match(githubView, /lookup failures as unavailable/);
+  const github = githubCommands.get('release-create');
   assert.match(github, /temporary file outside the repository/);
   assert.match(github, /--notes-file/);
   assert.match(github, /never pass the body/);
-  const gitlab = forgeCommands(fs.readFileSync(path.join(repoRoot, 'adapters/forges/gitlab.md'), 'utf8')).get('release-create');
+  assert.match(github, /-R <owner>\/<repo>/);
+  assert.match(github, /approved origin host and <owner>\/<repo>/);
+  const gitlabCommands = forgeCommands(fs.readFileSync(path.join(repoRoot, 'adapters/forges/gitlab.md'), 'utf8'));
+  const gitlabView = gitlabCommands.get('release-view');
+  assert.match(gitlabView, /projects\/<project>\/releases\/<tag>/);
+  assert.match(gitlabView, /derive URL-encoded <project> from the approved origin remote/);
+  assert.doesNotMatch(gitlabView, /projects\/:fullpath/);
+  const gitlab = gitlabCommands.get('release-create');
   assert.match(gitlab, /temporary file outside the repository/);
   assert.match(gitlab, /--input/);
+  assert.match(gitlab, /projects\/<project>\/releases/);
+  assert.match(gitlab, /derive URL-encoded <project> from the approved origin remote/);
+  assert.doesNotMatch(gitlab, /projects\/:fullpath/);
   for (const name of ['bitbucket', 'azure-devops', 'generic']) {
     const create = forgeCommands(fs.readFileSync(path.join(repoRoot, 'adapters/forges', `${name}.md`), 'utf8')).get('release-create');
     assert.match(create, /Unsupported/);
