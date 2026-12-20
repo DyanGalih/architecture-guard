@@ -122,6 +122,16 @@ pull-request closure, commit, push, and memory actions remain separate,
 explicit-approval groups. Unsafe, ambiguous, failed, or unavailable evidence
 stays report-only.
 
+## Release Workflow
+
+Use `ag-release` to prepare and publish a version from committed changes.
+
+1. **Canonical version owner**: the repository's declared manifest is the single version authority (`package.json` `version` first, otherwise `composer.json`, `pyproject.toml`, `Cargo.toml`, `pom.xml`, `*.csproj`, `*.gemspec`, or `pubspec.yaml`). If no manifest declares a version, `ag-release` proposes a root `VERSION` file at Gate 1 for approval. Conflicting manifest versions stop with a recommended owner; docs, tags, and release notes are derived mirrors, never the baseline authority.
+2. **Baseline and classification**: the baseline is an ancestor tag `v<current>` or, when no such ancestor exists, the commit that introduced the current version in the canonical manifest. Committed changes after that baseline are classified as major (breaking marker), minor (`feat`), or patch/bug-fix (all other changes); an empty range is a no-op.
+3. **Documentation synchronization**: the preview lists exact tracked current-version edits, excludes lockfiles, build output, VCS metadata, and historical release-note sections, and reuses an existing top `## <target>` release-notes section or drafts one for approval. Historical notes are never rewritten.
+4. **Gate 1 (local)**: after approval, the skill applies the version edits, runs repository verification, stops as `Partial` on verification failure without committing or tagging, otherwise creates the approved local release commit (`chore(release): bump version to <version>`) and annotated tag `v<version>`. Dirty worktrees and conflicting tags stop as `Blocked`.
+5. **Gate 2 (publish)**: a separate explicit approval previews the branch, commit SHA, tag ref, release title `v<version>`, release-notes body, and forge access path. It is never auto-approved under autopilot. After approval, `ag-release` pushes approved refs without force and creates the host release through the forge adapter's `release-view`/`release-create` actions, reporting existing matching releases instead of overwriting them and stopping on conflicts. Forges without a release API receive exact manual release steps.
+
 ## End-to-End Delivery Lifecycles
 
 Choose the path that matches how much manual control you want over the delivery process. Both paths ensure your work is reviewed and validated before implementation begins.

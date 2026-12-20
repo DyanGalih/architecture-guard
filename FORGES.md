@@ -1,6 +1,6 @@
 # Architecture Guard Forges
 
-A **forge adapter** tells Architecture Guard's pull-request skills how to reach your code host: read a pull request, its diff, and its review threads; post a review; reply to and resolve threads; and read CI status. Forge adapters are independent of SDD adapters — any SDD tool can live on any code host.
+A **forge adapter** tells Architecture Guard's governed skills how to reach your code host for pull-request work and release publication: read a pull request, its diff, and its review threads; post a review; reply to and resolve threads; read CI status; and read or create hosted releases. Forge adapters are independent of SDD adapters — any SDD tool can live on any code host.
 
 ## How It Works
 
@@ -41,6 +41,10 @@ For each action, the skill uses a registered MCP server for the host when one is
 
 **Approve with comments** requires no blocking finding, no failing CI, a pull request authored by someone else, and a callable forge approval action. Coverage must be full or explicitly degraded to diff-only, never a partial batch review. Pending checks are allowed but named in the summary. Security Review must have run without blocking findings unless the change is not security-sensitive; an absent or empty sensitive-path list still requires a semantic check of authentication, authorization, sessions, credentials, and trust boundaries. The user must choose this action for the exact draft. **Post as is** posts comments only. The head is rechecked before posting; if any review comment fails to post, approval does not proceed. Missing checks or integrations are reported as unavailable, never as passing. See the [review workflow](docs/workflows.md#pull-request-review-workflow).
 
+## Release Skill
+
+- **`ag-release`** — computes the next semantic version from committed changes after the canonical manifest baseline, synchronizes every current-version documentation surface without rewriting historical release notes, creates an approved local release commit and annotated tag, and after a separate explicit Gate 2 approval pushes the tag and creates the hosted release through the forge adapter. It never force-pushes, moves tags, or overwrites existing releases; hosts without a release API receive manual release steps. See the [release workflow](docs/workflows.md#release-workflow).
+
 ## Forge Contract
 
 Each forge adapter must define a `## Command Map` table whose first column holds the keys below. When a host cannot perform an action, keep the key and state the fallback (for example, write Markdown for the user to post).
@@ -51,7 +55,7 @@ Each forge adapter must define a `## Command Map` table whose first column holds
 
 ### Optional Keys
 
-- Optional Command Map: `review-approve`, `pr-reviews`, `pr-comments`, `pr-comment`, `current-user`, `pr-list`, `pr-merge`, `pr-update-branch`
+- Optional Command Map: `review-approve`, `pr-reviews`, `pr-comments`, `pr-comment`, `current-user`, `pr-list`, `pr-merge`, `pr-update-branch`, `release-view`, `release-create`
 
 Built-in forges define every optional key. A custom forge may leave one out; skills then receive it as unsupported and do not offer that action, so `ag-review-pr` simply does not offer **Approve with comments**, and `ag-pr-feedback` asks you to paste review summaries and general comments and marks its feedback collection `Degraded`.
 
@@ -73,6 +77,8 @@ Built-in forges define every optional key. A custom forge may leave one out; ski
 | `pr-list` | Optional. The repository's open pull requests with author, draft state, and review decision where the host has one, used by `ag-pr-queue` to scan a repository; when it is unsupported, the skill asks for the list |
 | `pr-merge` | Optional. Merge the pull request into its recorded base, reading the base's protection state first; only a direct `ag-pr-feedback` run offers it, and the generic forge merges locally |
 | `pr-update-branch` | Optional. Update the pull request's head branch from its base on the host, used only when the user asks; when unsupported, the skill reports it and skips instead of rewriting history |
+| `release-view` | Optional. Read the hosted release metadata for a tag (title, body, draft/prerelease state, URL); when unsupported, report hosted release state unavailable and check tag existence with git |
+| `release-create` | Optional. Create the hosted release from the approved tag with title `v<version>` and the approved release-notes body; pass the body through a temporary file outside the repository; when unsupported, state manual fallback and never invent a host command |
 
 The test suite checks that every built-in forge defines these keys, that this list matches the installer's contract, and that skills only use declared keys.
 

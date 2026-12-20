@@ -1,6 +1,6 @@
 # GitLab Forge
 
-Use this forge for repositories hosted on GitLab.com or a self-hosted GitLab (pass `--forge gitlab` when auto-detection does not recognize the host). Placeholders: `<iid>` is the merge-request IID; `:fullpath` in `glab api` resolves to the current project. A `<... file>` is a temporary JSON file created outside the repository with `mktemp` and deleted after the call.
+Use this forge for repositories hosted on GitLab.com or a self-hosted GitLab (pass `--forge gitlab` when auto-detection does not recognize the host). Placeholders: `<iid>` is the merge-request IID; `:fullpath` in `glab api` resolves to the current project, but release actions derive their URL-encoded project path and host from the approved push remote instead. A `<... file>` is a temporary JSON file created outside the repository with `mktemp` and deleted after the call.
 
 ## Access
 
@@ -28,6 +28,8 @@ Use this forge for repositories hosted on GitLab.com or a self-hosted GitLab (pa
 | pr-list | MCP the merge-request list tool (state opened); CLI `glab api 'projects/:fullpath/merge_requests?state=opened&per_page=100' --paginate` (iid, title, author.username, draft, sha, created_at, web_url); read `approved` per merge request from `projects/:fullpath/merge_requests/<iid>/approvals` |
 | pr-merge | Read the base's protection first with `glab api projects/:fullpath/protected_branches` and match the base against each entry's name, including wildcard entries such as `release/*` (a base matching no entry counts as unprotected only when the read succeeded; a failed read means protected); read `merge_method` from `glab api projects/:fullpath` and show it at the gate (a rebase method is still a host-side merge, never a force-push); then MCP the merge tool with the approved head SHA as its expected source commit, or CLI `glab mr merge <iid> --yes --auto-merge=false --sha <approved head SHA>` with no bypass and no `--remove-source-branch`; re-read the checks, reviews, threads, and comments immediately before merging |
 | pr-update-branch | MCP a merge-request rebase tool when the server exposes one; CLI `glab api -X PUT projects/:fullpath/merge_requests/<iid>/rebase` (the host rebases the head onto its base and reports the result; no local rewrite and no force-push) |
+| release-view | MCP a release read tool targeting the approved push remote host and project path; CLI `glab api --hostname <approved push remote host> projects/<project>/releases/<tag>` (derive URL-encoded `<project>` from the approved push remote; do not use `:fullpath`; pin `--hostname` so `GLAB_REMOTE_ALIAS` cannot select another host; tag_name, name, description, released_at, _links.self; a missing release returns an error) |
+| release-create | MCP a release create tool targeting the approved push remote host and project path when it creates a release for an existing tag; CLI write the JSON body {"tag_name":"<tag>","name":"<title>","description":"<approved release body>"} to a temporary file outside the repository, then `glab api --hostname <approved push remote host> -X POST projects/<project>/releases --input <release file>` (derive URL-encoded `<project>` from the approved push remote; do not use `:fullpath`; pin `--hostname` so `GLAB_REMOTE_ALIAS` cannot select another host) and delete the file (never pass the release body inside a shell argument) |
 
 ## Notes
 
