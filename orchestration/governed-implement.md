@@ -240,6 +240,10 @@ IF architecture violations, actionable crash, OOM, or unbounded stream-to-RAM pe
 
 Run {adapter_command:verify} after implementation and reviews. When the caller stated the change has no specification delta, pass that statement to it, so it verifies against the change's `## Stories` section. Do not mark the workflow complete or ready to merge until verification passes with no unresolved blocking findings; if unavailable as a registered capability, execute the Architecture Guard verification workflow inline.
 
+### Step 7.5 — Continue into Governed Test
+
+When the change is `development` (change kind `feature`, `bug-fix`, `performance`, or `enhancement`) and no calling workflow or skill has already scheduled the `ag-governed-test` handoff (for example `ag-workflow` and `ag-governed-backlog` continue into the test lane after this skill), continue with the registered `ag-governed-test` capability in workflow-bound mode for the active change and owning repository. Use the approved `- **Depth**:` answer from discovery or the specification without asking the test-depth question again. Report the test lane's outcome, `Unmet` items, coverage findings, and any unmet evidence in the summary; do not run the test lane for `testing-only` tasks (already handled there) or for a non-behavioral change with a recorded `Skip` reason. When the calling workflow already owns the handoff, report that handoff in **Recommended Next Step** instead of running it twice.
+
 ### Step 8 — Proactive Durable Memory Preservation
 
 If the implementation review or security audit identified new architectural patterns, critical decisions, or repeatable lessons:
@@ -317,6 +321,7 @@ The command MUST return:
 - [e.g., Merge changes]
 - [e.g., Revise implementation to address Security Conflict]
 - [e.g., Run {adapter_command:architecture-apply}]
+- [e.g., Run `ag-governed-test` for the active development change when no calling workflow owns the handoff]
 - **Durable Memory Preservation**: (Proactively triggered) Review the proposed memory entries below.
 - **Verification Gate**: [Passed / Blocked / Unavailable fallback executed]
 ```

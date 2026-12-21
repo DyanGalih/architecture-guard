@@ -5838,6 +5838,8 @@ test('governed-test derives positive and named negative scenarios, confirms case
   assert.match(prompt, /one positive success scenario in Given\/When\/Then form/);
   assert.match(prompt, /negative scenario only for a failure path the input actually names/);
   assert.match(prompt, /Do not invent speculative edge cases/);
+  assert.match(prompt, /require at least one negative scenario for every named failure path or functional error class/);
+  assert.match(prompt, /when the input names none, ask the user to name the failure path or error class/);
   assert.match(prompt, /`feature` \(new feature\), `bug-fix` \(bug fix\), `performance` \(performance improvement\), or `enhancement` \(enhancement\)/);
   assert.match(prompt, /explicit in the input or confirmed by the user; never guess it from wording alone/);
   assert.match(prompt, /report `Skip` with the reason[\s\S]*?produce no scenarios and no scenario artifact/);
@@ -5960,10 +5962,11 @@ test('senior functional test cases define the case record, dual-mode rendition, 
 
   const discover = orchestrationPrompt('governed-discover.md');
   assert.match(discover, /Ask the test-depth question once during discovery/);
-  assert.match(discover, /functional manual and automated \(recommended\), automated only, or skipped with a reason/);
+  assert.match(discover, /functional manual and automated is the default for `development` and `testing-only` work, automated only is allowed, and skipping is allowed only for the non-behavioral skip path or an explicit user choice with a recorded reason/);
   assert.match(discover, /record the answer as `- \*\*Depth\*\*:` under `## Test Scenarios`/);
   assert.match(discover, /Do not ask the test-depth question again later/);
-  assert.match(discover, /negative scenarios only for failure paths the discussion named or named functional error classes \(validation, conflict, not-found, state or business-rule error, failure handling\)/);
+  assert.match(discover, /one positive\/normal scenario per testable behavior and, for every `development` change of kind `feature`, `bug-fix`, `performance`, or `enhancement`, at least one negative scenario for each named failure path or functional error class/);
+  assert.match(discover, /ask the user for missing failure paths instead of silently omitting them, and add no speculative negative scenario when none is named/);
   assert.match(discover, /Never propose authorization-denial, access-control, abuse, exploit, fuzzing, or scanner cases/);
   assert.match(discover, /senior functional case record fields by name/);
   assert.match(discover, /level \(`ui`, `api`, `lower-level \(<owning test>\)`\)/);
@@ -6009,6 +6012,9 @@ test('discovery detects development versus testing-only tasks and routes each co
   const discover = orchestrationPrompt('governed-discover.md');
   assert.match(discover, /### Step 1\.5 — Task Type Detection/);
   assert.match(discover, /Classify the target task as `development` or `testing-only`/);
+  assert.match(discover, /record its \*\*Change kind\*\* as `feature` \(new feature\), `bug-fix` \(bug fix\), `performance` \(performance improvement\), `enhancement` \(enhancement\), `refactor` \(behavior-preserving refactor\), or `docs-chore`/);
+  assert.match(discover, /includes functional test coverage by default/);
+  assert.match(discover, /Non-behavioral skip path/);
   assert.match(discover, /behavior the user wants tested already exists in the codebase/);
   assert.match(discover, /verify read-only by direct file inspection or existing implementation evidence/);
   assert.match(discover, /ask one question with your recommended classification and why; never guess/);
@@ -6020,6 +6026,13 @@ test('discovery detects development versus testing-only tasks and routes each co
   assert.match(discover, /positive and negative Playwright tests plus an opt-in narrated Playwright demo recording/);
   assert.match(discover, /detailed step description and expected outcome/);
   assert.match(discover, /Task type explicit\*\*: Detect and record `development` versus `testing-only` read-only/);
+  assert.match(discover, /For solo developers: run `ag-governed-delivery`, then `ag-governed-implement`; for `development` work, `ag-governed-implement` continues into `ag-governed-test` after implementation and verification/);
+
+  const implement = orchestrationPrompt('governed-implement.md');
+  assert.match(implement, /### Step 7\.5 — Continue into Governed Test/);
+  assert.match(implement, /no calling workflow or skill has already scheduled the `ag-governed-test` handoff/);
+  assert.match(implement, /continue with the registered `ag-governed-test` capability in workflow-bound mode/);
+  assert.match(implement, /do not run the test lane for `testing-only` tasks[\s\S]*?non-behavioral change with a recorded `Skip` reason/);
 
   const workflow = orchestrationPrompt('workflow.md');
   assert.match(workflow, /Task Type` is `testing-only`[\s\S]*?do not run specification, planning, tasks, or implementation[\s\S]*?run the registered `ag-governed-test` capability/);
