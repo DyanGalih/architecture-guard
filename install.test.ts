@@ -5836,6 +5836,8 @@ test('governed-test derives positive and named negative scenarios, confirms case
   assert.ok(require('./cli/install').COMMANDS.includes('governed-test'));
   assert.match(prompt, /\{adapter_path:test-scenarios\}/);
   assert.match(prompt, /one positive success scenario in Given\/When\/Then form/);
+  assert.match(prompt, /In development and workflow-bound modes, read the active `\{adapter_path:spec\}` first, falling back to the Discovery Summary Draft's `## Test Scenarios`, `## Story Set`, and acceptance criteria when no specification delta exists/);
+  assert.match(prompt, /present the proposed scenarios, case types, source criteria, environment, level, and any `Skip` decision to the user for confirmation before writing/);
   assert.match(prompt, /negative scenario only for a failure path the input actually names/);
   assert.match(prompt, /Do not invent speculative edge cases/);
   assert.match(prompt, /require at least one negative scenario for every named failure path or functional error class/);
@@ -6035,8 +6037,10 @@ test('discovery detects development versus testing-only tasks and routes each co
 
   const implement = orchestrationPrompt('governed-implement.md');
   const step75 = implement.slice(implement.indexOf('### Step 7.5'), implement.indexOf('### Step 8'));
-  assert.match(step75, /has approved functional test scenarios with no recorded `Skip`/);
-  assert.match(step75, /including a `refactor` that explicitly requires observable-behavior tests/);
+  assert.match(step75, /When the change is `development`, has no recorded `Skip`/);
+  assert.match(step75, /When approved functional test scenarios already exist \(including a `refactor` that explicitly requires observable-behavior tests\)/);
+  assert.match(step75, /When they do not exist, still dispatch `ag-governed-test` so it loads the specification and derives and confirms the scenarios/);
+  assert.match(step75, /if the scenarios cannot be derived or confirmed, stop with an explicit missing-scenarios result instead of silently omitting the handoff/);
   assert.match(step75, /no calling workflow or skill has already scheduled the `ag-governed-test` handoff/);
   assert.match(step75, /continue with the registered `ag-governed-test` capability in workflow-bound mode/);
   assert.match(step75, /do not run the test lane for `testing-only` tasks[\s\S]*?change with a recorded `Skip` reason/);
