@@ -6707,3 +6707,145 @@ test('S4 governance page lists new delivery skills and 13 presets', () => {
   assert.match(html, /Governed Release[\s\S]{0,200}ag-release/);
   assert.match(html, /Test Lane &amp; Housekeeping[\s\S]{0,200}ag-governed-test[\s\S]{0,200}ag-housekeeping/);
 });
+
+test('functional audit entry presents plain-language goals and requires no mode arguments', () => {
+  assert.ok(require('./cli/install').COMMANDS.includes('functional-audit'));
+  const prompt = orchestrationPrompt('functional-audit.md');
+  for (const required of [
+    /resolve template agent_execution/,
+    /resolve template capability_composition/,
+    /resolve template ponytail_core/,
+    /## Capability Composition/,
+    /## Standalone Resource Resolution/,
+    /installed sibling skill or command file directly/,
+  ]) assert.match(prompt, required);
+  assert.match(prompt, /read-only assessment of repository structure/);
+  assert.match(prompt, /Present user goals in plain language/);
+  assert.match(prompt, /require no technical mode arguments/);
+  assert.match(prompt, /accept a natural-language goal/);
+  assert.match(prompt, /ask only unresolved questions with a recommendation and why/);
+  assert.match(prompt, /Do not write, install, or execute anything during this step/);
+  assert.match(prompt, /quick health check, standard functional review, or comprehensive investigation/);
+  assert.match(prompt, /safe local, ephemeral, or approved project-owned test targets/);
+  assert.match(prompt, /refuse production and offer a safe alternative/);
+  assert.match(prompt, /Apply the `ui_governance` discovery checklist only when the audited application includes a rendered UI/);
+  assert.match(prompt, /accept a natural-language objective/);
+});
+
+test('functional audit stops when a mandatory resource is unavailable', () => {
+  const prompt = orchestrationPrompt('functional-audit.md');
+  assert.match(prompt, /stop and report the exact missing runtime dependency/);
+  assert.match(prompt, /Do not fabricate analysis or partially run the audit/);
+  assert.match(prompt, /Do not write files, install packages, or execute tests before approval/);
+});
+
+test('functional audit discovers functionality and keeps authoritative cases and delegation', () => {
+  const prompt = orchestrationPrompt('functional-audit.md');
+  assert.match(prompt, /Discover functionality from source code, documentation, route definitions, public APIs, interfaces, existing tests, and specifications without requiring an active change/);
+  assert.match(prompt, /Runtime application inspection may supplement static discovery only when explicitly authorized/);
+  assert.match(prompt, /\.architecture-guard\/functional\/inventory\.md/);
+  assert.match(prompt, /documented, implementation-discovered, runtime-observed, inferred, unclear, uninspectable, or excluded/);
+  assert.match(prompt, /Report functionality that could not be inspected/);
+  assert.match(prompt, /Observed behavior is never automatically approved expected behavior/);
+  assert.match(prompt, /delegate clarification to `ag-governed-discover`/);
+  assert.match(prompt, /positive scenarios for every testable behavior/);
+  assert.match(prompt, /negative scenarios only for failure paths the input or authoritative rules name/);
+  assert.match(prompt, /pair each negative with a positive-neighbour scenario/);
+  assert.match(prompt, /Propose `feature`, `bug-fix`, `performance`, or `enhancement` for each scenario and obtain user confirmation/);
+  assert.match(prompt, /Out of scope — security testing \(see security-review\)/);
+  assert.match(prompt, /\.architecture-guard\/functional\/cases\.md/);
+  assert.match(prompt, /`id`, `title`, `flow`, source criterion, preconditions, test data, numbered steps each with an expected result, postconditions\/cleanup, tags, automation status/);
+  assert.match(prompt, /update it in place on rerun, preserve IDs and existing manual steps/);
+  assert.match(prompt, /never store execution results in the reusable record/);
+  assert.match(prompt, /When a Discovery Summary Draft supplies `- \*\*Depth\*\*:`, reuse it/);
+  assert.match(prompt, /ask the test-depth question once per audit; do not ask it again unless the approved scope changes materially/);
+  assert.match(prompt, /explicit application-scope artifact paths/);
+  assert.match(prompt, /\.architecture-guard\/functional\/test-plan\.md/);
+  assert.match(prompt, /\.architecture-guard\/functional\/test-tasks\.md/);
+  assert.match(prompt, /\.architecture-guard\/functional\/test-guide\.md/);
+  assert.match(prompt, /Never introduce a second Playwright runner, recorder, helper, overlay implementation, test framework, or test-review engine/);
+  assert.match(prompt, /MUST NOT create or require one, nor create or require a product specification, product plan, or product tasks/);
+});
+
+test('functional audit reports separate coverage dimensions without a combined score', () => {
+  const prompt = orchestrationPrompt('functional-audit.md');
+  assert.match(prompt, /\.architecture-guard\/functional\/coverage\.md/);
+  for (const dimension of ['route', 'API', 'business-rule', 'scenario', 'case', 'manual-guide availability', 'Playwright implementation', 'Playwright execution', 'Playwright passing', 'regression', 'unsupported automation', 'project-native code coverage']) {
+    assert.ok(prompt.includes(dimension), `coverage dimension missing: ${dimension}`);
+  }
+  assert.match(prompt, /state its scope, denominator, exclusions, evidence source, and known limitations/);
+  assert.match(prompt, /Never combine them into one quality percentage/);
+  assert.match(prompt, /Keep `lower-level \(<owning test>\)` cases visible while excluding them from Playwright coverage denominators/);
+  assert.match(prompt, /exclude security-specific scenarios from functional coverage/);
+  assert.match(prompt, /distinguish stale or historical execution evidence from current verification/);
+});
+
+test('functional audit investigates failures, hands off defects, reports, and persists the baseline', () => {
+  const prompt = orchestrationPrompt('functional-audit.md');
+  for (const classification of ['application defect', 'test defect', 'outdated test', 'environment or infrastructure failure', 'test data failure', 'external dependency failure', 'missing implementation', 'requirement or business-rule ambiguity', 'unresolved']) {
+    assert.ok(prompt.includes(classification), `failure class missing: ${classification}`);
+  }
+  assert.match(prompt, /Fix only confirmed test implementation defects within approved test-code scope/);
+  assert.match(prompt, /Never weaken assertions, remove meaningful verification, add unjustified retries, skip failing tests to obtain a pass/);
+  assert.match(prompt, /proposed `backlog_item` bug items/);
+  assert.match(prompt, /Do not modify application feature code to make a test pass/);
+  assert.match(prompt, /\.architecture-guard\/functional\/reports\/<YYYY-MM-DD>\.md/);
+  assert.match(prompt, /plain-language executive summary, scope and exclusions, separate coverage measurements, inventory summary, defects, open behavior questions with recommendations, verified revision and environment, evidence references, and prioritized next actions/);
+  assert.match(prompt, /MUST NOT claim the application is defect-free or security-verified/);
+  assert.match(prompt, /Update the persistent functional baseline in `\.architecture-guard\/functional\/`/);
+  assert.match(prompt, /revision-specific execution evidence separable/);
+  assert.match(prompt, /never treat missing or stale evidence as verification/);
+});
+
+test('functional audit stays independent of optional Security Review', () => {
+  const prompt = orchestrationPrompt('functional-audit.md');
+  assert.match(prompt, /Never require `security-review` or `sr-\*` to be installed, configured, available, or executed/);
+  assert.match(prompt, /never automatically invoke `sr-\*` from the functional audit/);
+  assert.match(prompt, /MUST NOT block audit completion or change functional coverage measurements/);
+  assert.match(prompt, /report them separately and do not reinterpret, downgrade, change audit completion status, or alter functional coverage/);
+  assert.match(prompt, /Existing mandatory security gates outside the functional audit remain unchanged/);
+});
+
+test('functional audit refuses unsafe or unavailable test targets', () => {
+  const prompt = orchestrationPrompt('functional-audit.md');
+  assert.match(prompt, /Execute only through the approved test lane against the approved safe local or project-owned test\/staging target/);
+  assert.match(prompt, /A missing or mismatched revision or unavailable target is `Unmet`, never a pass/);
+  assert.match(prompt, /connection failure is an environment problem/);
+  assert.match(prompt, /refuse production and offer a safe alternative/);
+});
+
+test('explicit scope paths bypass change scope without creating change artifacts', () => {
+  const governedTest = orchestrationPrompt('governed-test.md');
+  assert.match(governedTest, /## Explicit Application-Scope Mode/);
+  assert.match(governedTest, /use those caller-supplied paths directly in place of/);
+  assert.match(governedTest, /Do not run \{adapter_command:change-scope\}, create a change, or create or require a change specification, product plan, or product tasks/);
+  assert.match(governedTest, /Explicit-scope mode is opt-in and applies only when every explicit path and the owning repository are supplied/);
+  assert.match(governedTest, /scenario-first, case-type confirmation, red-first, revision-binding, regression and tier, safe-target and per-run remote-write approval, test-code-only, internal review, and conditional report rules apply unchanged/);
+  assert.match(governedTest, /persist.*explicit test-tasks artifact/i);
+});
+
+test('explicit test-scenarios path renders manual guides without a change', () => {
+  const guide = orchestrationPrompt('test-guide.md');
+  assert.match(guide, /## Explicit Application-Scope Mode/);
+  assert.match(guide, /render the manual rendition from that case artifact/);
+  assert.match(guide, /read the confirmed case records from the caller-supplied explicit case artifact path instead of/);
+  assert.match(guide, /Do not run \{adapter_command:change-scope\}/);
+  assert.match(guide, /write it to the caller-supplied checklist destination instead/);
+  assert.match(guide, /report that there is nothing to render and write no checklist/);
+});
+
+test('explicit scope mode does not alter change-scoped flow', () => {
+  const governedTest = orchestrationPrompt('governed-test.md');
+  assert.match(governedTest, /without them, the existing change-scoped default stays unchanged, including adapter token resolution/);
+  for (const adapter of ['openspec', 'spec-kit', 'generic']) {
+    const rendered = materialized('governed-test.md', adapter);
+    assert.doesNotMatch(rendered, /\{adapter_(?:path|command):[^}]+\}/, `${adapter} governed-test must resolve every adapter token`);
+    assert.match(rendered, /change-scope/, `${adapter} governed-test keeps change-scoped resolution`);
+  }
+  const guide = orchestrationPrompt('test-guide.md');
+  assert.match(guide, /explicit application-scope mode, write it to the caller-supplied checklist destination instead/);
+  for (const adapter of ['openspec', 'spec-kit', 'generic']) {
+    const rendered = materialized('test-guide.md', adapter);
+    assert.doesNotMatch(rendered, /\{adapter_(?:path|command):[^}]+\}/, `${adapter} test-guide must resolve every adapter token`);
+  }
+});

@@ -131,6 +131,7 @@ const COMMANDS = [
   'e2e-testing',
   'governed-test',
   'test-guide',
+  'functional-audit',
   'audit',
   'apply',
   'workflow',

@@ -22,6 +22,10 @@ The selected adapter's bindings for this command are:
 
 Before any SDD artifact lookup or command, establish the active change scope with {adapter_command:change-scope}, unless the user or a calling skill gave explicit artifact paths, or discovery routed a `testing-only` task with its Discovery Summary Draft. If no unambiguous scope can be resolved, stop and ask the user rather than continuing without one. In testing-only mode, when no active change exists, do not create one during scope resolution: include creating a no-specification-delta change with {adapter_command:create-change} — including the accepted draft/request criteria and retained provenance baseline in its `## Stories` owner — in the Step 4 Write Approval Gate preview, and create it only after that approval, applying whatever that command defines for such a change so validation does not reject it.
 
+## Explicit Application-Scope Mode
+
+When a calling skill (for example `ag-functional-audit`) supplies explicit application-scope artifact paths — a case/scenario artifact, test plan, test tasks, baseline inventory, and the owning repository — with no active change, use those caller-supplied paths directly in place of `{adapter_path:test-scenarios}`, `{adapter_path:test-plan}`, `{adapter_path:test-tasks}`, `{adapter_path:plan}`, and `{adapter_path:tasks}`. Do not run {adapter_command:change-scope}, create a change, or create or require a change specification, product plan, or product tasks for that scope. Explicit-scope mode is opt-in and applies only when every explicit path and the owning repository are supplied; without them, the existing change-scoped default stays unchanged, including adapter token resolution. All scenario-first, case-type confirmation, red-first, revision-binding, regression and tier, safe-target and per-run remote-write approval, test-code-only, internal review, and conditional report rules apply unchanged. Persist `test-report.md` beside the caller-supplied explicit test-tasks artifact when its conditions hold.
+
 ## Standalone Resource Resolution
 
 Architecture Guard engine resources are standalone package resources. Never search an SDD-tool directory, an extension directory, or a source checkout for them. An adapter path under `.architecture-guard` is an editable local override location, not proof that the resource was copied.
@@ -99,7 +103,7 @@ Use the host command's native argument text as an optional change name, artifact
 ## Step 1 — Load Inputs
 
 1. Select the input source by mode. In testing-only mode, read the Discovery Summary Draft's `## Test Scenarios` and `## Story Set` acceptance criteria first (or the direct request's acceptance criteria when no draft exists), treating any active `{adapter_path:spec}` only as context. In development and workflow-bound modes, read the active `{adapter_path:spec}` first, falling back to the Discovery Summary Draft's `## Test Scenarios`, `## Story Set`, and acceptance criteria when no specification delta exists. If neither is available, ask the user for the acceptance criteria; never invent criteria. Extract every requirement or acceptance criterion with its identifier; when there is no identifier, number them `AC1`, `AC2`, … in document order and say so.
-2. Read `{adapter_path:test-scenarios}`, `{adapter_path:test-plan}`, and `{adapter_path:test-tasks}` when they already exist, plus `{adapter_path:plan}` and `{adapter_path:tasks}` when present, to avoid duplicating scenarios and to find existing plan, task, and evidence obligations.
+2. Read `{adapter_path:test-scenarios}`, `{adapter_path:test-plan}`, and `{adapter_path:test-tasks}` when they already exist, plus `{adapter_path:plan}` and `{adapter_path:tasks}` when present, to avoid duplicating scenarios and to find existing plan, task, and evidence obligations. In explicit application-scope mode, read the caller-supplied case/scenario, test plan, test tasks, baseline inventory, and owning repository paths instead of the adapter-resolved change paths; never require a change-scope lookup for that scope.
 3. Read every declared or present constitution, architecture, security, and layout Markdown file resolved from the selected configuration, including its testing rules.
 4. Run `architecture-guard validate-setup <workspace>` (the directory holding `.architecture-guard/`, even when invoked inside an application repository) and read its `E2E location:` and `E2E evidence:` lines. Never invent an `e2e.path` or `e2e.evidence` location.
 5. Inspect existing test tooling and the base ref read-only; do not install anything or write files before the Write Approval Gate.
@@ -145,7 +149,7 @@ Before any write, preview the exact branch, owning repository, and target artifa
 
 Require an approved change-level test plan before creating or updating any Playwright test code. If no approved test plan exists, stop before writing test files and request test plan approval.
 
-After the Write Approval Gate approves `{adapter_path:test-plan}`, write or update it with:
+After the Write Approval Gate approves `{adapter_path:test-plan}` (or the caller-supplied explicit test-plan path in explicit application-scope mode), write or update it with:
 
 - **Playwright scope**: `UI`, `API`, `both`, or `Skip` with the reason; map every confirmed scenario to the scope it exercises.
 - **Per-case level**: map every case to `ui`, `api`, or `lower-level (<owning test>)`; a lower-level case names its owning test and is not duplicated as a Playwright test.
@@ -163,7 +167,7 @@ When Playwright scope is `Skip`, record the reason and required lower-level cove
 
 ## Step 6 — Test Tasks
 
-After the Write Approval Gate approves `{adapter_path:test-tasks}` (or the same preview when plan and tasks are approved together), derive the test task list from the confirmed scenarios and approved test plan before writing test code.
+After the Write Approval Gate approves `{adapter_path:test-tasks}` (or the caller-supplied explicit test-tasks path in explicit application-scope mode, or the same preview when plan and tasks are approved together), derive the test task list from the confirmed scenarios and approved test plan before writing test code.
 
 - **At least one task per scenario**: every confirmed positive/normal and negative scenario has one or more tasks, each citing its **scenario ID**, **source criterion**, **target file**, and **runnable check**; when Playwright scope is `Skip`, use the required lower-level coverage target and check instead of a Playwright file. A `lower-level (<owning test>)` case cites its owning test and keeps its manual steps; it does not get a duplicate Playwright task.
 - **Shared setup tasks**: shared fixtures, test data setup and cleanup, run-scoped data markers on remote, authentication state per environment, and external substitutes.
@@ -260,7 +264,7 @@ Fix in-scope findings in test artifacts, test code, fixtures, or the demo scene 
 
 Confirm the coverage join before reporting: record approved non-behavioral `Skip` and `security-review`-owned criteria as `Not applicable — <reason>` instead of requiring a case, and confirm every in-scope functional acceptance criterion maps to at least one case and every case maps to a passing automated run or a recorded manual result. Report any other missing link, unrun required suite, or unexplained `Skip` as an `unsafe gap` finding; never return a clean-pass verdict while one remains.
 
-Persist `test-report.md` beside the test tasks **only** when a remote or manual run produced evidence, the change is stakeholder-facing, or the user asks. Otherwise return the in-conversation summary only. A persisted report requires write approval and must state per-target revision, per-case results, the coverage table, `Unmet` items, approved `Skip`, defects, an exit-criteria verdict (`Passed` / `Passed with risks` / `Unmet`), and residual risk. It must reference the test tasks, Playwright/CI report, and `ag-test-guide` results instead of duplicating them.
+Persist `test-report.md` beside the test tasks **only** when a remote or manual run produced evidence, the change is stakeholder-facing, or the user asks. Otherwise return the in-conversation summary only. A persisted report requires write approval and must state per-target revision, per-case results, the coverage table, `Unmet` items, approved `Skip`, defects, an exit-criteria verdict (`Passed` / `Passed with risks` / `Unmet`), and residual risk. It must reference the test tasks, Playwright/CI report, and `ag-test-guide` results instead of duplicating them. In explicit application-scope mode, persist it beside the caller-supplied explicit test-tasks artifact.
 
 Return a `Governed Test Summary`:
 
