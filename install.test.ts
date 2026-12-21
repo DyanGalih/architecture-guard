@@ -6046,6 +6046,7 @@ test('discovery detects development versus testing-only tasks and routes each co
   assert.match(step75, /do not run the test lane for `testing-only` tasks[\s\S]*?change with a recorded `Skip` reason/);
   assert.match(step75, /After the test lane writes test code, fixtures, or artifacts, rerun the mandatory verification gate from Step 7 before reporting completion/);
   assert.match(step75, /Set `## Implementation Status` to `Ready to merge` only when the test lane reports no failed case, no `unsafe gap` coverage finding, no `Unmet` required evidence, and a `Passed` or `Passed with risks` verdict/);
+  assert.match(step75, /when the test lane does not run because the change has a recorded `Skip` reason, preserve that reason and base `Ready to merge` on the mandatory Step 7 implementation verification result/);
   assert.match(implement, /\[Ready to merge \/ Needs test fix \/ Needs security fix \/ Needs architecture refactor \/ Needs constitution update\]/);
   assert.match(step75, /When the calling workflow already owns the handoff, report that handoff in \*\*Recommended Next Step\*\* instead of running it twice/);
 
