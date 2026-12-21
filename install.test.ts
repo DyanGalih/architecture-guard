@@ -5836,8 +5836,14 @@ test('governed-test derives positive and named negative scenarios, confirms case
   assert.ok(require('./cli/install').COMMANDS.includes('governed-test'));
   assert.match(prompt, /\{adapter_path:test-scenarios\}/);
   assert.match(prompt, /one positive success scenario in Given\/When\/Then form/);
+  assert.match(prompt, /In development and workflow-bound modes, read the active `\{adapter_path:spec\}` first, falling back to the Discovery Summary Draft's `## Test Scenarios`, `## Story Set`, and acceptance criteria when no specification delta exists/);
+  assert.match(prompt, /present the proposed scenarios, case types, source criteria, environment, level, and any `Skip` decision to the user for confirmation before writing/);
   assert.match(prompt, /negative scenario only for a failure path the input actually names/);
   assert.match(prompt, /Do not invent speculative edge cases/);
+  assert.match(prompt, /require at least one negative scenario for every named failure path or functional error class/);
+  assert.match(prompt, /when no failure path or error class is named for a behavior, ask the user to name one for that behavior/);
+  assert.match(prompt, /even when another behavior names one/);
+  assert.match(prompt, /When the user explicitly chooses to skip after a contradiction with observable behavior is escalated to the user \(at the specification gate when one runs\) and the reason is recorded, record or preserve the approved behavioral `Skip` and its reason in `\{adapter_path:test-scenarios\}` and write no scenarios/);
   assert.match(prompt, /`feature` \(new feature\), `bug-fix` \(bug fix\), `performance` \(performance improvement\), or `enhancement` \(enhancement\)/);
   assert.match(prompt, /explicit in the input or confirmed by the user; never guess it from wording alone/);
   assert.match(prompt, /report `Skip` with the reason[\s\S]*?produce no scenarios and no scenario artifact/);
@@ -5947,7 +5953,7 @@ test('senior functional test cases define the case record, dual-mode rendition, 
   assert.match(prompt, /Suite tiers and profiles[\s\S]*?`smoke`[\s\S]*?`regression`[\s\S]*?`ci` runs at least `smoke` plus cases touching changed areas/);
   assert.match(prompt, /For `performance`, record a before-and-after measurement per `evidence_first`[\s\S]*?video is optional illustration only/);
   assert.match(prompt, /apply `ui_governance` alongside Playwright authoring/);
-  assert.match(prompt, /record approved non-behavioral `Skip` and `security-review`-owned criteria as `Not applicable — <reason>`/);
+  assert.match(prompt, /record an approved `Skip` \(non-behavioral, or behavioral after escalation and explicit user approval with a recorded reason\) and `security-review`-owned criteria as `Not applicable — <reason>`/);
   assert.match(prompt, /confirm every in-scope functional acceptance criterion maps to at least one case and every case maps to a passing automated run or a recorded manual result/);
   assert.match(prompt, /unsafe gap/);
   assert.match(prompt, /prevents? a clean-pass verdict/);
@@ -5960,10 +5966,13 @@ test('senior functional test cases define the case record, dual-mode rendition, 
 
   const discover = orchestrationPrompt('governed-discover.md');
   assert.match(discover, /Ask the test-depth question once during discovery/);
-  assert.match(discover, /functional manual and automated \(recommended\), automated only, or skipped with a reason/);
+  assert.match(discover, /functional manual and automated is the default for `development` and `testing-only` work, automated only is allowed, and skipping is allowed only for the non-behavioral skip path or an explicit user choice with a recorded reason/);
   assert.match(discover, /record the answer as `- \*\*Depth\*\*:` under `## Test Scenarios`/);
   assert.match(discover, /Do not ask the test-depth question again later/);
-  assert.match(discover, /negative scenarios only for failure paths the discussion named or named functional error classes \(validation, conflict, not-found, state or business-rule error, failure handling\)/);
+  assert.match(discover, /one positive\/normal scenario per testable behavior and, for every `development` change of kind `feature`, `bug-fix`, `performance`, or `enhancement`, at least one negative scenario for each named failure path or functional error class/);
+  assert.match(discover, /ask the user for missing failure paths instead of silently omitting them, and add no speculative negative scenario when none is named/);
+  assert.match(discover, /For every `development` change, ask which named failure paths or functional error classes \(validation, conflict, not-found, state or business-rule error, failure handling\) each testable behavior must handle/);
+  assert.match(discover, /record "none identified" with the reason when none is named/);
   assert.match(discover, /Never propose authorization-denial, access-control, abuse, exploit, fuzzing, or scanner cases/);
   assert.match(discover, /senior functional case record fields by name/);
   assert.match(discover, /level \(`ui`, `api`, `lower-level \(<owning test>\)`\)/);
@@ -5972,11 +5981,12 @@ test('senior functional test cases define the case record, dual-mode rendition, 
   const spec = orchestrationPrompt('governed-spec.md');
   assert.match(spec, /carry that answer into the change and into `\{adapter_path:test-scenarios\}` so the test lane uses it without asking the test-depth question again/);
   assert.match(spec, /discovery `Skip` that the specification's observable behavior contradicts MUST be escalated to the user at the specification Write Approval Gate with a recommendation instead of silently persisting the Skip; always stop autopilot at that gate for this decision/);
+  assert.match(spec, /When the user explicitly confirms the Skip after that escalation and records the reason, record the approved behavioral `Skip` and reason in the change and `\{adapter_path:test-scenarios\}` instead of writing scenarios/);
   assert.match(spec, /update `\{adapter_path:test-scenarios\}` in place and preserve case IDs, depth, environment, level, and manual steps; never regenerate it from scratch/);
 
   const workflow = orchestrationPrompt('workflow.md');
   assert.match(workflow, /approved `- \*\*Depth\*\*:` answer from discovery or the specification without asking the test-depth question again/);
-  assert.match(workflow, /confirm the coverage join \(`AC -> case -> run result`\), recording approved non-behavioral `Skip` and `security-review`-owned criteria as `Not applicable — <reason>` and classifying any other missing link for an in-scope functional criterion, unrun required suite, or unexplained `Skip` as an `unsafe gap` finding that stops autopilot/);
+  assert.match(workflow, /confirm the coverage join \(`AC -> case -> run result`\), recording an approved `Skip` \(non-behavioral, or behavioral after escalation and explicit user approval with a recorded reason\) and `security-review`-owned criteria as `Not applicable — <reason>` and classifying any other missing link for an in-scope functional criterion, unrun required suite, or unexplained `Skip` as an `unsafe gap` finding that stops autopilot/);
   assert.match(workflow, /Persist `test-report\.md` beside the test tasks only when the lane's conditions require it/);
   assert.match(workflow, /coverage confirmation \(`AC -> case -> run result`\), the persisted test report path when written, `Unmet` items/);
   assert.match(workflow, /local demo recording, worktree cleanup, tracker writes, and `unsafe gap` coverage findings always stop for explicit human approval/);
@@ -5993,7 +6003,7 @@ test('senior functional test cases define the case record, dual-mode rendition, 
   assert.match(autopilot, /`ag-governed-test`\*\*: Routine intermediate test-plan and test-tasks write gates/);
   assert.match(autopilot, /Test-lane Coverage Gaps and Protected Actions/);
   assert.match(autopilot, /in-scope functional acceptance criterion with no case, a case with no passing automated run or recorded manual result, or an unexplained `Skip`/);
-  assert.match(autopilot, /approved non-behavioral `Skip` or a criterion delegated to `security-review` is recorded `Not applicable — <reason>` and is not a gap/);
+  assert.match(autopilot, /approved `Skip` \(non-behavioral, or behavioral after escalation and explicit user approval with a recorded reason\) or a criterion delegated to `security-review` is recorded `Not applicable — <reason>` and is not a gap/);
   assert.match(autopilot, /Contradicted Discovery Test-Depth Skip[\s\S]*?Always stop when the specification's observable behavior contradicts a discovery test-depth `Skip`/);
   assert.match(autopilot, /Local demo recording, worktree cleanup, and tracker writes always stop for explicit human approval/);
 
@@ -6009,6 +6019,9 @@ test('discovery detects development versus testing-only tasks and routes each co
   const discover = orchestrationPrompt('governed-discover.md');
   assert.match(discover, /### Step 1\.5 — Task Type Detection/);
   assert.match(discover, /Classify the target task as `development` or `testing-only`/);
+  assert.match(discover, /record its \*\*Change kind\*\* as `feature` \(new feature\), `bug-fix` \(bug fix\), `performance` \(performance improvement\), `enhancement` \(enhancement\), `refactor` \(behavior-preserving refactor\), or `docs-chore`/);
+  assert.match(discover, /includes functional test coverage by default/);
+  assert.match(discover, /Non-behavioral skip path/);
   assert.match(discover, /behavior the user wants tested already exists in the codebase/);
   assert.match(discover, /verify read-only by direct file inspection or existing implementation evidence/);
   assert.match(discover, /ask one question with your recommended classification and why; never guess/);
@@ -6020,6 +6033,21 @@ test('discovery detects development versus testing-only tasks and routes each co
   assert.match(discover, /positive and negative Playwright tests plus an opt-in narrated Playwright demo recording/);
   assert.match(discover, /detailed step description and expected outcome/);
   assert.match(discover, /Task type explicit\*\*: Detect and record `development` versus `testing-only` read-only/);
+  assert.match(discover, /For solo developers: run `ag-governed-delivery`, then `ag-governed-implement`; for `development` work, `ag-governed-implement` continues into `ag-governed-test` after implementation and verification/);
+
+  const implement = orchestrationPrompt('governed-implement.md');
+  const step75 = implement.slice(implement.indexOf('### Step 7.5'), implement.indexOf('### Step 8'));
+  assert.match(step75, /When the change is `development`, has no recorded `Skip`/);
+  assert.match(step75, /When approved functional test scenarios already exist \(including a `refactor` that explicitly requires observable-behavior tests\)/);
+  assert.match(step75, /When they do not exist, still dispatch `ag-governed-test` so it loads the specification and derives and confirms the scenarios/);
+  assert.match(step75, /if the scenarios cannot be derived or confirmed, stop with an explicit missing-scenarios result instead of silently omitting the handoff/);
+  assert.match(step75, /no calling workflow or skill has already scheduled the `ag-governed-test` handoff/);
+  assert.match(step75, /continue with the registered `ag-governed-test` capability in workflow-bound mode/);
+  assert.match(step75, /do not run the test lane for `testing-only` tasks[\s\S]*?change with a recorded `Skip` reason/);
+  assert.match(step75, /After the test lane writes test code, fixtures, or artifacts, rerun the mandatory verification gate from Step 7 before reporting completion/);
+  assert.match(step75, /Set `## Implementation Status` to `Ready to merge` only when the test lane reports no failed case, no `unsafe gap` coverage finding, no `Unmet` required evidence, and a `Passed` or `Passed with risks` verdict/);
+  assert.match(implement, /\[Ready to merge \/ Needs test fix \/ Needs security fix \/ Needs architecture refactor \/ Needs constitution update\]/);
+  assert.match(step75, /When the calling workflow already owns the handoff, report that handoff in \*\*Recommended Next Step\*\* instead of running it twice/);
 
   const workflow = orchestrationPrompt('workflow.md');
   assert.match(workflow, /Task Type` is `testing-only`[\s\S]*?do not run specification, planning, tasks, or implementation[\s\S]*?run the registered `ag-governed-test` capability/);
@@ -6337,6 +6365,7 @@ test('ag-test-guide renders the manual rendition of the same confirmed functiona
   assert.match(prompt, /manual rendition of a change's confirmed functional cases/i);
   assert.match(prompt, /`\{adapter_path:test-scenarios\}` owns the reusable case record/);
   assert.match(prompt, /Always read the change's confirmed functional case records from `\{adapter_path:test-scenarios\}`/);
+  assert.match(prompt, /Record an approved `Skip` \(non-behavioral, or behavioral after escalation and explicit user approval with a recorded reason\) and `security-review`-owned criteria as `Not applicable — <reason>`/);
   assert.match(prompt, /when the change has no specification delta, read acceptance criteria from the proposal's `## Stories` section/);
   assert.match(prompt, /without a disjoint checklist/);
   assert.match(prompt, /include every positive and negative case, whether automated or lower-level/i);
