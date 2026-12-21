@@ -131,7 +131,6 @@ const COMMANDS = [
   'e2e-testing',
   'governed-test',
   'test-guide',
-  'functional-audit',
   'audit',
   'apply',
   'workflow',
@@ -142,6 +141,7 @@ const COMMANDS = [
   'governed-archive',
   'housekeeping',
   'release',
+  'functional-audit',
 ];
 
 const COMMAND_ALIASES: Record<string, string[]> = {

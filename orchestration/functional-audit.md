@@ -120,7 +120,7 @@ Before the first mutation, preview the exact branch, owning repository, and targ
 
 ## Step 7 — Consolidated Report and Persistent Baseline
 
-1. **Report**: Write `.architecture-guard/functional/reports/<YYYY-MM-DD>.md` with a plain-language executive summary, scope and exclusions, separate coverage measurements, inventory summary, defects, open behavior questions with recommendations, verified revision and environment, evidence references, and prioritized next actions. A completed audit report MUST NOT claim the application is defect-free or security-verified.
+1. **Report**: Write `.architecture-guard/functional/reports/<YYYY-MM-DD>.md` with a plain-language executive summary, scope and exclusions, separate coverage measurements, inventory summary, defects, open behavior questions with recommendations, verified revision and environment, evidence references, and prioritized next actions. Before writing, check whether that dated report already exists; if it does, name the existing target in the Write Approval Gate preview and obtain explicit approval to replace it, and never overwrite an existing report silently. A completed audit report MUST NOT claim the application is defect-free or security-verified.
 2. **Baseline**: Update the persistent functional baseline in `.architecture-guard/functional/` (`inventory.md`, `cases.md`, `coverage.md`) across sessions. Keep revision-specific execution evidence separable, mark stale evidence distinctly, and never treat missing or stale evidence as verification.
 3. **Incomplete work**: A functional audit may complete reporting while defects, blocked scenarios, unsupported automation, or unverified areas remain; keep them visible rather than converting them into passes.
 

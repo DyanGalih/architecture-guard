@@ -6709,7 +6709,10 @@ test('S4 governance page lists new delivery skills and 13 presets', () => {
 });
 
 test('functional audit entry presents plain-language goals and requires no mode arguments', () => {
-  assert.ok(require('./cli/install').COMMANDS.includes('functional-audit'));
+  const commands = require('./cli/install').COMMANDS;
+  assert.ok(commands.includes('functional-audit'));
+  assert.equal(commands[commands.length - 1], 'functional-audit', 'functional-audit must be appended to preserve numeric --commands indices');
+  assert.equal(commands[18], 'audit', 'legacy numeric selection 19 must still resolve to audit');
   const prompt = orchestrationPrompt('functional-audit.md');
   for (const required of [
     /resolve template agent_execution/,
@@ -6790,6 +6793,7 @@ test('functional audit investigates failures, hands off defects, reports, and pe
   assert.match(prompt, /proposed `backlog_item` bug items/);
   assert.match(prompt, /Do not modify application feature code to make a test pass/);
   assert.match(prompt, /\.architecture-guard\/functional\/reports\/<YYYY-MM-DD>\.md/);
+  assert.match(prompt, /name the existing target in the Write Approval Gate preview and obtain explicit approval to replace it/);
   assert.match(prompt, /plain-language executive summary, scope and exclusions, separate coverage measurements, inventory summary, defects, open behavior questions with recommendations, verified revision and environment, evidence references, and prioritized next actions/);
   assert.match(prompt, /MUST NOT claim the application is defect-free or security-verified/);
   assert.match(prompt, /Update the persistent functional baseline in `\.architecture-guard\/functional\/`/);
@@ -6821,6 +6825,8 @@ test('explicit scope paths bypass change scope without creating change artifacts
   assert.match(governedTest, /Do not run \{adapter_command:change-scope\}, create a change, or create or require a change specification, product plan, or product tasks/);
   assert.match(governedTest, /Explicit-scope mode is opt-in and applies only when every explicit path and the owning repository are supplied/);
   assert.match(governedTest, /scenario-first, case-type confirmation, red-first, revision-binding, regression and tier, safe-target and per-run remote-write approval, test-code-only, internal review, and conditional report rules apply unchanged/);
+  assert.match(governedTest, /take source-criterion identifiers from the source-criterion field of the caller-supplied case artifact/);
+  assert.match(governedTest, /resolve their criterion text from the sources those cases cite/);
   assert.match(governedTest, /persist.*explicit test-tasks artifact/i);
 });
 
@@ -6830,6 +6836,9 @@ test('explicit test-scenarios path renders manual guides without a change', () =
   assert.match(guide, /render the manual rendition from that case artifact/);
   assert.match(guide, /read the confirmed case records from the caller-supplied explicit case artifact path instead of/);
   assert.match(guide, /Do not run \{adapter_command:change-scope\}/);
+  assert.match(guide, /resolve source criteria from the sources those case records cite instead of/);
+  assert.match(guide, /In explicit application-scope mode, skip change-scoped task and plan reads/);
+  assert.match(guide, /read evidence records only from an explicit caller-supplied evidence source/);
   assert.match(guide, /write it to the caller-supplied checklist destination instead/);
   assert.match(guide, /report that there is nothing to render and write no checklist/);
 });
