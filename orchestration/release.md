@@ -33,6 +33,10 @@ Resolve and apply `agent_execution` with `architecture-guard resolve template ag
 
 Resolve and apply `capability_composition` with `architecture-guard resolve template capability_composition` before delegating to any capability. Resolve and read the installed sibling skill or command file directly; do not treat a capability name or Markdown path as an invocation.
 
+## Production Operation Boundary
+
+Resolve and apply `production_boundary` with `architecture-guard resolve template production_boundary`. Release publication is not deployment; release NEVER recommends or executes deployment, production migration or restart, external sync, or ingestion retry, which belong to a separate production workflow governed by that contract.
+
 ## Repository Context
 
 Resolve and apply `repository_context` with `architecture-guard resolve template repository_context`. Determine the owning repository of the canonical version manifest and every release surface: when `.architecture-guard/config.yml` lists `repositories`, a manifest inside a configured repository belongs to that repository; otherwise the workspace is the owning repository. Run all git, branch, verification, and forge steps in the owning repository directory and report workspace-relative paths. Never infer one repository's branch or Git state from another repository.

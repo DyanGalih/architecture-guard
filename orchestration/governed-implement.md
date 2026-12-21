@@ -38,7 +38,7 @@ At critique level `high`, critique the tasks as the Ponytail Core Contract's Lay
 
 ## Autopilot Approval
 
-Resolve and apply the `autopilot` template with `architecture-guard resolve template autopilot`. When autopilot is active and confirmed for this run, implementation review checkpoints and routine task execution proceed automatically using recommended options without pausing for manual confirmation, unless an always-stop trigger applies (such as blocking findings, degraded security reviews, architecture conflicts, or exhausted convergence loops).
+Resolve and apply the `autopilot` template with `architecture-guard resolve template autopilot`. When autopilot is active and confirmed for this run, implementation review checkpoints and routine task execution proceed automatically using recommended options without pausing for manual confirmation, unless an always-stop trigger applies (such as blocking findings, non-clean required reviews reported `Unavailable` or `Degraded`, degraded security reviews, architecture conflicts, production operations, or exhausted convergence loops). Autopilot never authorizes deployment, production restart, external sync, or ingestion retry and ends at the PR handoff.
 
 ## Host Agent Execution
 
@@ -46,7 +46,11 @@ Resolve and apply `agent_execution` with `architecture-guard resolve template ag
 
 ## Capability Composition
 
-Resolve and apply the `capability_composition` template with `architecture-guard resolve template capability_composition` before delegating to another Architecture Guard capability. Resolve and read the installed sibling skill or command file directly; do not treat a capability name or Markdown path as an invocation.
+Resolve and apply `capability_composition` with `architecture-guard resolve template capability_composition` before delegating to another Architecture Guard capability. Resolve and read the installed sibling skill or command file directly; do not treat a capability name or Markdown path as an invocation.
+
+## Production Operation Boundary
+
+Resolve and apply `production_boundary` with `architecture-guard resolve template production_boundary`. Implementation workflows NEVER recommend or execute deployment, production migration or restart, external sync, or ingestion retry; production operations belong to a separate workflow and require all evidence in that contract.
 
 ## Repository Context
 
@@ -170,11 +174,11 @@ IF `security-review` is available as a host capability:
 1. **Execute Review**: Apply the 5-stage capability lifecycle (`Discovered` -> `Registered` -> `Callable` -> `Invoked` -> `Completed`) under `capability_composition`. Dispatch the detected host Security Review capability's `sr-branch` operation directly, against the base branch this work will merge into (never `HEAD`), as {adapter_command:security-review-implementation} defines. Prioritize isolated read-only subagent dispatch where supported; if subagents are unavailable or restricted, execute `sr-branch` in-session under strict read-only constraints. Never substitute `sr-verify` (it can execute code), `sr-staged`, or `sr-audit`; when `sr-branch` is not callable, mark Security Review `Unavailable` with the lifecycle failure reason. Do not execute adapter fallback prose as a command. With `repositories` configured, dispatch it once per owning repository, from that repository's directory, with the explicit changed-file list (a review run from the workspace sees no change inside a nested repository); if the host review cannot be scoped to a repository and a file list, mark Security Review `Degraded` instead of reporting it as passed.
 2. Check for: authorization bypass, missing validation, secret leakage, injection risk, and insecure data exposure.
 3. If security findings are architecture-relevant, classify them as `Security-Architecture Conflict` for the architecture review.
-4. Independently derive each finding's effective severity and blocking status from `{adapter_path:security-constitution}` or the applicable security policy in `{adapter_path:constitution}`. Surface policy-designated blocking findings immediately; Step 5.1 tries to fix them within the approved scope and Step 5.5 stops if any remain; advisory findings do not become blocking merely because they are security findings.
+4. Independently derive each finding's effective severity and blocking status from `{adapter_path:security-constitution}` or the applicable security policy in `{adapter_path:constitution}`. Surface policy-designated blocking findings immediately; Step 5.1 tries to fix them within the approved scope and Step 5.5 stops if any remain; advisory findings do not become blocking merely because they are security findings. A required Security Review result reported `Unavailable` or `Degraded` is `Blocked`, never a pass.
 
 ### Step 5 — Architecture Review on Implementation
 
-Resolve {adapter_command:architecture-review}. If it identifies a registered capability, invoke it with `mode=architecture` and whole-file touched-file audit-parity scope; otherwise perform the adapter's documented inline review. Never execute descriptive fallback prose as a shell or slash command. Pass the base branch this work will merge into as its **Base ref** and state that this skill is the Security Review owner (Step 4 dispatches it), so the review's Change Checks report that result instead of dispatching Security Review again—while still evaluating all declared `security.md` rules directly on touched files.
+Resolve {adapter_command:architecture-review}. If it identifies a registered capability, invoke it with `mode=architecture` and whole-file touched-file audit-parity scope; otherwise perform the adapter's documented inline review. Never execute descriptive fallback prose as a shell or slash command. The `architecture-guard review-implementation` CLI subcommand is a non-verdict stub and does not execute this capability; run the installed `ag-review-implementation` skill or documented manual review and record its verdict. Pass the base branch this work will merge into as its **Base ref** and state that this skill is the Security Review owner (Step 4 dispatches it), so the review's Change Checks report that result instead of dispatching Security Review again—while still evaluating all declared `security.md` rules directly on touched files.
 
 Evaluate all dimensions in prioritized order (**Priority 1: Architecture & Constitution → Priority 2: Security → Priority 3: Correctness & Performance**) across whole touched files (not only diff hunks) against:
 - Every declared or present governance, architecture, security, and layout Markdown file resolved from the selected configuration (not only `"MUST"` rules), plus applicable framework preset and Sonar rules.
@@ -185,16 +189,16 @@ Evaluate all dimensions in prioritized order (**Priority 1: Architecture & Const
 
 Steps 4 and 5 are the first review pass. Do not hand the review back to the user to rerun by hand; repeat the review-and-fix cycle here until a stop condition is met. Blocking findings (Constitution P0 or policy-designated blocking security findings) enter this loop too: surface them in the pass report immediately and fix them within the approved scope; Step 5.5 stops the run if any remain.
 
-1. **Evaluate**: A pass is clean only when the architecture review reports no violations, every Security Review that ran reports no findings, and the hygiene runner reports no findings on changed files. An `Unavailable` hygiene runner or Security Review never makes a pass clean on its own; it only qualifies the result. Findings of every severity count, advisory ones included. Count only findings introduced or touched by this run's changes; report pre-existing findings in unchanged code without fixing them, because fixing them expands scope.
+1. **Evaluate**: A pass is clean only when the architecture review reports no violations, every Security Review that ran reports no findings, and the hygiene runner reports no findings on changed files. Any required review or check result reported `Unavailable` or `Degraded` (including an unavailable hygiene runner or Security Review; a required manual hygiene rule must be checked by hand and recorded) MUST set **Implementation Review** to `Blocked`; it never qualifies a clean pass, does not permit marking review tasks complete, and prohibits `Ready` status. Findings of every severity count, advisory ones included. Count only findings introduced or touched by this run's changes; report pre-existing findings in unchanged code without fixing them, because fixing them expands scope.
 2. **Fix**: Correct each finding in the implementation at its owning boundary, applying the Ponytail Core decision ladder and the Step 3 Pre-Completion Self-Verification Gate. Edits inside the approved Write Approval Gate scope need no per-pass confirmation; a file deletion, a new target path, or work beyond the accepted spec, plan, and task scope requires renewed approval. Record each fix in `{adapter_path:tasks}`.
 3. **Re-review**: Rerun Security Review through {adapter_command:security-review-implementation} and the architecture review through {adapter_command:architecture-review} (the registered `ag-review-implementation` capability when available) on the changed implementation. When the host can run a fresh subagent, run each review pass in a fresh context so a pass does not grade its own fixes.
 4. **Repeat** from step 1.
 
-Security Review is a separate tool, not part of Architecture Guard. Before every security dispatch in this loop, recheck that the selected Security Review command or host operation (its `security-review` or `sr-*` operations) is registered and callable; never invoke a Security Review command by name on assumption. When it is not callable, mark that pass's Security Review `Unavailable`, run the architecture review alone, and never report an unavailable security review as clean.
+Security Review is a separate tool, not part of Architecture Guard. Before every security dispatch in this loop, recheck that the selected Security Review command or host operation (its `security-review` or `sr-*` operations) is registered and callable; never invoke a Security Review command by name on assumption. When it is not callable, mark that pass's Security Review `Unavailable` and set **Implementation Review** to `Blocked`; do not run the architecture review alone as a qualified clean pass, and never report an unavailable security review as clean.
 
 Stop conditions:
 
-- **Converged**: a clean pass. Set **Implementation Review** to `Clean` with the pass count. Qualify `Clean` when the final pass was degraded: `architecture only` when Security Review was `Unavailable`, and `hygiene Unavailable` when the hygiene runner was `Unavailable`.
+- **Converged**: a clean pass with every required review and check completed and clean. Set **Implementation Review** to `Clean` with the pass count. Do not report `Clean` with an `Unavailable` or `Degraded` qualifier; set **Implementation Review** to `Blocked` instead.
 - **Decision required (including Architecture ↔ Performance Conflicts)**: a fix needs a material product or architecture choice, a Constitution change, a spec or plan change, or a performance finding, optimization, or actionable crash, OOM, or unbounded stream-to-RAM fix conflicts with an established architectural boundary or Constitution rule. Pause before applying the conflicting edit or invoking `ag-refactor-generator`, present the options, trade-offs, and a clear recommendation—including the conflicting architectural rule and performance finding/evidence when it is an Architecture ↔ Performance conflict—and wait for explicit user permission before proceeding. Record each finding the user accepts or keeps, and leave it out of later clean checks. Resuming does not reset the pass count.
 - **No progress**: a finding already fixed in an earlier pass reappears, or the total finding count does not decrease between two consecutive passes. Stop with `Not converged` and report the recurring findings.
 - **Pass limit**: at most 5 review passes per run. If findings remain after the fifth pass, stop with `Not converged`.
@@ -203,7 +207,7 @@ Step 5.5 evaluates the findings that remain after this loop, and Step 6 generate
 
 ### Step 5.5 — Blocking Decision Tree
 
-**Critical Decision Point**: Evaluate architecture and security findings independently for blocking issues.
+**Critical Decision Point**: Evaluate architecture and security findings independently for blocking issues. A required review or verification result reported `Unavailable` or `Degraded` sets **Implementation Review** to `Blocked`, blocks completion, and is never a pass or qualified `Clean`.
 
 ```
 IF the Constitution marks any architecture violation as P0 (blocking), at ANY review severity:
@@ -238,7 +242,7 @@ IF architecture violations, actionable crash, OOM, or unbounded stream-to-RAM pe
 
 ### Step 7 — Mandatory Verification Gate
 
-Run {adapter_command:verify} after implementation and reviews. When the caller stated the change has no specification delta, pass that statement to it, so it verifies against the change's `## Stories` section. Do not mark the workflow complete or ready to merge until verification passes with no unresolved blocking findings; if unavailable as a registered capability, execute the Architecture Guard verification workflow inline.
+Run {adapter_command:verify} after implementation and reviews. When the caller stated the change has no specification delta, pass that statement to it, so it verifies against the change's `## Stories` section. Do not mark the workflow complete or ready to merge until verification passes with no unresolved blocking findings; a required review or verification result reported `Unavailable` or `Degraded` is `Blocked`, not `Passed`/`Ready`, and review tasks cannot be marked complete without completed review evidence. If the verify capability is unavailable as a registered capability, execute the Architecture Guard verification workflow inline.
 
 ### Step 7.5 — Continue into Governed Test
 
@@ -300,7 +304,7 @@ The command MUST return:
 - **Relevant Decisions**: [Durable lessons applied during implementation]
 
 ## Security Review
-- **Status**: [Reviewed / Advisory / Blocked / Unavailable] — `Unavailable` means no independent Security Review ran; never report it as a pass.
+- **Status**: [Reviewed / Advisory / Blocked / Unavailable] — `Unavailable` or `Degraded` means the required independent Security Review did not complete clean and sets the phase to `Blocked`; never report it as a pass.
 - **Findings**: [List of security vulnerabilities found]
 - **Constraints**: [Trust boundaries validated]
 - **Blocking Concerns**: [Policy-designated blocking security findings]

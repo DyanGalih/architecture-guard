@@ -50,6 +50,10 @@ Resolve and apply `agent_execution` with `architecture-guard resolve template ag
 
 Resolve and apply the `capability_composition` template with `architecture-guard resolve template capability_composition` before delegating to another Architecture Guard capability. Resolve and read the installed sibling skill or command file directly; do not treat a capability name or Markdown path as an invocation.
 
+## Production Operation Boundary
+
+Resolve and apply `production_boundary` with `architecture-guard resolve template production_boundary`. Verification NEVER recommends or executes production operations; deployment, production migration or restart, external sync, and ingestion retry belong to a separate production workflow.
+
 ## Repository Context
 
 Resolve and apply the `repository_context` template with `architecture-guard resolve template repository_context`. When `.architecture-guard/config.yml` lists `repositories`, every git, branch, test, hygiene, commit, push, and code-host step in this skill runs in the repository that owns the files it concerns, as that template defines, and paths are workspace-relative; rules, constitutions, and configuration still come from the workspace. Without `repositories`, the workspace is the only repository and nothing changes.
@@ -69,7 +73,7 @@ Accepted explicit forms are `change=<id>`, `tasks=<path>`, `plan=<path>`, `spec=
 
 ## CLI Boundaries
 
-This skill owns verification scope selection and the report. Do not run `architecture-guard review-implementation --target .`; that CLI operation exposes no `--target` option and only delegates prompt execution. Use the selected host Security Review operation and the hygiene runner defined below.
+This skill owns verification scope selection and the report. Do not run `architecture-guard review-implementation --target .`; that CLI operation exposes no `--target` option and only delegates prompt execution. The `architecture-guard review-artifacts` and `architecture-guard review-implementation` CLI subcommands are non-verdict stubs and do not execute reviews; run the installed `ag-review-artifacts` or `ag-review-implementation` capability, or documented manual review, and record its verdict. Use the selected host Security Review operation and the hygiene runner defined below.
 
 ## Verification Scope Selection
 
@@ -154,7 +158,7 @@ Evaluate all quality dimensions in prioritized order (**Priority 1: Architecture
 - Pass the selected change or explicit artifact paths, changed files, adapter, constitutions, security constraints, and prior findings to the operation. Do not invoke a slash-command name or Markdown path as if it were executable.
 - The independent operation MUST be read-only with respect to the repository. If it writes a report inside the repository or cannot declare its write behavior, mark Security Review `Unavailable` rather than silently allowing the write.
 - Dispatch `sr-branch` with the base ref above in every scope, including when an active change exists, and record the operation and capability lifecycle state used. Do not dispatch Security Review twice in one run; the Change Checks in step F report this step's result.
-- If no callable operation is registered, perform all security checks required by loaded `security.md` and other constitutions on whole touched files, mark the independent security review `Unavailable` (or `Degraded` on security-sensitive changes), and report degraded coverage without claiming a pass. Even when `sr-branch` is callable and completes, `ag-verify` still verifies declared `security.md` rules directly on whole touched files.
+- If no callable operation is registered, perform all security checks required by loaded `security.md` and other constitutions on whole touched files, mark the independent security review `Unavailable` (or `Degraded` on security-sensitive changes), set **Verification Status** to `Blocked`, and report degraded coverage without claiming a pass. Even when `sr-branch` is callable and completes, `ag-verify` still verifies declared `security.md` rules directly on whole touched files.
 - If security findings are architecture-relevant, classify them as `Security-Architecture Conflict` and preserve the Security Review operation's own severity and blocking decision.
 
 #### F. Change Checks
@@ -163,7 +167,7 @@ Evaluate all quality dimensions in prioritized order (**Priority 1: Architecture
 
 #### E. Repository Hygiene Validation & Diff-Wide Syntax Verification
 - Execute {adapter_command:hygiene} from the project root and parse its JSON report. The runner loads the effective bundled-plus-local rule collection, applies configured exclusions, and returns each rule's source, execution mode, findings, severity, and blocking status.
-- Treat `execution: builtin` findings as executed checks. Treat `execution: manual` rules as `Degraded` coverage; do not claim those rules passed. If the runner is unavailable, report Hygiene `Unavailable` and do not claim a clean repository.
+- Treat `execution: builtin` findings as executed checks. Treat `execution: manual` rules as `Degraded` coverage until they are checked by hand on the changed files and recorded; do not claim those rules passed without that check. If a required manual rule cannot be checked or the runner is unavailable, report Hygiene `Unavailable` and set **Verification Status** to `Blocked`; never claim a clean repository or a pass.
 - Determine effective severity and blocking status from the runner policy: architecture P0 rules, security policy, and hygiene `fail_on`/`warn_on` configuration remain independent. A finding blocks only when its governing policy says it blocks; category alone never changes severity.
 - **Trusted Local Diff-Wide Syntax & Typecheck Check**: When verifying the user's own trusted checkout (never an untrusted external PR worktree), require evidence that the owning repository's syntax, typecheck, or static-analysis check ran across **all applicable added and modified files in the diff** (not only files exercised by targeted unit/feature tests). If an applicable touched file was never syntax-checked or compiled, mark verification incomplete until that diff-wide check passes; for non-code files with no applicable syntax or type check (such as images or prose-only Markdown), record why the check does not apply rather than blocking verification. `ag-review-implementation` remains strictly read-only and non-executing.
 
@@ -183,10 +187,13 @@ Evaluate all quality dimensions in prioritized order (**Priority 1: Architecture
 | V2 | Boundary | HIGH | [from policy] | `ctrl/user.ts` | `{adapter_path:plan}` | Database query found in Controller layer | Move query to Repository/Data layer |
 
 ## Verification Scope
+- **Verification Status**: [Passed / Blocked]
 - **Mode**: [Explicit Artifact Set / Active Change / Git Diff Only (Degraded) / Blocked]
 - **Change**: [change identifier or None]
 - **Artifacts**: [resolved absolute paths or None]
 - **Scope Evidence**: [status/diff command output or explicit user paths]
+
+Set **Verification Status** to `Blocked` when any required review, security, or hygiene result remains `Unavailable` or `Degraded` after the documented manual check; never report `Passed` in that case.
 
 ## Context Expansion
 - **Fallback Loaded**: [Yes / No]
@@ -253,7 +260,7 @@ Apply this coordination in the explicitly selected coordinated implementation mo
 - If verification exposes boundary drift or unfulfilled tasks, **HITL Gate 2** prompts the user to route back to **Analyst Creator** for task updates and re-assignment.
 
 ## Recommended Next Step
-Required by the `agent_execution` Terminal response handoff, including when verification blocks or reports degraded coverage:
+Required by the `agent_execution` Terminal response handoff, including when verification blocks or reports degraded coverage. Never recommend deployment, production restart, external sync, or ingestion retry; production operations belong to the separate workflow governed by `production_boundary`:
 
 - **Recommendation**: [concrete next action, e.g. "Run {adapter_command:architecture-apply} to fix V2"]
 - **Approval required**: [actions the user must approve, or None]

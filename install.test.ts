@@ -1059,11 +1059,133 @@ test("installed OpenSpec governed delivery is explicit and change-scoped", () =>
   assert.equal(template.split("\n").includes("## Requirements"), false);
 });
 
-test("review-artifacts reports Unavailable instead of pretending to dispatch", () => {
+test("review-artifacts reports a non-verdict and exits non-zero instead of pretending to dispatch", () => {
   const result = spawnSync(process.execPath, [installer, "review-artifacts"], { encoding: "utf8" });
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /Status.*Unavailable/);
+  assert.notEqual(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Status.*Not Executed/);
+  assert.match(result.stdout, /not a review verdict/i);
   assert.doesNotMatch(result.stdout, /Delegating/);
+});
+
+test('governed discovery is read-only and requires explicit draft approval before transition', () => {
+  const discover = orchestrationPrompt('governed-discover.md');
+  assert.match(discover, /Do not create branches, commits, or SDD change artifacts/);
+  assert.match(discover, /do not run production, migration, deployment, restart, or ingestion commands/);
+  assert.match(discover, /do not include production or deployment recommendations/);
+  assert.match(discover, /MUST stop after the Discovery Summary Draft and request explicit approval of that draft and of the transition/);
+  assert.match(discover, /Recommended Next Step` MUST name only a governed capability/);
+  assert.match(discover, /architecture-guard resolve template production_boundary/);
+  assert.match(orchestrationPrompt('workflow.md'), /A supplied Discovery Summary Draft requires recorded explicit approval of that draft before branch, change, or specification writes/);
+  assert.match(orchestrationPrompt('governed-spec.md'), /require recorded explicit approval of that draft before branch creation, change creation, or specification writes/);
+  const legacyDiscover = fs.readFileSync(path.join(repoRoot, 'commands/governed-discover.md'), 'utf8');
+  assert.match(legacyDiscover, /Do not create branches, commits, or SDD change artifacts/);
+  assert.match(legacyDiscover, /MUST stop after the Discovery Summary Draft and request explicit approval/);
+});
+
+test('governed discovery rejects writes and deployment recommendations without explicit draft approval', () => {
+  for (const dir of ['orchestration', 'commands']) {
+    const discover = fs.readFileSync(path.join(repoRoot, dir, 'governed-discover.md'), 'utf8');
+    assert.match(discover, /without that recorded approval, do not create a branch/);
+    assert.match(discover, /Recommended Next Step` MUST name only a governed capability/);
+    assert.match(discover, /production operations belong to a separate production workflow/);
+    assert.doesNotMatch(discover, /Recommended Next Step[\s\S]{0,200}pnpm --filter be migrate:deploy/);
+    assert.doesNotMatch(discover, /Recommended Next Step[\s\S]{0,200}pm2 restart/);
+  }
+  assert.match(orchestrationPrompt('workflow.md'), /invoking this workflow or citing an earlier unrelated approval does not satisfy the draft-approval gate/);
+  assert.match(orchestrationPrompt('governed-spec.md'), /invoking a workflow or citing an earlier unrelated approval does not satisfy the draft-approval gate/);
+});
+
+test('review unavailable or degraded blocks gates and autopilot while review CLI stubs reject pass interpretation', () => {
+  const contract = fs.readFileSync(path.join(repoRoot, 'templates/ponytail_core.md'), 'utf8');
+  assert.match(contract, /reported as `Unavailable` or `Degraded` is `Blocked`, never a pass or a qualified `Clean`/);
+  assert.match(contract, /Production operations are a separate workflow governed by `architecture-guard resolve template production_boundary`/);
+  for (const file of ['governed-delivery.md', 'governed-delivery-team.md', 'governed-implement.md', 'workflow.md', 'verify.md']) {
+    assert.match(orchestrationPrompt(file), /`Unavailable` or `Degraded`/, file);
+  }
+  assert.match(orchestrationPrompt('governed-delivery.md'), /MUST set the pass to `Blocked`/);
+  assert.match(orchestrationPrompt('governed-implement.md'), /MUST set \*\*Implementation Review\*\* to `Blocked`/);
+  assert.match(orchestrationPrompt('workflow.md'), /Any required review or verification result reported `Unavailable` or `Degraded` is `Blocked`/);
+  assert.match(orchestrationPrompt('verify.md'), /Set \*\*Verification Status\*\* to `Blocked`/);
+  assert.match(orchestrationPrompt('governed-delivery.md'), /architecture-guard review-artifacts` CLI subcommand is a non-verdict stub/);
+  assert.match(orchestrationPrompt('governed-implement.md'), /architecture-guard review-implementation` CLI subcommand is a non-verdict stub/);
+  const auto = fs.readFileSync(path.join(repoRoot, 'templates/autopilot.md'), 'utf8');
+  assert.match(auto, /Non-Clean Required Reviews/);
+  assert.match(auto, /Unavailable` or `Degraded/);
+  assert.match(auto, /Production Operations/);
+  for (const command of ['review-artifacts', 'review-implementation']) {
+    const result = spawnSync(process.execPath, [installer, command], { encoding: 'utf8' });
+    assert.notEqual(result.status, 0, command);
+    assert.match(result.stdout, /not a review verdict/i, command);
+    assert.match(result.stdout, /ag-review-(?:artifacts|implementation)/, command);
+    assert.doesNotMatch(result.stdout, /Delegating/, command);
+  }
+});
+
+test('review convergence blocks unavailable or degraded results instead of qualifying clean', () => {
+  for (const file of ['governed-delivery.md', 'governed-delivery-team.md']) {
+    const prompt = orchestrationPrompt(file);
+    assert.match(prompt, /If `ag-review-artifacts` cannot be resolved, or its result is `Unavailable` or `Degraded`, set \*\*Artifact Review\*\* to `Blocked`/, file);
+    assert.match(prompt, /Any required review or check result reported `Unavailable` or `Degraded` .* MUST set the pass to `Blocked`/, file);
+    assert.match(prompt, /Do not report `Clean` with an `Unavailable` or `Degraded` qualifier/, file);
+    assert.doesNotMatch(prompt, /Qualify `Clean` when the final pass was degraded: `architecture only`/, file);
+  }
+  const implement = orchestrationPrompt('governed-implement.md');
+  assert.match(implement, /Any required review or check result reported `Unavailable` or `Degraded` .* MUST set \*\*Implementation Review\*\* to `Blocked`/);
+  assert.match(implement, /Do not report `Clean` with an `Unavailable` or `Degraded` qualifier/);
+  assert.match(implement, /review tasks cannot be marked complete without completed review evidence/);
+  assert.doesNotMatch(implement, /Qualify `Clean` when the final pass was degraded: `architecture only`/);
+  for (const file of ['governed-delivery.md', 'governed-implement.md']) {
+    const legacy = fs.readFileSync(path.join(repoRoot, 'commands', file), 'utf8');
+    assert.match(legacy, /never qualifies a clean pass/, file);
+    assert.match(legacy, /Do not report `Clean` with an `Unavailable` or `Degraded` qualifier/, file);
+    assert.doesNotMatch(legacy, /Qualify `Clean` when the final pass was degraded: `architecture only`/, file);
+  }
+});
+
+test('production boundary gates production operations and is wired into workflows', () => {
+  const boundary = fs.readFileSync(path.join(repoRoot, 'templates/production_boundary.md'), 'utf8');
+  for (const expected of [
+    '# Production Operation Boundary',
+    /separate production workflow/,
+    /Implementation Review passed/,
+    /Final verification passed against the destination branch/,
+    /Gate 3 approved/,
+    /merged_pr_id != empty/,
+    /PR\.state == MERGED/,
+    /deployed_commit == PR\.merge_commit/,
+    /\{forge_command:pr-view\}/,
+    /report `Blocked`/,
+    /Autopilot NEVER authorizes production operations/,
+    /Resume at the first missing or `Blocked` governed phase/,
+  ]) {
+    if (expected instanceof RegExp) assert.match(boundary, expected);
+    else assert.ok(boundary.includes(expected), expected);
+  }
+  for (const file of ['governed-discover.md', 'workflow.md', 'governed-implement.md', 'verify.md', 'governed-archive.md', 'release.md']) {
+    assert.match(orchestrationPrompt(file), /architecture-guard resolve template production_boundary/, file);
+  }
+  const auto = fs.readFileSync(path.join(repoRoot, 'templates/autopilot.md'), 'utf8');
+  assert.match(auto, /Autopilot NEVER authorizes production operations/);
+  assert.match(auto, /ends at the PR handoff/);
+  assert.match(auto, /### Autopilot Audit Trail/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'adapters/forges/github.md'), 'utf8'), /\| pr-view \| .*mergeCommit/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'FORGES.md'), 'utf8'), /merge-commit SHA/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'commands/governed-discover.md'), 'utf8'), /Production Operation Boundary/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'commands/workflow.md'), 'utf8'), /merged_pr_id != empty/);
+});
+
+test('production boundary blocks missing merge evidence and resumes at the first missing governed phase', () => {
+  const boundary = fs.readFileSync(path.join(repoRoot, 'templates/production_boundary.md'), 'utf8');
+  assert.match(boundary, /If any item is missing, unverified, `Unavailable`, or `Degraded`, report `Blocked`/);
+  assert.match(boundary, /Never guess a merge commit/);
+  assert.match(boundary, /do not jump to production or retry ingestion/);
+  assert.match(boundary, /PR\.merge_commit` available and non-empty/);
+  assert.match(boundary, /deployed_commit == PR\.merge_commit/);
+  assert.match(orchestrationPrompt('workflow.md'), /never jump to production or retry ingestion/);
+  assert.match(orchestrationPrompt('governed-implement.md'), /NEVER recommend or execute deployment, production migration or restart, external sync, or ingestion retry/);
+  assert.doesNotMatch(orchestrationPrompt('governed-implement.md'), /pm2\s+restart/i);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'commands/governed-implement.md'), 'utf8'), /Production Operation Boundary/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'commands/verify.md'), 'utf8'), /deployed_commit == PR\.merge_commit/);
 });
 
 test("materializes adapter actions without command-prose interpolation", () => {

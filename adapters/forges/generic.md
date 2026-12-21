@@ -12,7 +12,7 @@ Files are named after the refs: `<slug>` is `<base>..<head>` with every `/` repl
 
 | Canonical Key | Generic Git Invocation or Fallback |
 |---|---|
-| pr-view | No pull-request metadata; record the user-provided base ref, head ref, `git log --format='%h %an %s' '<base>..<head>'`, and `git rev-parse '<head>'` as the head SHA |
+| pr-view | No pull-request metadata; record the user-provided base ref, head ref, `git log --format='%h %an %s' '<base>..<head>'`, and `git rev-parse '<head>'` as the head SHA; a hosted PR number, state, and merge-commit SHA are `Unavailable` (never guess them) |
 | pr-diff | `git diff '<base>...<head>'` for the unified diff and `git diff --name-status '<base>...<head>'` for changed files (three-dot: changes on head since the merge-base) |
 | pr-checkout | Inside a review worktree `git switch --detach '<head>'`, or create one with `git worktree add --detach '<dir>' '<head>'` to keep the current checkout; never discard local changes |
 | pr-threads | No hosted threads; ask the user to paste or export the review comments, then treat each comment as a thread keyed by file and line |

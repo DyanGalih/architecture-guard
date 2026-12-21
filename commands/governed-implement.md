@@ -144,16 +144,16 @@ Review implementation against:
 
 Steps 4 and 5 are the first review pass. Do not hand the review back to the user to rerun by hand; repeat the review-and-fix cycle here until a stop condition is met. Blocking findings (Constitution P0 or policy-designated blocking security findings) enter this loop too: surface them in the pass report immediately and fix them within the approved scope; Step 5.5 stops the run if any remain.
 
-1. **Evaluate**: A pass is clean only when the architecture review reports no violations, every Security Review that ran reports no findings, and the hygiene runner reports no findings on changed files. An `Unavailable` hygiene runner or Security Review never makes a pass clean on its own; it only qualifies the result. Findings of every severity count, advisory ones included. Count only findings introduced or touched by this run's changes; report pre-existing findings in unchanged code without fixing them, because fixing them expands scope.
+1. **Evaluate**: A pass is clean only when the architecture review reports no violations, every Security Review that ran reports no findings, and the hygiene runner reports no findings on changed files. Any required review or check result reported `Unavailable` or `Degraded` (including an unavailable hygiene runner or Security Review; a required manual hygiene rule must be checked by hand and recorded) MUST set **Implementation Review** to `Blocked`; it never qualifies a clean pass, does not permit marking review tasks complete, and prohibits `Ready` status. Findings of every severity count, advisory ones included. Count only findings introduced or touched by this run's changes; report pre-existing findings in unchanged code without fixing them, because fixing them expands scope.
 2. **Fix**: Correct each finding in the implementation at its owning boundary, applying the Ponytail Core decision ladder and the Step 3 Pre-Completion Self-Verification Gate. Edits inside the approved Write Approval Gate scope need no per-pass confirmation; a file deletion, a new target path, or work beyond the accepted spec, plan, and task scope requires renewed approval. Record each fix in `tasks.md`.
 3. **Re-review**: Rerun Security Review through the Security Review branch operation selected in Step 1 and the architecture review through `/speckit.architecture-guard.ag-review-implementation` on the changed implementation. When the host can run a fresh subagent, run each review pass in a fresh context so a pass does not grade its own fixes.
 4. **Repeat** from step 1.
 
-Security Review is a separate tool, not part of Architecture Guard. Before every security dispatch in this loop, recheck that the selected Security Review command or host operation (its `security-review` or `sr-*` operations) is registered and callable; never invoke a Security Review command by name on assumption. When it is not callable, mark that pass's Security Review `Unavailable`, run the architecture review alone, and never report an unavailable security review as clean.
+Security Review is a separate tool, not part of Architecture Guard. Before every security dispatch in this loop, recheck that the selected Security Review command or host operation (its `security-review` or `sr-*` operations) is registered and callable; never invoke a Security Review command by name on assumption. When it is not callable, mark that pass's Security Review `Unavailable` and set **Implementation Review** to `Blocked`; do not run the architecture review alone as a qualified clean pass, and never report an unavailable security review as clean.
 
 Stop conditions:
 
-- **Converged**: a clean pass. Set **Implementation Review** to `Clean` with the pass count. Qualify `Clean` when the final pass was degraded: `architecture only` when Security Review was `Unavailable`, and `hygiene Unavailable` when the hygiene runner was `Unavailable`.
+- **Converged**: a clean pass with every required review and check completed and clean. Set **Implementation Review** to `Clean` with the pass count. Do not report `Clean` with an `Unavailable` or `Degraded` qualifier; set **Implementation Review** to `Blocked` instead.
 - **Decision required**: a fix needs a material product or architecture choice, a Constitution change, a spec or plan change, or conflicts with another finding. Present the options, ask the user, and resume the loop after the answer. Record each finding the user accepts or keeps, and leave it out of later clean checks. Resuming does not reset the pass count.
 - **No progress**: a finding already fixed in an earlier pass reappears, or the total finding count does not decrease between two consecutive passes. Stop with `Not converged` and report the recurring findings.
 - **Pass limit**: at most 5 review passes per run. If findings remain after the fifth pass, stop with `Not converged`.
@@ -247,7 +247,7 @@ The command MUST return:
 - **Relevant Decisions**: [Durable lessons applied during implementation]
 
 ## Security Review
-- **Status**: [Reviewed / Advisory / Blocked / Unavailable]
+- **Status**: [Reviewed / Advisory / Blocked / Unavailable] — `Unavailable` or `Degraded` sets the phase to `Blocked`; never report it as a pass
 - **Findings**: [List of security vulnerabilities found]
 - **Constraints**: [Trust boundaries validated]
 - **Blocking Concerns**: [Findings marked blocking by Security Review policy]
@@ -290,3 +290,5 @@ If implementation repeatedly violates a standard because the standard is outdate
 - **Framework-Agnostic**: Maintain boundary concepts (Entry, Domain, Data).
 - **Non-Blocking**: Adhere to the non-blocking philosophy for architecture findings.
 - **Memory-First**: Prefer cached synthesis and selected index entries before broad file reads.
+- **Production Operation Boundary**: NEVER recommend or execute deployment, production migration or restart, external sync, or ingestion retry; they belong to a separate production workflow and require Implementation Review passed, final verification passed against `main`, Gate 3 approved, `merged_pr_id != empty`, `PR.state == MERGED`, `deployed_commit == PR.merge_commit`, and verified deployment target and commit.
+- **Required Review Blocking**: A required review or verification result reported `Unavailable` or `Degraded` is `Blocked`, never a pass or qualified clean; review tasks cannot be marked complete without completed review evidence.

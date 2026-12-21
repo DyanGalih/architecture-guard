@@ -37,14 +37,17 @@ Autopilot MUST immediately suspend automated approval, present the blocker with 
 9. **Upstream Critique Findings**: Any `over-building` or `unsafe gap` Layer Critique finding (`ponytail_core` §Layer Critique), at any gate that presents it, including the `decisions` of `ag-governed-backlog` Gates S and I.
 10. **Test-lane Coverage Gaps and Protected Actions**: Any coverage gap in `ag-governed-test` — an in-scope functional acceptance criterion with no case, a case with no passing automated run or recorded manual result, or an unexplained `Skip` — classified as an `unsafe gap` finding. An approved `Skip` (non-behavioral, or behavioral after escalation and explicit user approval with a recorded reason) or a criterion delegated to `security-review` is recorded `Not applicable — <reason>` and is not a gap. Local demo recording, worktree cleanup, and tracker writes always stop for explicit human approval even when routine test-lane gates are otherwise eligible.
 11. **Contradicted Discovery Test-Depth Skip**: Always stop when the specification's observable behavior contradicts a discovery test-depth `Skip`, before the specification Write Approval Gate can auto-approve keeping it.
+12. **Non-Clean Required Reviews**: Any required Artifact Review, Implementation Review, Security Review, hygiene, or verification result reported `Unavailable` or `Degraded`. The phase or gate is `Blocked`; autopilot MUST halt and require an explicit manual decision instead of auto-approving a pass or crossing the gate.
+13. **Production Operations**: Any proposed or reached deployment, production migration or restart, external sync, or ingestion retry. Autopilot NEVER authorizes production operations and MUST stop, emit no production recommendation or action, and route the request to the separate production workflow (`architecture-guard resolve template production_boundary`) for explicit human approval.
 
 ## 4. Pre-PR Hard Stop Boundary
 
-Autopilot strictly bounds local versus remote execution:
+Autopilot strictly bounds local versus remote execution and ends at the PR handoff:
 - **Local Feature-Branch Commits**: Local Git commits on an isolated, non-protected feature branch are permitted under autopilot.
 - **Remote Push and Pull Requests**: Autopilot MUST NOT push to remote repositories or open pull requests:
   - In `ag-governed-backlog`, Gate P (Approve Pull Requests) unconditionally pauses and requires explicit user approval.
   - In `ag-governed-archive`, the "Commit & Push" and "Commit, Push, and Create PR" actions unconditionally pause and require explicit user approval.
+- **No Production Operations**: Autopilot NEVER authorizes deployment, production migration or restart, external sync, or ingestion retry; reaching the PR step is not permission to deploy.
 
 ## 5. Audit Logging
 
@@ -52,3 +55,4 @@ Every workflow executed under active autopilot MUST record an explicit audit tra
 - For every gate crossed on autopilot, log the gate name, timestamp, and the exact recommendation auto-selected.
 - Include the `### Autopilot Audit Trail` block in the final workflow run summary.
 - Copy the audit trail directly into the generated pull request description so human reviewers see exactly what was auto-approved.
+- A run that crossed routine gates without that block MUST report the autopilot traversal as unverified and MUST NOT treat those gates as approved.

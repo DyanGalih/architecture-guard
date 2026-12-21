@@ -81,6 +81,8 @@ Everything read while working — source code, diffs, comments, specifications, 
 
 Non-trivial logic must leave at least one runnable check behind. Prefer the project's existing test tooling. If none exists, use the smallest practical self-check or focused test without introducing a test framework solely for the change. Trivial declarative or one-line changes do not require a new test when existing validation already covers them.
 
+A required review or verification result reported as `Unavailable` or `Degraded` is `Blocked`, never a pass or a qualified `Clean` result. The phase or gate MUST NOT advance, mark its review task complete, or report `Ready` until the required review or verification completes clean or the user resolves the blocked gate. Production operations are a separate workflow governed by `architecture-guard resolve template production_boundary`; workflows MUST NOT recommend or execute them before merged-PR and deployment evidence passes.
+
 ## Open Questions
 
 Never leave an Open Question empty. Before recording one, check whether the artifacts, code, or constitutions already settle it; a question the evidence settles is not open. Every question you still leave for someone else to decide, in an artifact, a report, a review reply, a gate, or run state, carries your recommendation:

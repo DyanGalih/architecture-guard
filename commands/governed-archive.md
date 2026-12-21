@@ -16,6 +16,8 @@ Before continuing, you **MUST** read and apply `.architecture-guard/templates/po
 
 Read and apply `.architecture-guard/templates/capability_composition.md` (or `.specify/extensions/architecture-guard/templates/capability_composition.md` in a SpecKit extension install, or `templates/capability_composition.md` in the source checkout) before delegating to another Architecture Guard capability. Resolve and read the installed sibling skill or command file directly; do not treat a capability name, slash-command spelling, or Markdown path as an invocation. On Spec Kit extension installs, resolve a capability `<capability>` to the registered `speckit.architecture-guard.ag-<capability>` command file in the agent's command directory, or to `.specify/extensions/architecture-guard/commands/<capability>.md`.
 
+**Production Operation Boundary**: Archive NEVER recommends or executes deployment, production migration or restart, external sync, or ingestion retry; those belong to a separate production workflow and require Implementation Review passed, final verification passed against `main`, Gate 3 approved, `merged_pr_id != empty`, `PR.state == MERGED`, `deployed_commit == PR.merge_commit`, and verified deployment target and commit. Never include production operations in `Recommended Next Step`.
+
 ## Input & Context Loading
 
 Before making decisions or delegating work, read these inputs explicitly with file-reading tools:

@@ -46,7 +46,7 @@ After discovery and specification (Step 1) succeed, present the specification an
 
 ### Human Gate 1 - Approve Plan and Tasks
 
-Present the resolved plan and task artifacts, the **Artifact Review** status (Clean, Not converged, Blocked, or Unavailable, with qualifiers), and any blocking or open findings. Obtain explicit user approval before starting implementation. Approval of artifacts does not approve unrelated writes or Git operations.
+Present the resolved plan and task artifacts, the **Artifact Review** status (Clean, Not converged, Blocked, or Unavailable, with qualifiers), and any blocking or open findings. If Artifact Review or any required review or verification result is `Unavailable` or `Degraded`, set the status to `Blocked`; do not approve Gate 1. Obtain explicit user approval before starting implementation. Approval of artifacts does not approve unrelated writes or Git operations.
 
 ### Step 3 - Governed Implementation and Implementation Review Loop
 
@@ -54,7 +54,7 @@ Run `/speckit.architecture-guard.ag-governed-implement`. It owns the Implementat
 
 ### Human Gate 2 - Review Implementation
 
-Present modified files, completed tasks, the **Implementation Review** status, test results, and the verification result. Obtain explicit user approval before the final review.
+Present modified files, completed tasks, the **Implementation Review** status, test results, and the verification result. If Implementation Review or any required review or verification result is `Unavailable` or `Degraded`, set the status to `Blocked` and do not mark review tasks complete or report `Ready`; do not approve Gate 2. Obtain explicit user approval before the final review.
 
 ### Step 4 - Final Review
 
@@ -63,13 +63,13 @@ Present modified files, completed tasks, the **Implementation Review** status, t
 In this SpecKit extension channel, `/speckit.architecture-guard.ag-verify` verifies the active feature's artifacts and implementation and dispatches the registered Security Review branch command. It takes no `base=<ref>` argument and does not apply the pull-request change checks (governance, intent, story scope, tests, secrets, security-sensitive files) to the whole branch diff. Do not report this final review as whole-branch or pull-request-equivalent coverage.
 
 1. Run `/speckit.architecture-guard.ag-verify` directly only when the result is missing or stale (code changed after it ran). When the host can run a fresh subagent, run it in a fresh context so it does not grade work it produced.
-2. A pass requires task and requirement evidence, architecture and security-policy compliance, repository hygiene results, and no unresolved blocking findings. Do not equate unavailable optional integrations with a pass.
+2. A pass requires task and requirement evidence, architecture and security-policy compliance, repository hygiene results, and no unresolved blocking findings. Any required review or verification result reported `Unavailable` or `Degraded` is `Blocked`, never a pass or qualified `Clean`; do not equate unavailable integrations with a pass.
 3. Report **Change Checks** as `Unavailable: not provided by the SpecKit extension channel`, and tell the user that the standalone Architecture Guard skills (`ag-verify base=<destination branch>` or `ag-review-pr`) run them on the whole branch.
 4. If the result reports findings that need code changes, return to Step 3 with those findings as input, then repeat this step. At most 2 such returns per run. If findings remain after the second, stop, report what each return changed, and ask the user how to proceed. A finding that needs a product or architecture decision goes to the user instead of back into the loop.
 
 ### Human Gate 3 - Approve Final Review
 
-Present the final review result, the Change Checks status, and any accepted or advisory findings. Obtain explicit user approval before the archival handoff.
+Present the final review result, the Change Checks status, and any accepted or advisory findings. If the final review or any required review or verification result is `Unavailable` or `Degraded`, set the status to `Blocked`; do not approve Gate 3 or suggest archival. Obtain explicit user approval before the archival handoff.
 
 ### Step 5 - Optional Archival Handoff
 
@@ -103,6 +103,8 @@ Return a concise lifecycle summary containing:
 - Never cross a human gate based on an earlier phase's approval.
 - Do not duplicate the delegated convergence loops; they keep their own pass limits and stop conditions.
 - Never suggest archival before the final review is clean and Gate 3 is approved.
+- Never recommend or execute deployment, production migration or restart, external sync, or ingestion retry; production operations belong to a separate workflow and require Implementation Review passed, final verification passed against `main`, Gate 3 approved, `merged_pr_id != empty`, `PR.state == MERGED`, `deployed_commit == PR.merge_commit`, and verified deployment target and commit.
+- A required review or verification result reported `Unavailable` or `Degraded` is `Blocked`, never a pass or qualified clean; no gate or autopilot approval may cross it.
 - Never claim Agent Teams behavior when the host capability is unavailable.
 - Preserve unrelated and uncommitted work throughout the lifecycle.
 

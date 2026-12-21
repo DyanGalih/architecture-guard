@@ -35,6 +35,10 @@ Resolve and apply `agent_execution` with `architecture-guard resolve template ag
 
 Resolve and apply the `capability_composition` template with `architecture-guard resolve template capability_composition` before delegating to another Architecture Guard capability. Resolve and read the installed sibling skill or command file directly; do not treat a capability name or Markdown path as an invocation.
 
+## Production Operation Boundary
+
+Resolve and apply `production_boundary` with `architecture-guard resolve template production_boundary`. Discovery NEVER recommends or executes production operations; deployment, production migration or restart, external sync, and ingestion retry belong to a separate production workflow.
+
 You are orchestrating the `ag-governed-discover` workflow for `architecture-guard`.
 
 This command coordinates an architecture-aware brainstorming and discovery phase before a formal specification is written. It helps ideas align with existing historical and architectural constraints, reducing drift early in the lifecycle while still leaving final validation to `ag-governed-spec`.
@@ -254,13 +258,15 @@ When the Route is the backlog route (a **large** class whose populated **Backlog
 When the Backlog Queue choice is **Resume backlog first**, run `ag-governed-backlog` and keep this draft for later.
 ```
 
+The Discovery Summary Draft MUST end with an explicit request for the user's approval of the draft and of the transition to delivery. Do not create a branch, change container, or artifact or write code until the user explicitly approves the draft and transition. `Recommended Next Step` MUST name only a governed capability and MUST NOT include production, migration, deployment, restart, or ingestion commands or recommendations; production operations belong to a separate production workflow.
+
 ## Guardrails
 
 - **Conversational**: The goal is discussion and alignment, not outputting massive markdown files immediately.
 - **Task type explicit**: Detect and record `development` versus `testing-only` read-only, with its change kind (`feature`, `bug-fix`, `performance`, `enhancement`, `refactor`, `docs-chore`) and non-behavioral skip path; testing-only runs `ag-governed-test` directly through its test plan, test tasks, test implementation, run/verify, optional recording, and internal review phases, development runs the current route and then `ag-governed-test` with positive and negative functional scenarios by default.
 - **Non-Blocking Governance**: Treat the architecture constitution as authoritative context. Clearly warn on drift, recommend compliant alternatives, and only stop the path when a rule is explicitly blocking or P0.
 - **Ponytail Pragmatism**: Advocate for the simplest, lowest-effort solution that satisfies the user's goal without over-engineering.
-- **Strictly Read-Only**: Discovery is strictly read-only. Do not create, modify, delete, install, upgrade, or format source files, dependency manifests, lockfiles, tests, specs, plans, tasks, or configuration. Only inspect files and discuss options. Implementation requires an explicit transition to governed-spec, governed-plan, or governed-implement.
+- **Strictly Read-Only**: Discovery is strictly read-only. Do not create branches, commits, or SDD change artifacts, or modify, delete, install, upgrade, or format source files, dependency manifests, lockfiles, tests, specs, plans, tasks, or configuration; do not run production, migration, deployment, restart, or ingestion commands; do not include production or deployment recommendations in the draft or `Recommended Next Step`. Only inspect files, memory, and governance and discuss options. Discovery MUST stop after the Discovery Summary Draft and request explicit approval of that draft and of the transition; without that recorded approval, do not create a branch, change container, or artifact or write code. Implementation requires that explicit transition to governed-spec, governed-plan, or governed-implement.
 - **Read-Only Toward Jira and Governance**: Never comment on, transition, link, create, or edit Jira issues, and never edit a constitution, workflow, template, or rule file. Story sets and governance changes are proposals for the user.
 - **Override Handling**: If the user attempts to skip, override, or prematurely exit the discovery stage, you MUST pause and ask them to choose one of three paths: 1) Create the Discovery Summary Draft based on the discussion so far, 2) Exit discovery immediately (warning them that current discovery context will be lost), or 3) Continue the discovery discussion.
 
