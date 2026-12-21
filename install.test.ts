@@ -6043,18 +6043,22 @@ test('discovery detects development versus testing-only tasks and routes each co
   assert.match(step75, /if the scenarios cannot be derived or confirmed, stop with an explicit missing-scenarios result instead of silently omitting the handoff/);
   assert.match(step75, /no calling workflow or skill has already scheduled the `ag-governed-test` handoff/);
   assert.match(step75, /continue with the registered `ag-governed-test` capability in workflow-bound mode/);
-  assert.match(step75, /do not run the test lane for `testing-only` tasks[\s\S]*?change with a recorded `Skip` reason/);
+  assert.match(step75, /do not run the test lane for `testing-only` tasks[\s\S]*?change whose recorded `Skip` is non-behavioral or an approved behavioral `Skip` recorded after escalation/);
   assert.match(step75, /After the test lane writes test code, fixtures, or artifacts, rerun the mandatory verification gate from Step 7 before reporting completion/);
   assert.match(step75, /Set `## Implementation Status` to `Ready to merge` only when the test lane reports no failed case, no `unsafe gap` coverage finding, no `Unmet` required evidence, and a `Passed` or `Passed with risks` verdict/);
-  assert.match(step75, /when the test lane does not run because the change has a recorded `Skip` reason, preserve that reason and base `Ready to merge` on the mandatory Step 7 implementation verification result/);
+  assert.match(step75, /when the test lane does not run because the recorded `Skip` is non-behavioral or an approved behavioral `Skip`, preserve that reason and base `Ready to merge` on the mandatory Step 7 implementation verification result/);
   assert.match(implement, /\[Ready to merge \/ Needs test fix \/ Needs security fix \/ Needs architecture refactor \/ Needs constitution update\]/);
   assert.match(step75, /When the calling workflow already owns the handoff, report that handoff in \*\*Recommended Next Step\*\* instead of running it twice/);
+  assert.match(step75, /require that caller to rerun the mandatory verification gate from Step 7 after the test lane writes any test code, fixtures, or artifacts, including only a test plan or test tasks, before reporting completion/);
 
   const workflow = orchestrationPrompt('workflow.md');
   assert.match(workflow, /Task Type` is `testing-only`[\s\S]*?do not run specification, planning, tasks, or implementation[\s\S]*?run the registered `ag-governed-test` capability/);
   assert.match(workflow, /apply `ag-governed-discover` Step 1\.5's task-type detection read-only to the direct request/);
   assert.match(workflow, /or the direct request is classified `testing-only`/);
   assert.match(workflow, /continue with the registered `ag-governed-test` capability in workflow-bound mode/);
+  assert.match(workflow, /When the change has a recorded `Skip` that is non-behavioral or an approved behavioral `Skip` recorded after escalation, do not dispatch `ag-governed-test`; preserve the Skip reason in the workflow outcome and summary/);
+  assert.match(workflow, /After the test lane writes test code, fixtures, or artifacts, including only a test plan or test tasks, rerun the mandatory verification gate from `ag-governed-implement` Step 7 before reporting completion or presenting Gate 2/);
+  assert.match(workflow, /stale \(code or test-lane artifact changed after it ran\)/);
   assert.match(workflow, /positive and negative Playwright tests and the narrated Playwright demo scene/);
   assert.match(workflow, /detailed per-step descriptions, step details, expected results, and drawn cursor mouse\/click feedback/);
   assert.match(workflow, /Recording runs only after explicit local demo opt-in and approval/);
@@ -6065,6 +6069,7 @@ test('discovery detects development versus testing-only tasks and routes each co
 
   const backlog = orchestrationPrompt('governed-backlog.md');
   assert.match(backlog, /`development` group whose implementation review and verification passed, continue with the registered `ag-governed-test` capability/);
+  assert.match(backlog, /When the group has a recorded `Skip` that is non-behavioral or an approved behavioral `Skip` recorded after escalation, do not dispatch `ag-governed-test`; preserve the Skip reason in the group's report and summary/);
   assert.match(backlog, /`testing-only` group[\s\S]*?skips implementation and runs `ag-governed-test` directly/);
   assert.match(backlog, /`testing-only` group bypasses `ag-governed-spec`, Step 5, and implementation/);
   assert.match(backlog, /create its change with \{adapter_command:create-change\} as a change having no specification delta/);
