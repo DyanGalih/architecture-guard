@@ -242,7 +242,7 @@ Run {adapter_command:verify} after implementation and reviews. When the caller s
 
 ### Step 7.5 — Continue into Governed Test
 
-When the change is `development` (change kind `feature`, `bug-fix`, `performance`, or `enhancement`) and no calling workflow or skill has already scheduled the `ag-governed-test` handoff (for example `ag-workflow` and `ag-governed-backlog` continue into the test lane after this skill), continue with the registered `ag-governed-test` capability in workflow-bound mode for the active change and owning repository. Use the approved `- **Depth**:` answer from discovery or the specification without asking the test-depth question again. Report the test lane's outcome, `Unmet` items, coverage findings, and any unmet evidence in the summary; do not run the test lane for `testing-only` tasks (already handled there) or for a non-behavioral change with a recorded `Skip` reason. When the calling workflow already owns the handoff, report that handoff in **Recommended Next Step** instead of running it twice.
+When the change is `development` and has approved functional test scenarios with no recorded `Skip` (including a `refactor` that explicitly requires observable-behavior tests) and no calling workflow or skill has already scheduled the `ag-governed-test` handoff (for example `ag-workflow` and `ag-governed-backlog` continue into the test lane after this skill), continue with the registered `ag-governed-test` capability in workflow-bound mode for the active change and owning repository. Use the approved `- **Depth**:` answer from discovery or the specification without asking the test-depth question again. Report the test lane's outcome, `Unmet` items, coverage findings, and any unmet evidence in the summary; do not run the test lane for `testing-only` tasks (already handled there) or for a change with a recorded `Skip` reason. After the test lane writes test code, fixtures, or artifacts, rerun the mandatory verification gate from Step 7 before reporting completion. Set `## Implementation Status` to `Ready to merge` only when the test lane reports no failed case, no `unsafe gap` coverage finding, no `Unmet` required evidence, and a `Passed` or `Passed with risks` verdict; otherwise select a non-ready status and name the failing tests, coverage gaps, or unmet items. When the calling workflow already owns the handoff, report that handoff in **Recommended Next Step** instead of running it twice.
 
 ### Step 8 — Proactive Durable Memory Preservation
 
@@ -315,7 +315,7 @@ The command MUST return:
 - **Remaining Findings**: [None or findings left after the loop]
 
 ## Implementation Status
-- [Ready to merge / Needs security fix / Needs architecture refactor / Needs constitution update]
+- [Ready to merge / Needs test fix / Needs security fix / Needs architecture refactor / Needs constitution update]
 
 ## Recommended Next Step
 - [e.g., Merge changes]
