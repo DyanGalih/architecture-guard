@@ -19,6 +19,10 @@ The selected adapter's bindings for this command are:
 
 Before any SDD artifact lookup or command, establish the active change scope with {adapter_command:change-scope}, unless the user or a calling skill gave explicit artifact paths. If no unambiguous scope can be resolved, stop and ask the user rather than continuing without one.
 
+## Explicit Application-Scope Mode
+
+When a calling skill (for example `ag-functional-audit`) supplies an explicit case artifact path and checklist destination with no active change, render the manual rendition from that case artifact and write the checklist to the supplied destination. Do not run {adapter_command:change-scope} and do not require change artifacts for that scope. Keep the same case IDs, source criteria, case-record fields, and numbered steps. When both the confirmed case set and the outstanding `not measured` evidence set are empty, report that there is nothing to render and write no checklist.
+
 ## Standalone Resource Resolution
 
 Architecture Guard engine resources are standalone package resources. Never search an SDD-tool directory, an extension directory, or a source checkout for them. An adapter path under `.architecture-guard` is an editable local override location, not proof that the resource was copied.
@@ -69,9 +73,9 @@ Use the host command's native argument text as an optional change name or artifa
 
 ## Step 1 — Load Inputs
 
-1. Always read the change's confirmed functional case records from `{adapter_path:test-scenarios}`, keeping each case's identifier and numbered steps; when a case has no identifier, number cases `S1`, `S2`, … in document order and say so. Read acceptance criteria from `{adapter_path:spec}` to confirm every in-scope functional criterion maps to a case; when the change has no specification delta, read acceptance criteria from the proposal's `## Stories` section (or the Discovery Summary Draft's acceptance criteria when no proposal exists) instead of requiring `{adapter_path:spec}`. Record approved non-behavioral `Skip` and `security-review`-owned criteria as `Not applicable — <reason>` instead of requiring a case.
-2. Read `{adapter_path:tasks}` and `{adapter_path:plan}` for test tasks and the tests they name.
-3. Resolve the evidence-first contract with `architecture-guard resolve template evidence_first` and read the change's evidence records, including every `not measured` record (label, pre-fix commit, data setup, before-and-after capture steps, expected direction, checksum canonicalization).
+1. Always read the change's confirmed functional case records from `{adapter_path:test-scenarios}`, keeping each case's identifier and numbered steps; when a case has no identifier, number cases `S1`, `S2`, … in document order and say so. Read acceptance criteria from `{adapter_path:spec}` to confirm every in-scope functional criterion maps to a case; when the change has no specification delta, read acceptance criteria from the proposal's `## Stories` section (or the Discovery Summary Draft's acceptance criteria when no proposal exists) instead of requiring `{adapter_path:spec}`. In explicit application-scope mode, read the confirmed case records from the caller-supplied explicit case artifact path instead of `{adapter_path:test-scenarios}`, and resolve source criteria from the sources those case records cite instead of `{adapter_path:spec}`, the proposal, or a Discovery Summary Draft; ask the user only for criteria that remain unresolved. Record approved non-behavioral `Skip` and `security-review`-owned criteria as `Not applicable — <reason>` instead of requiring a case.
+2. Read `{adapter_path:tasks}` and `{adapter_path:plan}` for test tasks and the tests they name. In explicit application-scope mode, skip change-scoped task and plan reads.
+3. Resolve the evidence-first contract with `architecture-guard resolve template evidence_first` and read the change's evidence records, including every `not measured` record (label, pre-fix commit, data setup, before-and-after capture steps, expected direction, checksum canonicalization). In explicit application-scope mode, read evidence records only from an explicit caller-supplied evidence source when one is supplied; otherwise there are no evidence records.
 
 ## Case Rendition
 
@@ -97,7 +101,7 @@ Apply the evidence-first contract's Shared-Environment Safety rules (`architectu
 
 ## Write the Checklist
 
-Preview the target, then write `test-guide.md` in the folder that holds `{adapter_path:tasks}`. On a rerun, update that file in place: add, change, or remove steps to match the confirmed cases, and keep the results already recorded (Pass/Fail marks and evidence values) for steps that did not change, each with the commit and environment it was captured on. When the change commit or the setup differs from that record, mark the result `stale (<commit>, <environment>)`, keep it as history, and leave the step to be run again: a result counts only for the commit and environment it was captured on. Use this template:
+Preview the target, then write `test-guide.md` in the folder that holds `{adapter_path:tasks}`; in explicit application-scope mode, write it to the caller-supplied checklist destination instead. On a rerun, update that file in place: add, change, or remove steps to match the confirmed cases, and keep the results already recorded (Pass/Fail marks and evidence values) for steps that did not change, each with the commit and environment it was captured on. When the change commit or the setup differs from that record, mark the result `stale (<commit>, <environment>)`, keep it as history, and leave the step to be run again: a result counts only for the commit and environment it was captured on. Use this template:
 
 ```markdown
 # Test Guide: <change>

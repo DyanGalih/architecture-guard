@@ -141,6 +141,7 @@ const COMMANDS = [
   'governed-archive',
   'housekeeping',
   'release',
+  'functional-audit',
 ];
 
 const COMMAND_ALIASES: Record<string, string[]> = {

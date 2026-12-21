@@ -41,9 +41,10 @@ flowchart TD
 ## 5. Whole-Codebase Audit (`ag-audit`)
 - Read-only full-codebase audit against project constitutions (or built-in best-practice fallbacks) producing an evidence-ready backlog proposal—written to disk only after user approval.
 
-## 6. End-to-End & Manual Testing (`ag-e2e-testing`, `ag-test-guide`)
+## 6. End-to-End & Manual Testing (`ag-e2e-testing`, `ag-test-guide`, `ag-functional-audit`)
 - `ag-e2e-testing`: Evaluates whether a feature requires end-to-end coverage and authors Playwright browser or API tests (requires Playwright in target project).
-- `ag-test-guide`: Generates a manual test checklist and evidence table for acceptance criteria automated tests cannot cover.
+- `ag-test-guide`: Generates a manual test checklist and evidence table for acceptance criteria automated tests cannot cover; explicit application-scope mode renders from a caller-supplied case artifact path without an active change and writes nothing when both case and evidence sets are empty.
+- `ag-functional-audit`: Runs an interactive application-wide functional quality assessment without an active change. It discovers functionality into `.architecture-guard/functional/inventory.md`, keeps authoritative cases in `.architecture-guard/functional/cases.md`, delegates Playwright authoring/execution/evidence and manual guides to `ag-governed-test` and `ag-test-guide`, reports separate coverage dimensions in `.architecture-guard/functional/coverage.md` (never one combined percentage), writes a consolidated report under `.architecture-guard/functional/reports/<YYYY-MM-DD>.md`, and keeps a persistent workspace baseline. Playwright tests and evidence stay in the application repository under `e2e.path` and `e2e.evidence`. Security Review remains optional, advisory, non-blocking, and never auto-invoked.
 
 ## 7. Unified Severity Scale
 - Architecture (`P0` blocking vs advisory `P1`/`P2`), Security (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW` with OWASP/CWE IDs), and Hygiene (`CRITICAL`..`INFO`, blocking only per `repository_hygiene.fail_on` policy) are evaluated independently so advisory findings never silently mask `P0` blocks.
