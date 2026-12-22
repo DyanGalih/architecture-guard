@@ -1172,7 +1172,7 @@ test('production boundary gates production operations and is wired into workflow
     /normalize the host-reported merged state to canonical `PR\.state`/,
     /PR\.state == MERGED/,
     /PR\.merge_commit` available and non-empty/,
-    /deployed_commit == PR\.merge_commit/,
+    /deployed_commit == landed_revision/,
     /production data or runtime external sync/,
     /planning tracker synchronization/,
     /\{forge_command:pr-view\}/,
@@ -1207,15 +1207,82 @@ test('production boundary gates production operations and is wired into workflow
 test('production boundary blocks missing merge evidence and resumes at the first missing governed phase', () => {
   const boundary = fs.readFileSync(path.join(repoRoot, 'templates/production_boundary.md'), 'utf8');
   assert.match(boundary, /If any item is missing, unverified, `Unavailable`, or `Degraded`, report `Blocked`/);
-  assert.match(boundary, /Never guess a merge commit/);
+  assert.match(boundary, /Never guess a landed revision/);
   assert.match(boundary, /do not jump to production or retry ingestion/);
   assert.match(boundary, /PR\.merge_commit` available and non-empty/);
-  assert.match(boundary, /deployed_commit == PR\.merge_commit/);
+  assert.match(boundary, /deployed_commit == landed_revision/);
   assert.match(orchestrationPrompt('workflow.md'), /never jump to production or retry ingestion/);
   assert.match(orchestrationPrompt('governed-implement.md'), /NEVER recommend or execute deployment, production migration or restart, production data or runtime external sync, or ingestion retry/);
   assert.doesNotMatch(orchestrationPrompt('governed-implement.md'), /pm2\s+restart/i);
   assert.match(fs.readFileSync(path.join(repoRoot, 'commands/governed-implement.md'), 'utf8'), /Production Operation Boundary/);
-  assert.match(fs.readFileSync(path.join(repoRoot, 'commands/verify.md'), 'utf8'), /deployed_commit == PR\.merge_commit/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'commands/verify.md'), 'utf8'), /deployed_commit == landed_revision/);
+});
+
+test('production boundary separates deployment authorization from post-deployment verification', () => {
+  const boundary = fs.readFileSync(path.join(repoRoot, 'templates/production_boundary.md'), 'utf8');
+  const preStart = boundary.indexOf('## Pre-deployment Authorization Evidence');
+  const postStart = boundary.indexOf('## Post-deployment Verification Evidence');
+  const forbiddenStart = boundary.indexOf('## Forbidden Production Actions');
+  assert.ok(preStart >= 0 && postStart > preStart && forbiddenStart > postStart, 'template has separate pre-deployment and post-deployment evidence sections');
+  const pre = boundary.slice(preStart, postStart);
+  const post = boundary.slice(postStart, forbiddenStart);
+  for (const expected of [/Implementation Review passed/, /Final verification passed against `main`/, /Gate 3 approved/, /approved_revision/, /merged_pr_id != empty/, /PR\.state == MERGED/, /landed_revision/, /intended deployment commit equals `landed_revision`/, /deployment target identity/]) {
+    assert.match(pre, expected);
+  }
+  assert.doesNotMatch(pre, /deployed_commit\s*==/, 'pre-deployment authorization must not require deployed_commit');
+  assert.match(post, /deployed_commit == landed_revision/);
+  assert.match(post, /target identity/);
+  assert.match(post, /later production operation/);
+  const resume = boundary.slice(boundary.indexOf('## Resume Behavior'));
+  assert.match(resume, /final verification against `main`/);
+  assert.doesNotMatch(resume, /final verification against the destination branch/);
+});
+
+test('production boundary verifies deployed commit before later production operations', () => {
+  const boundary = fs.readFileSync(path.join(repoRoot, 'templates/production_boundary.md'), 'utf8');
+  const postStart = boundary.indexOf('## Post-deployment Verification Evidence');
+  const forbiddenStart = boundary.indexOf('## Forbidden Production Actions');
+  assert.ok(postStart >= 0 && forbiddenStart > postStart, 'post-deployment evidence section exists');
+  const post = boundary.slice(postStart, forbiddenStart);
+  assert.match(post, /deployed_commit == landed_revision/);
+  assert.match(post, /deployed_commit` or target identity is missing, mismatched, unverified, `Unavailable`, or `Degraded`, report `Blocked`/);
+  assert.match(post, /Never guess `deployed_commit` or substitute the pull request head SHA/);
+  assert.match(boundary, /production migration or restart, production data or runtime external sync, or ingestion retry/);
+  assert.match(boundary, /Autopilot NEVER authorizes production operations/);
+  assert.match(boundary, /planning tracker synchronization/);
+});
+
+test('production boundary accepts host-proven fast-forward landed revision', () => {
+  const boundary = fs.readFileSync(path.join(repoRoot, 'templates/production_boundary.md'), 'utf8');
+  const gitlab = fs.readFileSync(path.join(repoRoot, 'adapters/forges/gitlab.md'), 'utf8');
+  assert.match(boundary, /\*\*Fast-forward merge\*\*/);
+  assert.match(boundary, /non-squash fast-forward/);
+  assert.match(boundary, /head at merge equals `approved_revision`/);
+  assert.match(boundary, /Target-branch containment alone is never sufficient evidence/);
+  assert.match(boundary, /`Unavailable` or `Blocked`/);
+  assert.match(gitlab, /non-squash fast-forward/);
+  assert.match(gitlab, /head at merge equals `approved_revision`/);
+  assert.match(gitlab, /target-branch containment alone is never sufficient evidence/i);
+  assert.match(gitlab, /squash_commit_sha/);
+  for (const file of ['commands/governed-discover.md', 'commands/governed-implement.md', 'commands/verify.md', 'commands/governed-archive.md', 'commands/workflow.md']) {
+    const legacy = fs.readFileSync(path.join(repoRoot, file), 'utf8');
+    assert.match(legacy, /pre-deployment authorization evidence/i, file);
+    assert.match(legacy, /post-deployment verification/i, file);
+    assert.match(legacy, /deployed_commit == landed_revision/, file);
+    assert.match(legacy, /non-squash fast-forward/, file);
+    assert.match(legacy, /head at merge equals `approved_revision`/, file);
+    assert.doesNotMatch(legacy, /deployed_commit == PR\.merge_commit/, file);
+  }
+});
+
+test('production boundary fast-forward exception does not weaken other merge strategies', () => {
+  const boundary = fs.readFileSync(path.join(repoRoot, 'templates/production_boundary.md'), 'utf8');
+  assert.match(boundary, /\*\*Merge commit\*\*[\s\S]*?PR\.merge_commit/);
+  assert.match(boundary, /\*\*Squash merge\*\*/);
+  assert.match(boundary, /\*\*Rebase merge\*\*/);
+  assert.match(boundary, /For merge-commit, squash, and rebase strategies, never substitute the pull request head SHA/);
+  assert.match(boundary, /changed after approval[\s\S]*renewed review and approval[\s\S]*`Blocked`/);
+  assert.match(boundary, /never guess or use a branch name or branch tip as evidence/);
 });
 
 test('PR review follow-up fixes keep optional reviews non-blocking and gate boundaries in order', () => {
