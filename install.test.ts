@@ -1233,6 +1233,8 @@ test('PR review follow-up fixes keep optional reviews non-blocking and gate boun
       const prompt = fs.readFileSync(path.join(repoRoot, dir, file), 'utf8');
       assert.match(prompt, /when it is not required, record the unavailable optional review as non-blocking coverage/, `${dir}/${file}`);
       assert.match(prompt, /clears the missing-skill block for that pass only; each pass needs its own record/, `${dir}/${file}`);
+      assert.match(prompt, /perform the documented manual architecture review in a fresh context for that pass and record its verdict and evidence/, `${dir}/${file}`);
+      assert.match(prompt, /unless a completed documented manual architecture review with its verdict and evidence is recorded for that pass/, `${dir}/${file}`);
     }
     const implement = fs.readFileSync(path.join(repoRoot, dir, 'governed-implement.md'), 'utf8');
     assert.match(implement, /when it is not required, record the unavailable optional review as non-blocking coverage/, `${dir}/governed-implement.md`);
