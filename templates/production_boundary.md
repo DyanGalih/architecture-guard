@@ -14,7 +14,11 @@ Resolve this template with `architecture-guard resolve template production_bound
    - `merged_pr_id != empty` (the merged pull request number)
    - normalize the host-reported merged state to canonical `PR.state`: GitHub merged/MERGED, GitLab `merged`, Bitbucket merged/MERGED, Azure DevOps completed status; require `PR.state == MERGED` and reject unknown or non-merged states as `Blocked`
    - `PR.merge_commit` available and non-empty: use the actual landed merge commit or the host-reported landed squash commit; never substitute the pull request head SHA
-   - the merged pull request corresponds to `approved_revision` under the host's merge strategy; verify the landed commit or merged content matches `approved_revision`, and if the pull request head changed after approval or the merge cannot be tied to `approved_revision`, require renewed review and approval and report `Blocked`
+   - the merged pull request corresponds to `approved_revision` under the host's merge strategy, using host-verifiable landed evidence:
+     - **Merge commit**: verify the pull request head recorded at merge equals `approved_revision` and that the landed merge result contains it (for example `approved_revision` is a parent of `PR.merge_commit`, or the host reports the same merged head).
+     - **Squash merge**: verify the pull request head recorded at merge equals `approved_revision`, and verify the host-reported landed squash commit was produced from that approved head (compare the landed commit or merged content with `approved_revision` when the host does not report the source head).
+     - **Rebase merge**: verify the landed rebased commits correspond to `approved_revision` using the host-reported merged head or patch/tree equivalence between the rebased result and `approved_revision`.
+     - If the pull request head changed after approval or the host cannot supply evidence tying the landed result to `approved_revision`, require renewed review and approval and report `Blocked`; never guess or use a branch name or branch tip as evidence.
 6. **Deployment target and deployed commit verified**:
    - `deployed_commit == PR.merge_commit`
    - the deployment target identity is recorded and matches the intended environment.

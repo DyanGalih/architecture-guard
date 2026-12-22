@@ -1184,6 +1184,10 @@ test('production boundary gates production operations and is wired into workflow
     if (expected instanceof RegExp) assert.match(boundary, expected);
     else assert.ok(boundary.includes(expected), expected);
   }
+  for (const strategy of ['Merge commit', 'Squash merge', 'Rebase merge', 'patch/tree equivalence', 'host-verifiable landed evidence']) {
+    assert.ok(boundary.includes(strategy), `production boundary defines ${strategy} evidence`);
+  }
+  assert.match(boundary, /never guess or use a branch name or branch tip as evidence/);
   for (const file of ['governed-discover.md', 'workflow.md', 'governed-implement.md', 'verify.md', 'governed-archive.md', 'release.md']) {
     assert.match(orchestrationPrompt(file), /architecture-guard resolve template production_boundary/, file);
   }
