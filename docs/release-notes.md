@@ -27,6 +27,16 @@
 - **Autopilot**: Human assistance, exploration charters, and prerequisite
   installs in the test lane always stop for the user.
 
+## 3.20.0
+
+- **Senior functional tester contract** (`#124`): Adds a shared functional
+  tester contract with AI-interactive, human-assisted, observed, and
+  risk-aware testing behavior.
+- **Persisted discovery source of truth** (`#123`): Persists approved
+  discovery summaries and makes them authoritative across governed delivery.
+- **Workflow and production boundaries** (`#121`): Tightens review, hygiene,
+  merge-strategy, and production-boundary enforcement across governance flows.
+
 ## 3.19.0
 
 - **Persisted discovery source of truth**: Adds the required `discovery` adapter
