@@ -43,7 +43,7 @@ Resolve and apply the `capability_composition` template with `architecture-guard
 
 ## Production Operation Boundary
 
-Resolve and apply `production_boundary` with `architecture-guard resolve template production_boundary`. Archive NEVER recommends or executes production operations; deployment, production migration or restart, external sync, and ingestion retry belong to a separate production workflow and `Recommended Next Step` must never include them.
+Resolve and apply `production_boundary` with `architecture-guard resolve template production_boundary`. Archive NEVER recommends or executes production operations; deployment, production migration or restart, production data or runtime external sync, and ingestion retry belong to a separate production workflow and `Recommended Next Step` must never include them.
 
 ## Repository Context
 

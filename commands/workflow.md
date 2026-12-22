@@ -103,7 +103,7 @@ Return a concise lifecycle summary containing:
 - Never cross a human gate based on an earlier phase's approval.
 - Do not duplicate the delegated convergence loops; they keep their own pass limits and stop conditions.
 - Never suggest archival before the final review is clean and Gate 3 is approved.
-- Never recommend or execute deployment, production migration or restart, external sync, or ingestion retry; production operations belong to a separate workflow and require Implementation Review passed, final verification passed against `main`, Gate 3 approved, `merged_pr_id != empty`, `PR.state == MERGED`, `deployed_commit == PR.merge_commit`, and verified deployment target and commit.
+- Never recommend or execute deployment, production migration or restart, production data or runtime external sync, or ingestion retry; production operations belong to a separate workflow and require Implementation Review passed, final verification passed against `main`, Gate 3 approved, `merged_pr_id != empty`, `PR.state == MERGED`, `deployed_commit == PR.merge_commit`, and verified deployment target and commit. Approved planning tracker synchronization (Jira/GitHub issue sync) keeps its existing explicit approval gate and is not a production operation.
 - A required review or verification result reported `Unavailable` or `Degraded` is `Blocked`, never a pass or qualified clean; no gate or autopilot approval may cross it.
 - Never claim Agent Teams behavior when the host capability is unavailable.
 - Preserve unrelated and uncommitted work throughout the lifecycle.

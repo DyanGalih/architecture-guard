@@ -109,7 +109,7 @@ memory synthesis -> implement (with Ponytail pragmatism) -> security review -> a
 /ag-governed-implement
 ```
 
-> Companion extensions are optional. Architecture Guard degrades gracefully and does not require `flash-mem` or Security Review to function. It orchestrates workflows only when companion artifacts or extensions are available.
+> Flash-Mem is optional. Security Review is conditional on a callable host operation; security-sensitive governed delivery requires it and a required review reported `Unavailable` or `Degraded` blocks rather than passing. Provision the companion integration before starting work; unavailable optional checks are reported rather than passing silently.
 
 Automated feedback loops are bounded review-and-repair loops, not unrestricted autonomy. Human gates remain required for approved artifacts, implementation evidence, external synchronization, publishing, pushing, posting, approval, and other protected effects.
 

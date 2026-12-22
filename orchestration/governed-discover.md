@@ -37,7 +37,7 @@ Resolve and apply the `capability_composition` template with `architecture-guard
 
 ## Production Operation Boundary
 
-Resolve and apply `production_boundary` with `architecture-guard resolve template production_boundary`. Discovery NEVER recommends or executes production operations; deployment, production migration or restart, external sync, and ingestion retry belong to a separate production workflow.
+Resolve and apply `production_boundary` with `architecture-guard resolve template production_boundary`. Discovery NEVER recommends or executes production operations; deployment, production migration or restart, production data or runtime external sync, and ingestion retry belong to a separate production workflow.
 
 You are orchestrating the `ag-governed-discover` workflow for `architecture-guard`.
 

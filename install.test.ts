@@ -1112,6 +1112,12 @@ test('review unavailable or degraded blocks gates and autopilot while review CLI
   assert.match(auto, /Non-Clean Required Reviews/);
   assert.match(auto, /Unavailable` or `Degraded/);
   assert.match(auto, /Production Operations/);
+  for (const file of ['governed-delivery.md', 'governed-delivery-team.md', 'governed-implement.md']) {
+    assert.match(orchestrationPrompt(file), /Effective hygiene is clean when the runner reports no blocking findings/, file);
+  }
+  assert.match(orchestrationPrompt('verify.md'), /Effective hygiene is clean/);
+  assert.match(contract, /runner `degraded` status caused solely by built-in manual rules is cleared/);
+  assert.match(auto, /hygiene `degraded` status caused solely by built-in manual rules clears/);
   for (const command of ['review-artifacts', 'review-implementation']) {
     const result = spawnSync(process.execPath, [installer, command], { encoding: 'utf8' });
     assert.notEqual(result.status, 0, command);
@@ -1140,6 +1146,17 @@ test('review convergence blocks unavailable or degraded results instead of quali
     assert.match(legacy, /Do not report `Clean` with an `Unavailable` or `Degraded` qualifier/, file);
     assert.doesNotMatch(legacy, /Qualify `Clean` when the final pass was degraded: `architecture only`/, file);
   }
+  for (const file of ['governed-delivery.md', 'governed-delivery-team.md']) {
+    assert.match(orchestrationPrompt(file), /keep them in the convergence check/, file);
+    assert.match(orchestrationPrompt(file), /clears the missing-skill block for that artifact review/, file);
+  }
+  for (const file of ['governed-delivery.md', 'governed-delivery-team.md']) {
+    assert.match(fs.readFileSync(path.join(repoRoot, 'commands', file), 'utf8'), /keep them in the convergence check/, file);
+  }
+  assert.match(orchestrationPrompt('governed-implement.md'), /reports a `Blocked` plan, tasks, Gate Status, or \*\*Artifact Review\*\*/);
+  assert.match(orchestrationPrompt('workflow.md'), /stale \(code or test-lane artifact changed after it ran\)/);
+  assert.match(orchestrationPrompt('governed-backlog.md'), /saved Discovery Summary Draft requires explicit user approval of that specific draft/);
+  assert.match(orchestrationPrompt('governed-backlog.md'), /revalidate each saved `tasked` group's recorded Artifact Review result/);
 });
 
 test('production boundary gates production operations and is wired into workflows', () => {
@@ -1148,14 +1165,20 @@ test('production boundary gates production operations and is wired into workflow
     '# Production Operation Boundary',
     /separate production workflow/,
     /Implementation Review passed/,
-    /Final verification passed against the destination branch/,
+    /Final verification passed against `main`/,
+    /approved_revision/,
     /Gate 3 approved/,
     /merged_pr_id != empty/,
+    /normalize the host-reported merged state to canonical `PR\.state`/,
     /PR\.state == MERGED/,
+    /PR\.merge_commit` available and non-empty/,
     /deployed_commit == PR\.merge_commit/,
+    /production data or runtime external sync/,
+    /planning tracker synchronization/,
     /\{forge_command:pr-view\}/,
     /report `Blocked`/,
     /Autopilot NEVER authorizes production operations/,
+    /governed workflow handoffs such as `ag-governed-test`, `ag-workflow`, or `ag-governed-delivery-team`/,
     /Resume at the first missing or `Blocked` governed phase/,
   ]) {
     if (expected instanceof RegExp) assert.match(boundary, expected);
@@ -1164,14 +1187,17 @@ test('production boundary gates production operations and is wired into workflow
   for (const file of ['governed-discover.md', 'workflow.md', 'governed-implement.md', 'verify.md', 'governed-archive.md', 'release.md']) {
     assert.match(orchestrationPrompt(file), /architecture-guard resolve template production_boundary/, file);
   }
+  assert.match(orchestrationPrompt('release.md'), /deployment-triggering automation/);
   const auto = fs.readFileSync(path.join(repoRoot, 'templates/autopilot.md'), 'utf8');
   assert.match(auto, /Autopilot NEVER authorizes production operations/);
   assert.match(auto, /ends at the PR handoff/);
   assert.match(auto, /### Autopilot Audit Trail/);
   assert.match(fs.readFileSync(path.join(repoRoot, 'adapters/forges/github.md'), 'utf8'), /\| pr-view \| .*mergeCommit/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'adapters/forges/gitlab.md'), 'utf8'), /squash_commit_sha/);
   assert.match(fs.readFileSync(path.join(repoRoot, 'FORGES.md'), 'utf8'), /merge-commit SHA/);
   assert.match(fs.readFileSync(path.join(repoRoot, 'commands/governed-discover.md'), 'utf8'), /Production Operation Boundary/);
   assert.match(fs.readFileSync(path.join(repoRoot, 'commands/workflow.md'), 'utf8'), /merged_pr_id != empty/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'docs/workflows.md'), 'utf8'), /security-sensitive governed delivery requires it/);
 });
 
 test('production boundary blocks missing merge evidence and resumes at the first missing governed phase', () => {
@@ -1182,7 +1208,7 @@ test('production boundary blocks missing merge evidence and resumes at the first
   assert.match(boundary, /PR\.merge_commit` available and non-empty/);
   assert.match(boundary, /deployed_commit == PR\.merge_commit/);
   assert.match(orchestrationPrompt('workflow.md'), /never jump to production or retry ingestion/);
-  assert.match(orchestrationPrompt('governed-implement.md'), /NEVER recommend or execute deployment, production migration or restart, external sync, or ingestion retry/);
+  assert.match(orchestrationPrompt('governed-implement.md'), /NEVER recommend or execute deployment, production migration or restart, production data or runtime external sync, or ingestion retry/);
   assert.doesNotMatch(orchestrationPrompt('governed-implement.md'), /pm2\s+restart/i);
   assert.match(fs.readFileSync(path.join(repoRoot, 'commands/governed-implement.md'), 'utf8'), /Production Operation Boundary/);
   assert.match(fs.readFileSync(path.join(repoRoot, 'commands/verify.md'), 'utf8'), /deployed_commit == PR\.merge_commit/);
@@ -6165,17 +6191,22 @@ test('discovery detects development versus testing-only tasks and routes each co
   assert.match(step75, /if the scenarios cannot be derived or confirmed, stop with an explicit missing-scenarios result instead of silently omitting the handoff/);
   assert.match(step75, /no calling workflow or skill has already scheduled the `ag-governed-test` handoff/);
   assert.match(step75, /continue with the registered `ag-governed-test` capability in workflow-bound mode/);
-  assert.match(step75, /do not run the test lane for `testing-only` tasks[\s\S]*?change with a recorded `Skip` reason/);
+  assert.match(step75, /do not run the test lane for `testing-only` tasks[\s\S]*?change whose recorded `Skip` is non-behavioral or an approved behavioral `Skip` recorded after escalation/);
   assert.match(step75, /After the test lane writes test code, fixtures, or artifacts, rerun the mandatory verification gate from Step 7 before reporting completion/);
   assert.match(step75, /Set `## Implementation Status` to `Ready to merge` only when the test lane reports no failed case, no `unsafe gap` coverage finding, no `Unmet` required evidence, and a `Passed` or `Passed with risks` verdict/);
+  assert.match(step75, /when the test lane does not run because the recorded `Skip` is non-behavioral or an approved behavioral `Skip`, preserve that reason and base `Ready to merge` on the mandatory Step 7 implementation verification result/);
   assert.match(implement, /\[Ready to merge \/ Needs test fix \/ Needs security fix \/ Needs architecture refactor \/ Needs constitution update\]/);
   assert.match(step75, /When the calling workflow already owns the handoff, report that handoff in \*\*Recommended Next Step\*\* instead of running it twice/);
+  assert.match(step75, /require that caller to rerun the mandatory verification gate from Step 7 after the test lane writes any test code, fixtures, or artifacts, including only a test plan or test tasks, before reporting completion/);
 
   const workflow = orchestrationPrompt('workflow.md');
   assert.match(workflow, /Task Type` is `testing-only`[\s\S]*?do not run specification, planning, tasks, or implementation[\s\S]*?run the registered `ag-governed-test` capability/);
   assert.match(workflow, /apply `ag-governed-discover` Step 1\.5's task-type detection read-only to the direct request/);
   assert.match(workflow, /or the direct request is classified `testing-only`/);
   assert.match(workflow, /continue with the registered `ag-governed-test` capability in workflow-bound mode/);
+  assert.match(workflow, /When the change has a recorded `Skip` that is non-behavioral or an approved behavioral `Skip` recorded after escalation, do not dispatch `ag-governed-test`; preserve the Skip reason in the workflow outcome and summary/);
+  assert.match(workflow, /After the test lane writes test code, fixtures, or artifacts, including only a test plan or test tasks, rerun the mandatory verification gate from `ag-governed-implement` Step 7 before reporting completion or presenting Gate 2/);
+  assert.match(workflow, /stale \(code or test-lane artifact changed after it ran\)/);
   assert.match(workflow, /positive and negative Playwright tests and the narrated Playwright demo scene/);
   assert.match(workflow, /detailed per-step descriptions, step details, expected results, and drawn cursor mouse\/click feedback/);
   assert.match(workflow, /Recording runs only after explicit local demo opt-in and approval/);
@@ -6186,6 +6217,7 @@ test('discovery detects development versus testing-only tasks and routes each co
 
   const backlog = orchestrationPrompt('governed-backlog.md');
   assert.match(backlog, /`development` group whose implementation review and verification passed, continue with the registered `ag-governed-test` capability/);
+  assert.match(backlog, /When the group has a recorded `Skip` that is non-behavioral or an approved behavioral `Skip` recorded after escalation, do not dispatch `ag-governed-test`; preserve the Skip reason in the group's report and summary/);
   assert.match(backlog, /`testing-only` group[\s\S]*?skips implementation and runs `ag-governed-test` directly/);
   assert.match(backlog, /`testing-only` group bypasses `ag-governed-spec`, Step 5, and implementation/);
   assert.match(backlog, /create its change with \{adapter_command:create-change\} as a change having no specification delta/);
@@ -6816,7 +6848,7 @@ test('governed-implement, review-implementation, and verify enforce audit-parity
 
 test('S1 landing index showcases new capabilities', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'landing', 'index.html'), 'utf8');
-  assert.match(html, /Latest Release v3\.18\.0: Senior Tester, Release &amp; Repository Operations/);
+  assert.match(html, /Latest Release v3\.19\.0: Senior Tester, Release &amp; Repository Operations/);
   assert.ok(!html.includes('v3.17.0'), 'landing index must not advertise v3.17.0');
   assert.match(html, /id="new-capabilities"/);
   const cards = html.match(/<div class="glass-card rounded-2xl p-6 space-y-3 flex flex-col min-w-0 break-words">/g) ?? [];

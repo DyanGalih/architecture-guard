@@ -1,27 +1,29 @@
 # Production Operation Boundary
 
-Use this contract whenever a governed workflow is asked to recommend, plan, or perform a production operation. Deployment, production migration or restart, external sync, and ingestion retry are production operations and belong to a separate production workflow; Architecture Guard delivery workflows end at the PR/merge handoff and NEVER recommend or execute them.
+Use this contract whenever a governed workflow is asked to recommend, plan, or perform a production operation. Deployment, production migration or restart, production data or runtime external sync, and ingestion retry are production operations and belong to a separate production workflow; Architecture Guard delivery workflows end at the PR/merge handoff and NEVER recommend or execute them. Approved planning tracker synchronization (for example Jira or GitHub issue sync in `ag-governed-delivery-team` or backlog delivery) is not a production operation and keeps its existing explicit approval gates.
 
 Resolve this template with `architecture-guard resolve template production_boundary`.
 
 ## Required Evidence Before Any Production Recommendation or Action
 
-1. **Implementation Review passed**: no unresolved blocking findings and no required review result reported `Unavailable` or `Degraded`.
-2. **Final verification passed against the destination branch**: `main` unless the user named another destination branch, and run after the implementation and test-lane artifacts were final.
+1. **Implementation Review passed** for the approved revision: no unresolved blocking findings and no required review result reported `Unavailable` or `Degraded`.
+2. **Final verification passed against `main`**: run it after the implementation and test-lane artifacts were final.
 3. **Gate 3 approved** for the final review.
-4. **Pull request created and merged**: read the pull request through `{forge_command:pr-view}` and require:
+4. **Approved revision recorded**: record the pull-request head SHA that passed Implementation Review, final verification, and Gate 3 as `approved_revision`.
+5. **Pull request created and merged**: read the pull request through `{forge_command:pr-view}` and require:
    - `merged_pr_id != empty` (the merged pull request number)
-   - `PR.state == MERGED`
-   - `PR.merge_commit` available and non-empty
-5. **Deployment target and deployed commit verified**:
+   - normalize the host-reported merged state to canonical `PR.state`: GitHub merged/MERGED, GitLab `merged`, Bitbucket merged/MERGED, Azure DevOps completed status; require `PR.state == MERGED` and reject unknown or non-merged states as `Blocked`
+   - `PR.merge_commit` available and non-empty: use the actual landed merge commit or the host-reported landed squash commit; never substitute the pull request head SHA
+   - the merged pull request corresponds to `approved_revision` under the host's merge strategy; verify the landed commit or merged content matches `approved_revision`, and if the pull request head changed after approval or the merge cannot be tied to `approved_revision`, require renewed review and approval and report `Blocked`
+6. **Deployment target and deployed commit verified**:
    - `deployed_commit == PR.merge_commit`
    - the deployment target identity is recorded and matches the intended environment.
-6. If any item is missing, unverified, `Unavailable`, or `Degraded`, report `Blocked`, name the missing evidence, and emit no production action or recommendation. Never guess a merge commit or substitute the pull request head SHA.
+7. If any item is missing, unverified, `Unavailable`, or `Degraded`, report `Blocked`, name the missing evidence, and emit no production action or recommendation. Never guess a merge commit or substitute the pull request head SHA.
 
 ## Forbidden Production Actions and Recommendations
 
-- `ag-governed-discover`, `ag-workflow`, `ag-governed-spec`, `ag-governed-delivery`, `ag-governed-implement`, `ag-verify`, `ag-governed-archive`, and `ag-release` MUST NOT recommend or execute deployment, production migration or restart, external sync, or ingestion retry unless the request is routed to the separate production workflow after every required evidence item above passes.
-- Never put a production command or deployment recommendation in `Recommended Next Step`; recommend only merge, PR, or archival handoff.
+- `ag-governed-discover`, `ag-workflow`, `ag-governed-spec`, `ag-governed-delivery`, `ag-governed-implement`, `ag-verify`, `ag-governed-archive`, and `ag-release` MUST NOT recommend or execute deployment, production migration or restart, production data or runtime external sync, or ingestion retry unless the request is routed to the separate production workflow after every required evidence item above passes. Approved planning tracker synchronization (for example Jira or GitHub issue sync) keeps its existing explicit approval gates and is not a production operation.
+- Never put a production command or deployment recommendation in `Recommended Next Step`; governed workflow handoffs such as `ag-governed-test`, `ag-workflow`, or `ag-governed-delivery-team`, and merge, PR, or archival handoff, remain allowed.
 - Autopilot NEVER authorizes production operations; it always stops for explicit human approval and ends at the PR handoff.
 
 ## Resume Behavior

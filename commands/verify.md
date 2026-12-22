@@ -91,7 +91,7 @@ Build internal representations:
 - If that command is absent, detect an independently registered Architecture Guard-compatible Security Review host capability and dispatch its branch operation.
 - If neither path is callable, report Security Review as `Unavailable` or `Degraded` and set the verification status to `Blocked` without claiming a pass; do not substitute an Architecture Guard scan.
 - A required review or verification result reported `Unavailable` or `Degraded` is `Blocked`, never a pass or qualified clean.
-- NEVER recommend or execute deployment, production migration or restart, external sync, or ingestion retry; production operations belong to a separate production workflow requiring Implementation Review passed, final verification passed against `main`, Gate 3 approved, `merged_pr_id != empty`, `PR.state == MERGED`, `deployed_commit == PR.merge_commit`, and verified deployment target and commit.
+- NEVER recommend or execute deployment, production migration or restart, production data or runtime external sync, or ingestion retry; production operations belong to a separate production workflow requiring Implementation Review passed, final verification passed against `main`, Gate 3 approved, `merged_pr_id != empty`, `PR.state == MERGED`, `deployed_commit == PR.merge_commit`, and verified deployment target and commit. Approved planning tracker synchronization (Jira/GitHub issue sync) keeps its existing explicit approval gate and is not a production operation.
 - If security findings are architecture-relevant, classify them as `Security-Architecture Conflict`.
 - Preserve Security Review's independent severity and blocking decision.
 

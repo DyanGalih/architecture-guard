@@ -1,3 +1,26 @@
+## 3.19.0
+
+- **Application-wide functional audit** (`ag-functional-audit`): Adds an
+  interactive, plain-language functional quality assessment for applications
+  without a specification or active change. Discovers existing functionality
+  into `.architecture-guard/functional/inventory.md`, confirms risk-based
+  cases in `.architecture-guard/functional/cases.md`, reuses
+  `ag-governed-test` and `ag-test-guide` for Playwright tests and manual
+  guides, reports separate coverage dimensions in
+  `.architecture-guard/functional/coverage.md` and a consolidated report under
+  `.architecture-guard/functional/reports/<YYYY-MM-DD>.md`, classifies
+  failures with confirmed application defect handoff, and keeps Security
+  Review optional, advisory, and non-blocking.
+- **Functional test defaults in discovery**: Discovery now classifies change
+  kind and defaults development work to positive and negative functional
+  coverage, records a non-behavioral skip path, and continues solo
+  implementation into the governed test lane.
+- **Test-lane contract alignment**: Implementation dispatches
+  `ag-governed-test` even when approved scenarios are absent, reruns
+  verification after test-lane writes, gates readiness on test results,
+  honors explicitly approved behavioral `Skip` results, and requires
+  per-behavior negative-path elicitation.
+
 ## 3.18.0
 
 - **Senior functional test cases**: Extends `ag-governed-test` with one

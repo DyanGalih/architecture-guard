@@ -39,11 +39,16 @@ test('resolves bundled template autopilot', () => {
 });
 
 test('resolves bundled template production_boundary', () => {
-  const result = resolveResource('template', 'production_boundary');
-  assert.strictEqual(result.source, 'bundled');
-  assert.strictEqual(result.category, 'templates');
-  assert(result.content.includes('# Production Operation Boundary'));
-  assert(fs.existsSync(result.path));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-production-boundary-'));
+  try {
+    const result = resolveResource('template', 'production_boundary', { target: root });
+    assert.strictEqual(result.source, 'bundled');
+    assert.strictEqual(result.category, 'templates');
+    assert(result.content.includes('# Production Operation Boundary'));
+    assert(fs.existsSync(result.path));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('resolves bundled preset backend/laravel/django/etc', () => {

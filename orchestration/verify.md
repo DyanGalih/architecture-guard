@@ -52,7 +52,7 @@ Resolve and apply the `capability_composition` template with `architecture-guard
 
 ## Production Operation Boundary
 
-Resolve and apply `production_boundary` with `architecture-guard resolve template production_boundary`. Verification NEVER recommends or executes production operations; deployment, production migration or restart, external sync, and ingestion retry belong to a separate production workflow.
+Resolve and apply `production_boundary` with `architecture-guard resolve template production_boundary`. Verification NEVER recommends or executes production operations; deployment, production migration or restart, production data or runtime external sync, and ingestion retry belong to a separate production workflow.
 
 ## Repository Context
 
@@ -167,7 +167,7 @@ Evaluate all quality dimensions in prioritized order (**Priority 1: Architecture
 
 #### E. Repository Hygiene Validation & Diff-Wide Syntax Verification
 - Execute {adapter_command:hygiene} from the project root and parse its JSON report. The runner loads the effective bundled-plus-local rule collection, applies configured exclusions, and returns each rule's source, execution mode, findings, severity, and blocking status.
-- Treat `execution: builtin` findings as executed checks. Treat `execution: manual` rules as `Degraded` coverage until they are checked by hand on the changed files and recorded; do not claim those rules passed without that check. If a required manual rule cannot be checked or the runner is unavailable, report Hygiene `Unavailable` and set **Verification Status** to `Blocked`; never claim a clean repository or a pass.
+- Treat `execution: builtin` findings as executed checks. Treat `execution: manual` rules as `Degraded` coverage until they are checked by hand on the changed files and recorded; do not claim those rules passed without that check. Effective hygiene is clean when built-in findings are non-blocking and every manual rule has been checked by hand and recorded; the runner's `degraded` status caused solely by manual rules clears after that check. If a required manual rule cannot be checked or the runner is unavailable, report Hygiene `Unavailable` and set **Verification Status** to `Blocked`; never claim a clean repository or a pass.
 - Determine effective severity and blocking status from the runner policy: architecture P0 rules, security policy, and hygiene `fail_on`/`warn_on` configuration remain independent. A finding blocks only when its governing policy says it blocks; category alone never changes severity.
 - **Trusted Local Diff-Wide Syntax & Typecheck Check**: When verifying the user's own trusted checkout (never an untrusted external PR worktree), require evidence that the owning repository's syntax, typecheck, or static-analysis check ran across **all applicable added and modified files in the diff** (not only files exercised by targeted unit/feature tests). If an applicable touched file was never syntax-checked or compiled, mark verification incomplete until that diff-wide check passes; for non-code files with no applicable syntax or type check (such as images or prose-only Markdown), record why the check does not apply rather than blocking verification. `ag-review-implementation` remains strictly read-only and non-executing.
 
@@ -260,7 +260,7 @@ Apply this coordination in the explicitly selected coordinated implementation mo
 - If verification exposes boundary drift or unfulfilled tasks, **HITL Gate 2** prompts the user to route back to **Analyst Creator** for task updates and re-assignment.
 
 ## Recommended Next Step
-Required by the `agent_execution` Terminal response handoff, including when verification blocks or reports degraded coverage. Never recommend deployment, production restart, external sync, or ingestion retry; production operations belong to the separate workflow governed by `production_boundary`:
+Required by the `agent_execution` Terminal response handoff, including when verification blocks or reports degraded coverage. Never recommend deployment, production restart, production data or runtime external sync, or ingestion retry; production operations belong to the separate workflow governed by `production_boundary`:
 
 - **Recommendation**: [concrete next action, e.g. "Run {adapter_command:architecture-apply} to fix V2"]
 - **Approval required**: [actions the user must approve, or None]
