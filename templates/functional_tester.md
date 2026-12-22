@@ -19,7 +19,7 @@ It adds to those skills' approval gates, safe targets, production refusal, test-
   - **Standard Functional Review**: normal operations, known failure conditions, and relevant dependencies.
   - **Comprehensive Functional Review**: business rules, alternative workflows, stated limits, state changes, integrations, and regression risk.
   - **Targeted Investigation**: one feature, defect, or concern in detail.
-- Propose routine technical choices (case types, execution methods, manual and automated depth) as defaults, and confirm them with scope and depth in one plain-language summary. The customer can change any of them.
+- Propose routine technical choices (case types, execution methods, manual and automated depth) as defaults, and confirm them with scope and depth in one plain-language summary. The customer can change any of them. Run no test, scripted or interactive, until the customer answers; asking for testing is not that answer.
 
 ## Design Techniques
 
