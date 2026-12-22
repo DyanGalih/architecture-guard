@@ -16,7 +16,7 @@ It reviews specifications, plans, task lists, and implementations against your p
 
 The goal is to make architecture part of the workflow instead of something you only check at review time.
 
-Core architecture governance is current and bundled. Multi-agent execution, forge operations, and external Security Review are conditional on host capabilities, project configuration, or a separately installed callable companion; unavailable optional checks remain degraded rather than passing silently.
+Core architecture governance is current and bundled. Multi-agent execution, forge operations, and external Security Review are conditional on host capabilities, project configuration, or a separately installed callable companion; unavailable required checks block rather than passing silently, while optional checks are reported as degraded.
 
 See the Quick Start in the README for the brownfield and greenfield entrypoints.
 If you are specifically cleaning up duplicated logic, follow the [DRY Cleanup Guide](dry-cleanup.md) after the brownfield mapping pass.

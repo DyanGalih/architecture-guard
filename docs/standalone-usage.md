@@ -2,7 +2,7 @@
 
 Architecture Guard is an SDD-agnostic engineering orchestration and governance command installer. Install it once, then install the agent-native commands you want into a project using Spec Kit, OpenSpec, or a generic workflow.
 
-The installer provides the current governance core. Agent teams and forge operations are conditional on host capabilities and permissions; Flash-Mem and Security Review are optional companion integrations. A generated role profile or installed command never proves that the host can enforce its required restrictions.
+The installer provides the current governance core. Agent teams and forge operations are conditional on host capabilities and permissions; Flash-Mem is an optional companion integration, while Security Review is a conditional host integration required for security-sensitive governed delivery — an unavailable or degraded required review blocks rather than passing. A generated role profile or installed command never proves that the host can enforce its required restrictions.
 
 ## 1. Install
 

@@ -89,7 +89,9 @@ Build internal representations:
 - Inspect the installed list in `.specify/extensions.yml` for `security-review` or its compatibility alias `spec-kit-security-review`.
 - Manifest presence is not availability. If either name is installed, invoke `/speckit.security-review.branch` only after verifying that command is registered and callable.
 - If that command is absent, detect an independently registered Architecture Guard-compatible Security Review host capability and dispatch its branch operation.
-- If neither path is callable, report Security Review as `Unavailable`, degrade without claiming a pass, and do not substitute an Architecture Guard scan.
+- If neither path is callable, report Security Review as `Unavailable` or `Degraded`; when Security Review is required for this change (security-sensitive under configured `security_sensitive_paths` or changes to authentication, authorization, sessions, credentials, or a trust boundary, or required by governing policy), set the verification status to `Blocked` without claiming a pass; when it is not required, report it as non-blocking optional coverage without claiming a pass. Do not substitute an Architecture Guard scan.
+- A required review or verification result reported `Unavailable` or `Degraded` is `Blocked`, never a pass or qualified clean.
+- NEVER recommend or execute deployment, production migration or restart, production data or runtime external sync, or ingestion retry; production operations belong to a separate production workflow requiring pre-deployment authorization evidence (Implementation Review passed, final verification passed against `main`, Gate 3 approved, `approved_revision`, merged PR evidence with `merged_pr_id != empty`, canonical `PR.state == MERGED`, and valid landed revision, verified deployment target identity, and intended deployment commit equals `landed_revision`) and post-deployment verification (`deployed_commit == landed_revision` with verified target identity) before any later production operation; the fast-forward landed-revision exception requires host-verifiable evidence confirming the specific pull request used a non-squash fast-forward merge and head at merge equals `approved_revision` (target-branch containment alone is never sufficient evidence; other strategies forbid head substitution). Approved planning tracker synchronization (Jira/GitHub issue sync) keeps its existing explicit approval gate and is not a production operation.
 - If security findings are architecture-relevant, classify them as `Security-Architecture Conflict`.
 - Preserve Security Review's independent severity and blocking decision.
 
@@ -112,6 +114,8 @@ Build internal representations:
 |:---|:---|:---|:---|:---|:---|:---|:---|:---|
 | V1 | Task Integrity | CRITICAL | Yes | Open | `tasks.md:T01` | `tasks.md` | Task marked complete but logic missing in `auth.ts` | Implement logic or uncheck task |
 | V2 | Boundary | HIGH | No | Open | `ctrl/user.ts` | `specs/<feature>/plan.md` | Database query found in Controller layer | Move query to Repository/Data layer |
+
+**Blocking rule**: A required review, security, or hygiene result reported `Unavailable` or `Degraded` sets verification status to `Blocked`; do not report a pass or qualified clean.
 
 ### Requirement and Acceptance Evidence
 For each requirement and acceptance criterion:

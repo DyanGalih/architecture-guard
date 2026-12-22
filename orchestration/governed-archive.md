@@ -41,6 +41,10 @@ Resolve and apply `agent_execution` with `architecture-guard resolve template ag
 
 Resolve and apply the `capability_composition` template with `architecture-guard resolve template capability_composition` before delegating to another Architecture Guard capability. Resolve and read the installed sibling skill or command file directly; do not treat a capability name or Markdown path as an invocation.
 
+## Production Operation Boundary
+
+Resolve and apply `production_boundary` with `architecture-guard resolve template production_boundary`. Archive NEVER recommends or executes production operations; deployment, production migration or restart, production data or runtime external sync, and ingestion retry belong to a separate production workflow and `Recommended Next Step` must never include them.
+
 ## Repository Context
 
 Resolve and apply the `repository_context` template with `architecture-guard resolve template repository_context`. When `.architecture-guard/config.yml` lists `repositories`, every git, branch, test, hygiene, commit, push, and code-host step in this skill runs in the repository that owns the files it concerns, as that template defines, and paths are workspace-relative; rules, constitutions, and configuration still come from the workspace. Without `repositories`, the workspace is the only repository and nothing changes.
@@ -87,6 +91,7 @@ Prepare semantic commit messages and PR descriptions from the SDD artifacts, but
 - Run `git branch --show-current` first, in each repository that has files to commit (Repository Context), and commit each repository separately. Refuse to commit or push on `main`, `master`, `dev`, `develop`, `development`, `staging`, or another protected branch, in any of those repositories; report the branch and stop the Git step (offer "Do nothing" or ask the user to switch to a feature branch).
 - Commit only the files listed in the confirmed preview; never stage unrelated changes.
 - Push only after a separate explicit approval that names the repository, remote, and branch, even when "Commit & Push" was selected. Never force-push (`--force`, `--force-with-lease`, or a `+` refspec).
+- Before any push, inspect repository deployment-triggering automation (for example workflows triggered by a branch push, tag, or hosted release); if the push would trigger a production deployment, stop `Blocked` and route the deployment through the separate production workflow governed by `architecture-guard resolve template production_boundary`.
 - Create a PR only after its own approval of the title, description, and base branch.
 
 ### Step 5 — Workspace Cleanup

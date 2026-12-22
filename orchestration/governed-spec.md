@@ -71,6 +71,8 @@ For non-UI work, record the contract as **Not applicable**.
 
 Accept an existing caller approval only for the identical action, phase, exact targets, and owning repository under `capability_composition`; distinct human decisions and material scope expansions still require approval.
 
+When the user supplies a Discovery Summary Draft, require recorded explicit approval of that draft before branch creation, change creation, or specification writes; invoking a workflow or citing an earlier unrelated approval does not satisfy the draft-approval gate.
+
 Before the first mutation, resolve and preview the exact branch, derived change name, and target artifacts for change creation, specification generation, clarification updates, and any fallback-index refresh, together with the planned operations. Obtain explicit user approval, then allow routine writes already previewed within this specification phase without per-file prompts. Newly discovered material scope or any new target path requires a new preview and renewed approval.
 
 ### Step 1 — Detect Optional Integrations

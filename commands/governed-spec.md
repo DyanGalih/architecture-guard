@@ -33,6 +33,8 @@ Provide a single command that ensures:
 
 ### Write Approval Gate
 
+When the user supplies a Discovery Summary Draft, require recorded explicit approval of that draft before branch creation, feature-directory creation, or specification writes; invoking a workflow or citing an earlier unrelated approval does not satisfy the draft-approval gate.
+
 Before the first mutation, resolve and preview the exact branch and target artifacts for feature creation, specification generation, clarification updates, and any `system_context.md` refresh, together with the planned operations. Obtain explicit user approval, then allow routine writes already previewed within this specification phase without per-file prompts. Newly discovered material scope or any new target path requires a new preview and renewed approval.
 
 ### Step 1 — Detect Optional Integrations
