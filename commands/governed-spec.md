@@ -82,6 +82,8 @@ When a Discovery Summary Draft was supplied, persist the approved draft to `spec
 
 When `specs/<feature>/discovery.md` already exists, compare it with the newly approved draft: reuse the existing artifact when the content matches; when the content differs, require explicit approval to replace it and mark dependent `spec.md`, `plan.md`, and `tasks.md` stale for re-review. Never silently overwrite an existing artifact; report an unreadable existing target instead of overwriting it. A new feature directory creates the previewed discovery artifact from the approved draft.
 
+The persisted discovery artifact MUST retain its `## Source Provenance` section, including any qualified Jira or GitHub issue link (`provider`, qualified identifier, `locator` URL, observed revision, and observed time) when an external issue origin exists, or an explicit conversation/local origin with no external source when none exists.
+
 ### Step 5 — Orchestrate Spec Kit Clarification
 
 You must orchestrate the `/speckit.clarify` workflow directly.

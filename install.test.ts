@@ -7187,31 +7187,37 @@ test('persisted discovery source of truth contract', () => {
   assert.match(spec, /reuse the existing artifact when the content matches/);
   assert.match(spec, /require explicit approval to replace it and mark dependent `\{adapter_path:spec\}`, `\{adapter_path:plan\}`, and `\{adapter_path:tasks\}` stale for re-review/);
   assert.match(spec, /`ag-governed-discover` remains strictly read-only and never writes this artifact/);
+  assert.match(spec, /MUST retain its `## Source Provenance` section, including any qualified Jira or GitHub issue link \(`provider`, qualified identifier, `locator` URL, observed revision, and observed time\)/);
 
   const team = orchestrationPrompt('governed-delivery-team.md');
   assert.match(team, /persist the approved draft to `\{adapter_path:discovery\}` after the Write Approval Gate/);
   assert.match(team, /When a discovery artifact exists or the change declares one, read the persisted discovery artifact at `\{adapter_path:discovery\}` and derive or reconcile the User Story, specification, plan, and tasks directly from it without creating a second context artifact/);
-  assert.match(team, /Preserve or cite its scope, decisions, assumptions, rejected options, and provenance in the delivery artifacts/);
+  assert.match(team, /Preserve or cite its scope, decisions, assumptions, rejected options, and provenance — including any qualified Jira\/GitHub issue link\/locator — in the delivery artifacts/);
+  assert.match(team, /Persist the draft's `## Source Provenance` unchanged, including any qualified Jira or GitHub issue link/);
 
   const verify = orchestrationPrompt('verify.md');
   assert.match(verify, /discovery: `\{adapter_path:discovery\}` \(authoritative source of truth when present/);
   assert.match(verify, /Read `\{adapter_path:discovery\}` when present and treat it as authoritative/);
-  assert.match(verify, /Map every discovery requirement, acceptance criterion, decision, assumption, rejected option, and source provenance entry through specification, plan, and tasks to code and test evidence/);
+  assert.match(verify, /Map every discovery requirement, acceptance criterion, decision, assumption, rejected option, and source provenance entry — including any qualified Jira or GitHub issue link \(`provider`, qualified identifier, `locator` URL\) — through specification, plan, and tasks to code and test evidence/);
+  assert.match(verify, /read any linked origin during Source Alignment to compare it with the approved baseline and report Source Drift separately/);
 
   const legacySpec = fs.readFileSync(path.join(repoRoot, 'commands/governed-spec.md'), 'utf8');
   assert.match(legacySpec, /persist the approved draft to `specs\/<feature>\/discovery\.md` after the Write Approval Gate/);
   assert.match(legacySpec, /reuse the existing artifact when the content matches/);
   assert.match(legacySpec, /require explicit approval to replace it and mark dependent `spec\.md`, `plan\.md`, and `tasks\.md` stale for re-review/);
   assert.match(legacySpec, /`ag-governed-discover` remains strictly read-only and never writes this artifact/);
+  assert.match(legacySpec, /MUST retain its `## Source Provenance` section, including any qualified Jira or GitHub issue link \(`provider`, qualified identifier, `locator` URL, observed revision, and observed time\)/);
 
   const legacyTeam = fs.readFileSync(path.join(repoRoot, 'commands/governed-delivery-team.md'), 'utf8');
   assert.match(legacyTeam, /persist the approved draft to `specs\/<feature>\/discovery\.md` after the Write Approval Gate/);
   assert.match(legacyTeam, /When a discovery artifact exists or the change declares one, read the persisted discovery artifact at `specs\/<feature>\/discovery\.md` and derive or reconcile the User Story, specification, plan, and tasks directly from it without creating a second context artifact/);
-  assert.match(legacyTeam, /Preserve or cite its scope, decisions, assumptions, rejected options, and provenance in the delivery artifacts/);
+  assert.match(legacyTeam, /Preserve or cite its scope, decisions, assumptions, rejected options, and provenance — including any qualified Jira\/GitHub issue link\/locator — in the delivery artifacts/);
+  assert.match(legacyTeam, /Persist the draft's `## Source Provenance` unchanged, including any qualified Jira or GitHub issue link/);
 
   const legacyVerify = fs.readFileSync(path.join(repoRoot, 'commands/verify.md'), 'utf8');
   assert.match(legacyVerify, /Read `specs\/<feature>\/discovery\.md` when present and treat it as authoritative/);
-  assert.match(legacyVerify, /Map every discovery requirement, acceptance criterion, decision, assumption, rejected option, and source provenance entry through specification, plan, and tasks to code and test evidence/);
+  assert.match(legacyVerify, /Map every discovery requirement, acceptance criterion, decision, assumption, rejected option, and source provenance entry — including any qualified Jira or GitHub issue link \(`provider`, qualified identifier, `locator` URL\) — through specification, plan, and tasks to code and test evidence/);
+  assert.match(legacyVerify, /read any linked origin during Source Alignment to compare it with the approved baseline and report Source Drift separately/);
 
   const releaseNotes = fs.readFileSync(path.join(repoRoot, 'docs/release-notes.md'), 'utf8');
   assert.match(releaseNotes, /Persisted discovery source of truth[\s\S]*?`discovery` adapter[\s\S]*?custom adapters must add/);
