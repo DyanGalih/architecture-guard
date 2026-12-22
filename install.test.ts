@@ -7186,16 +7186,20 @@ test('persisted discovery source of truth contract', () => {
   assert.match(spec, /persist the approved draft to `\{adapter_path:discovery\}` after the Write Approval Gate/);
   assert.match(spec, /reuse the existing artifact when the content matches/);
   assert.match(spec, /require explicit approval to replace it and mark dependent `\{adapter_path:spec\}`, `\{adapter_path:plan\}`, and `\{adapter_path:tasks\}` stale for re-review/);
+  assert.match(spec, /If replacement is declined, leave the existing discovery and dependent specification, plan, and tasks unchanged and do not continue using the unpersisted draft/);
   assert.match(spec, /`ag-governed-discover` remains strictly read-only and never writes this artifact/);
   assert.match(spec, /MUST retain its `## Source Provenance` section, including any qualified Jira or GitHub issue link \(`provider`, qualified identifier, `locator` URL, observed revision, and observed time\)/);
-  assert.match(spec, /After successful persistence or reuse, record the resolved discovery path in (?:the )?change's proposal or specification as a durable declaration for later verification/);
+  assert.match(spec, /When an approved draft is supplied, record or confirm its resolved discovery path in the change's proposal or specification before continuing; if persistence is skipped or fails, retain that declaration and stop\/report the failure rather than continuing as discovery-absent/);
+  assert.match(spec, /After successful persistence or reuse, the declaration remains durable for later verification/);
 
   const team = orchestrationPrompt('governed-delivery-team.md');
   assert.match(team, /persist the approved draft to `\{adapter_path:discovery\}` after the Write Approval Gate/);
   assert.match(team, /When a discovery artifact exists or the change declares one, read the persisted discovery artifact at `\{adapter_path:discovery\}` and derive or reconcile the User Story, specification, plan, and tasks directly from it without creating a second context artifact/);
   assert.match(team, /Preserve or cite its scope, decisions, assumptions, rejected options, and provenance — including any qualified Jira\/GitHub issue link\/locator — in the delivery artifacts/);
   assert.match(team, /Persist the draft's `## Source Provenance` unchanged, including any qualified Jira or GitHub issue link/);
-  assert.match(team, /After successful persistence or reuse, record the resolved discovery path in (?:the feature's|the change's) proposal or specification as a durable declaration for later verification/);
+  assert.match(team, /If replacement is declined, leave the existing discovery and dependent specification, plan, and tasks unchanged and do not continue using the unpersisted draft/);
+  assert.match(team, /When an approved draft is supplied, record or confirm its resolved discovery path in the change's proposal or specification before continuing; if persistence is skipped or fails, retain that declaration and stop\/report the failure rather than continuing as discovery-absent/);
+  assert.match(team, /After successful persistence or reuse, the declaration remains durable for later verification/);
   assert.match(team, /If Phase 4 reconciliation changes the approved User Story content, stop for stakeholder re-approval and re-run the Phase 3 synchronization step for any configured external destination before continuing\. Skip re-synchronization when the User Story content fingerprint is unchanged/);
 
   const verify = orchestrationPrompt('verify.md');
@@ -7210,16 +7214,20 @@ test('persisted discovery source of truth contract', () => {
   assert.match(legacySpec, /persist the approved draft to `specs\/<feature>\/discovery\.md` after the Write Approval Gate/);
   assert.match(legacySpec, /reuse the existing artifact when the content matches/);
   assert.match(legacySpec, /require explicit approval to replace it and mark dependent `spec\.md`, `plan\.md`, and `tasks\.md` stale for re-review/);
+  assert.match(legacySpec, /If replacement is declined, leave the existing discovery and dependent specification, plan, and tasks unchanged and do not continue using the unpersisted draft/);
   assert.match(legacySpec, /`ag-governed-discover` remains strictly read-only and never writes this artifact/);
   assert.match(legacySpec, /MUST retain its `## Source Provenance` section, including any qualified Jira or GitHub issue link \(`provider`, qualified identifier, `locator` URL, observed revision, and observed time\)/);
-  assert.match(legacySpec, /After successful persistence or reuse, record the resolved discovery path in (?:the )?feature's proposal or specification as a durable declaration for later verification/);
+  assert.match(legacySpec, /When an approved draft is supplied, record or confirm its resolved discovery path in the feature's proposal or specification before continuing; if persistence is skipped or fails, retain that declaration and stop\/report the failure rather than continuing as discovery-absent/);
+  assert.match(legacySpec, /After successful persistence or reuse, the declaration remains durable for later verification/);
 
   const legacyTeam = fs.readFileSync(path.join(repoRoot, 'commands/governed-delivery-team.md'), 'utf8');
   assert.match(legacyTeam, /persist the approved draft to `specs\/<feature>\/discovery\.md` after the Write Approval Gate/);
   assert.match(legacyTeam, /When a discovery artifact exists or the change declares one, read the persisted discovery artifact at `specs\/<feature>\/discovery\.md` and derive or reconcile the User Story, specification, plan, and tasks directly from it without creating a second context artifact/);
   assert.match(legacyTeam, /Preserve or cite its scope, decisions, assumptions, rejected options, and provenance — including any qualified Jira\/GitHub issue link\/locator — in the delivery artifacts/);
   assert.match(legacyTeam, /Persist the draft's `## Source Provenance` unchanged, including any qualified Jira or GitHub issue link/);
-  assert.match(legacyTeam, /After successful persistence or reuse, record the resolved discovery path in the feature's proposal or specification as a durable declaration for later verification/);
+  assert.match(legacyTeam, /If replacement is declined, leave the existing discovery and dependent specification, plan, and tasks unchanged and do not continue using the unpersisted draft/);
+  assert.match(legacyTeam, /When an approved draft is supplied, record or confirm its resolved discovery path in the feature's proposal or specification before continuing; if persistence is skipped or fails, retain that declaration and stop\/report the failure rather than continuing as discovery-absent/);
+  assert.match(legacyTeam, /After successful persistence or reuse, the declaration remains durable for later verification/);
   assert.match(legacyTeam, /If a previously approved User Story has been modified after engineering artifacts were generated, mark it `review-required`, warn the user, and require re-approval before proceeding/);
   assert.match(legacyTeam, /When Phase 5 reconciliation changes the approved User Story content, re-run the configured external synchronization after re-approval; skip re-synchronization when the User Story content fingerprint is unchanged/);
 
@@ -7246,6 +7254,8 @@ test('persisted discovery source of truth failure paths', () => {
     assert.match(prompt, /Never silently overwrite an existing artifact; report an unreadable existing target instead of overwriting it/);
     assert.match(prompt, /A new (?:change container|feature directory) creates the previewed discovery artifact from the approved draft/);
     assert.match(prompt, /require explicit approval to replace it/);
+    assert.match(prompt, /If replacement is declined, leave the existing discovery and dependent specification, plan, and tasks unchanged and do not continue using the unpersisted draft/);
+    assert.match(prompt, /When an approved draft is supplied, record or confirm its resolved discovery path in .* proposal or specification before continuing; if persistence is skipped or fails, retain that declaration and stop\/report the failure rather than continuing as discovery-absent/);
   }
   for (const prompt of [verify, legacyVerify]) {
     assert.match(prompt, /A change declares a discovery artifact path when the caller supplies one or the change artifacts record that a discovery artifact was supplied or persisted for this change; the adapter path mapping alone does not declare discovery/);
