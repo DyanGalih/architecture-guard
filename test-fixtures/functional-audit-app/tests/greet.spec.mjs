@@ -23,6 +23,7 @@ test('valid name shows a greeting', async ({ page }) => {
 });
 
 test('missing name shows a validation error', async ({ page }) => {
-  await page.goto(`${baseUrl}/greet?name=`);
+  await page.goto(baseUrl);
+  await page.getByRole('button', { name: 'Greet' }).click();
   await expect(page.getByText('Name is required')).toBeVisible();
 });

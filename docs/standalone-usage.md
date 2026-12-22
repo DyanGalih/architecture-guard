@@ -81,7 +81,7 @@ Pick from 28 governance commands:
 | `pr-queue` | One command for your pull-request work — scans the repository and runs `pr-feedback` on your unapproved pull requests and `review-pr` on your team's, with batched approval gates |
 | `verify` | Final validation — tasks vs code evidence |
 | `e2e-testing` | Decide whether a feature needs end-to-end tests, then write them with Playwright (UI or API-only), or skip when the spec is not end-to-end |
-| `governed-test` | Run the test lane: derive and confirm positive/negative scenarios and case types, write and approve `test-plan` and `test-tasks`, create Playwright tests and a narrated demo scene with detailed descriptions and drawn cursor mouse/click, run/verify against a safe target, review tests read-only, and record locally through the demo helper only on explicit opt-in (directly for testing-only tasks when code is already implemented) |
+| `governed-test` | Run the test lane: derive and confirm positive/negative scenarios and case types, write and approve `test-plan` and `test-tasks`, create Playwright tests and a narrated demo scene with detailed descriptions and drawn cursor mouse/click, run/verify against a safe target, review tests read-only, and record locally through the demo helper only on explicit opt-in (directly for testing-only tasks with criteria or a draft when code is already implemented) |
 | `test-guide` | Write a manual test checklist with an evidence table for the criteria automated tests can't cover |
 | `audit` | Audit a whole codebase against its rules, read-only, and propose an evidence-ready backlog |
 | `apply` | Apply approved refactors into plans/tasks |

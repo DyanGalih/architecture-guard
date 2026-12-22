@@ -91,6 +91,11 @@ Use the host command's native argument text as an optional explicit feature or a
 - An explicit local evidence request for HD must use an HD preset producing at least 1280×720. Before capture, warn that recordings, traces, screenshots, authentication state, and integration evidence may contain credentials, tokens, email contents, or personal data, and collect only the evidence needed to prove each criterion.
 - Before running, give the pre-capture warning named above — this evidence can contain secrets or personal data — rather than restating a shorter subject list here. Keep `test-results/`, `playwright-report/`, `blob-report/`, and `playwright/.auth/` ignored by the owning application repository.
 
+## Live Observation
+
+- **Observed run settings.** For a live observation approved under the `functional_tester` contract, run the selected tests in a visible browser with `--headed`, one case per command so the customer can pause between cases. Playwright sets viewing speed through the `launchOptions.slowMo` configuration option; when the project configuration has no such setting, preview adding it as an opt-in setting that is off by default, for example read from an environment variable, and write it only after approval, or run at normal speed and say so.
+- **Limits.** These settings apply to that run only, under the `local` profile; refuse them when a CI signal is present. They never change test files, assertions, or readiness waits, and never enable recording or demo overlays. Observation is not a demo request, and a demo request is not live observation.
+
 ## Demo Evidence
 
 Demo mode turns a local run into a narrated recording for a reviewer who will not read the spec. It changes presentation only.
