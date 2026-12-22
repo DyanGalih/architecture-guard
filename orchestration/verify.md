@@ -16,6 +16,7 @@ The selected adapter's bindings for this command are:
 - tasks: `{adapter_path:tasks}`
 - plan/design: `{adapter_path:plan}`
 - spec: `{adapter_path:spec}`
+- discovery: `{adapter_path:discovery}` (authoritative source of truth when present; absent with no caller- or artifact-declared discovery is Not Applicable)
 - project configuration: `{adapter_path:project-config}` (read its `context` field first when it has one)
 - standard constitutions: {adapter_path:constitution-set}, when present
 - governance config: `{adapter_path:governance-config}`
@@ -102,6 +103,7 @@ Perform a high-integrity verification of the implementation. Unlike a general re
 
 1. Resolve explicit artifact paths from native user input first; otherwise discover existing artifacts by matching `{adapter_path:tasks}`, `{adapter_path:plan}`, and `{adapter_path:spec}`. If multiple active sets are plausible, ask the user instead of guessing. If an optional artifact is absent, use an adapter-documented fallback only for the checks it can support, record its provenance, and mark unsupported checks `Degraded` rather than inventing evidence.
    - **Change with no specification delta**: when the caller states the active change has no specification delta (for example `ag-governed-implement` for a fix-lane or light-lane change from `ag-governed-backlog`), or the change carries the marker {adapter_command:create-change} sets for such a change, its `## Stories` section (in the proposal when the adapter defines one) stands in for `{adapter_path:spec}`. The Requirement Evidence Map and Requirement Coverage then cover every acceptance criterion listed there, including criteria marked as approved at Gate Q, and the report records the provenance (`## Stories in <path>; no specification delta`, and the marker or caller that established it). An item listed there with no acceptance criteria is `Missing`, never inferred. Without the caller's statement or the marker, a missing spec is not a no-delta change and the rule above applies.
+   - **Discovery source of truth**: Read `{adapter_path:discovery}` when present and treat it as authoritative. A change declares a discovery artifact path when the caller supplies one or the change artifacts record that a discovery artifact was supplied or persisted for this change; the adapter path mapping alone does not declare discovery. When a discovery artifact is present or its path is declared, treat that path as required; if the required artifact is missing, empty, or unreadable, report a blocking finding and do not treat discovery as clean or Not Applicable; do not silently overwrite it. Only when no discovery artifact exists and no path is declared, record discovery provenance as Not Applicable and continue existing specification, plan, task, and code checks. Map every discovery requirement, acceptance criterion, decision, assumption, rejected option, and source provenance entry — including any qualified Jira or GitHub issue link (`provider`, qualified identifier, `locator` URL) — through specification, plan, and tasks to code and test evidence, read any linked origin during Source Alignment to compare it with the approved baseline and report Source Drift separately, and report any material contradiction between discovery and the delivery artifacts as a blocking finding.
 2. Resolve the selected artifact set to absolute paths without invoking SDD-tool-specific prerequisite scripts.
 3. Resolve the selected adapter's project configuration first (`{adapter_path:project-config}`) and inspect it for references to further governance and constitution Markdown files (for example a `context` block).
 4. Read every declared or present constitution, architecture, security, and layout Markdown file explicitly. Check {adapter_path:constitution-set} when present, plus every corresponding file resolved by the adapter path map. Never silently omit an existing file.
@@ -204,6 +206,12 @@ Set **Verification Status** to `Blocked` when any required review, security, or 
 | Source ID / Criterion ID | Requirement / Acceptance Criterion | Status | Blocking | Spec Evidence | Plan / Task Evidence | Code / Test Evidence |
 |:---|:---|:---|:---|:---|:---|:---|
 | [Source/criterion ID or local-only] | [Requirement ID or summary] | [Verified / Partial / Missing / Contradicted / Not Applicable] | [Yes/No under active policy] | [Path:line] | [Path:line] | [Path:line or explicit absence] |
+
+### Discovery Source of Truth
+- **Status**: [Authoritative / Not Applicable / Blocking]
+- **Artifact**: [Path or None]
+- **Mapping**: [Discovery requirement, acceptance criterion, decision, assumption, rejected option, and provenance entry (including any qualified Jira/GitHub issue link/locator) -> spec/plan/task -> code/test evidence]
+- **Contradictions**: [Material contradictions between discovery and delivery artifacts, or None]
 
 ### Artifact Contradictions
 - **Contradiction**: [Conflicting artifact statements or None]

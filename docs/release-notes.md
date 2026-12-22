@@ -1,5 +1,15 @@
 ## 3.19.0
 
+- **Persisted discovery source of truth**: Adds the required `discovery` adapter
+  path key (for example, OpenSpec maps it to
+  `openspec/changes/{change}/discovery.md`), so custom adapters must add the
+  mapping before installation succeeds. `ag-governed-spec` and
+  `ag-governed-delivery-team` persist the approved Discovery Summary Draft after
+  the Write Approval Gate while discovery remains read-only; delivery derives its
+  User Story, specification, plan, and tasks directly from the persisted draft;
+  `ag-verify` treats it as authoritative when present, blocks on missing,
+  unreadable, or contradictory discovery, and records discovery-absent changes as
+  Not Applicable.
 - **Application-wide functional audit** (`ag-functional-audit`): Adds an
   interactive, plain-language functional quality assessment for applications
   without a specification or active change. Discovers existing functionality

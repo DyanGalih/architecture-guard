@@ -19,6 +19,7 @@ Use this adapter when `.architecture-guard/config.yml` or `.architecture-guard/s
 | plan | `changes/{change}/plan.md` | Or user-provided active planning artifact path |
 | tasks | `changes/{change}/tasks.md` | Or user-provided active task artifact path |
 | proposal | `changes/{change}/proposal.md` | Or user-provided proposal path |
+| discovery | `changes/{change}/discovery.md` | Change-level discovery source-of-truth artifact |
 | security-constraints | `changes/{change}/security-constraints.md` | Or user-provided security constraints path, if any |
 | test-scenarios | `changes/{change}/test-scenarios.md` | Change-level test scenario artifact |
 | test-plan | `changes/{change}/test-plan.md` | Change-level test plan artifact |

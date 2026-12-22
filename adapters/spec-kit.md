@@ -18,6 +18,7 @@ Use this adapter when `.architecture-guard/config.yml` or `.architecture-guard/s
 | spec | `specs/{feature}/spec.md` | |
 | plan | `specs/{feature}/plan.md` | |
 | tasks | `specs/{feature}/tasks.md` | |
+| discovery | `specs/{feature}/discovery.md` | Change-level discovery source-of-truth artifact |
 | security-constraints | `specs/{feature}/security-constraints.md` | |
 | test-scenarios | `specs/{feature}/test-scenarios.md` | Change-level test scenario artifact |
 | test-plan | `specs/{feature}/test-plan.md` | Change-level test plan artifact |

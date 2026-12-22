@@ -43,6 +43,7 @@ Perform a high-integrity verification of the implementation. Unlike a general re
 ### 1. Initialize Context
 
 1. Identify the active `FEATURE_DIR` from the user's explicit path, then `feature_directory` in `.specify/feature.json`, then a single unambiguous directory under `specs/`, in that order. If more than one is plausible, ask the user; never guess.
+   - **Discovery source of truth**: Read `specs/<feature>/discovery.md` when present and treat it as authoritative. A change declares a discovery artifact path when the caller supplies one or the change artifacts record that a discovery artifact was supplied or persisted for this change; the adapter path mapping alone does not declare discovery. When a discovery artifact is present or its path is declared, treat that path as required; if the required artifact is missing, empty, or unreadable, report a blocking finding and do not treat discovery as clean or Not Applicable; do not silently overwrite it. Only when no discovery artifact exists and no path is declared, record discovery provenance as Not Applicable and continue existing specification, plan, task, and code checks. Map every discovery requirement, acceptance criterion, decision, assumption, rejected option, and source provenance entry — including any qualified Jira or GitHub issue link (`provider`, qualified identifier, `locator` URL) — through specification, plan, and tasks to code and test evidence, read any linked origin during Source Alignment to compare it with the approved baseline and report Source Drift separately, and report any material contradiction between discovery and the delivery artifacts as a blocking finding.
 2. Derive absolute paths for active specification, design, and task artifacts.
 3. Read the selected adapter's project configuration first (`openspec/config.yaml` for OpenSpec) and inspect its `context` block for every referenced governance and constitution Markdown file.
 4. Read every declared or present constitution, architecture, security, and layout Markdown file explicitly. Check `openspec/constitution.md`, `openspec/architecture.md`, `openspec/security.md`, and `openspec/layout.md` when present, plus `.specify/memory/constitution.md`, `.specify/memory/architecture_constitution.md`, `.specify/memory/security_constitution.md`, and any adapter-defined layout constitution. Never silently omit an existing file.
@@ -124,6 +125,12 @@ For each requirement and acceptance criterion:
 - **Evidence**: [Implementation and test locations]
 - **Status**: [Verified / Partial / Missing / Contradicted]
 - **Blocking**: [Yes/No under active governance policy]
+
+### Discovery Source of Truth
+- **Status**: [Authoritative / Not Applicable / Blocking]
+- **Artifact**: [Path or None]
+- **Mapping**: [Discovery requirement, acceptance criterion, decision, assumption, rejected option, and provenance entry (including any qualified Jira/GitHub issue link/locator) -> spec/plan/task -> code/test evidence]
+- **Contradictions**: [Material contradictions between discovery and delivery artifacts, or None]
 
 ### Artifact Contradictions
 - **Contradiction**: [Conflicting artifact statements or None]
