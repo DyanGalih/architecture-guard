@@ -1116,8 +1116,9 @@ test('review unavailable or degraded blocks gates and autopilot while review CLI
     assert.match(orchestrationPrompt(file), /Effective hygiene is clean only when the runner status is not `disabled`/, file);
   }
   assert.match(orchestrationPrompt('verify.md'), /Effective hygiene is clean/);
-  assert.match(contract, /runner `degraded` status caused solely by built-in manual rules is cleared/);
-  assert.match(auto, /hygiene `degraded` status caused solely by built-in manual rules clears/);
+  assert.match(contract, /runner `degraded` status caused solely by built-in or local manual rules is cleared/);
+  assert.match(auto, /hygiene `degraded` status caused solely by built-in or local manual rules clears/);
+  assert.match(auto, /any remaining required `Unavailable` or `Degraded` result still stops autopilot/);
   for (const command of ['review-artifacts', 'review-implementation']) {
     const result = spawnSync(process.execPath, [installer, command], { encoding: 'utf8' });
     assert.notEqual(result.status, 0, command);
@@ -1131,7 +1132,7 @@ test('review convergence blocks unavailable or degraded results instead of quali
   for (const file of ['governed-delivery.md', 'governed-delivery-team.md']) {
     const prompt = orchestrationPrompt(file);
     assert.match(prompt, /If `ag-review-artifacts` cannot be resolved, or its result is `Unavailable` or `Degraded`, set \*\*Artifact Review\*\* to `Blocked`/, file);
-    assert.match(prompt, /Any required review or check result reported `Unavailable` or `Degraded` .* MUST set the pass to `Blocked`/, file);
+    assert.match(prompt, /Any other required review or check result reported `Unavailable` or `Degraded` .* MUST set the pass to `Blocked`/, file);
     assert.match(prompt, /Do not report `Clean` with an `Unavailable` or `Degraded` qualifier/, file);
     assert.doesNotMatch(prompt, /Qualify `Clean` when the final pass was degraded: `architecture only`/, file);
   }
@@ -1157,6 +1158,7 @@ test('review convergence blocks unavailable or degraded results instead of quali
   assert.match(orchestrationPrompt('workflow.md'), /stale \(code or test-lane artifact changed after it ran\)/);
   assert.match(orchestrationPrompt('governed-backlog.md'), /saved Discovery Summary Draft requires explicit user approval of that specific draft/);
   assert.match(orchestrationPrompt('governed-backlog.md'), /revalidate each saved `tasked` group's recorded Artifact Review result/);
+  assert.match(orchestrationPrompt('governed-backlog.md'), /records `Unavailable` or `Degraded` for a required review or check/);
 });
 
 test('production boundary gates production operations and is wired into workflows', () => {
@@ -1302,6 +1304,7 @@ test('PR review follow-up fixes keep optional reviews non-blocking and gate boun
       assert.match(prompt, /clears the missing-skill block for that pass only; each pass needs its own record/, `${dir}/${file}`);
       assert.match(prompt, /perform the documented manual architecture review in a fresh context for that pass and record its verdict and evidence/, `${dir}/${file}`);
       assert.match(prompt, /unless a completed documented manual architecture review with its verdict and evidence is recorded for that pass/, `${dir}/${file}`);
+      assert.match(prompt, /supplies the effective Artifact Review verdict for that pass, while the original result is retained as coverage evidence/, `${dir}/${file}`);
     }
     const implement = fs.readFileSync(path.join(repoRoot, dir, 'governed-implement.md'), 'utf8');
     assert.match(implement, /when it is not required, record the unavailable optional review as non-blocking coverage/, `${dir}/governed-implement.md`);
@@ -1318,8 +1321,10 @@ test('PR review follow-up fixes keep optional reviews non-blocking and gate boun
   const approvalIndex = step4.indexOf('saved Discovery Summary Draft requires explicit user approval');
   const worktreeIndex = step4.indexOf('After that specific draft approval is recorded, create or reuse its worktree and branch');
   assert.ok(discoverIndex >= 0 && approvalIndex > discoverIndex && worktreeIndex > approvalIndex, 'draft approval precedes branch and worktree creation');
+  assert.match(step4, /write `parked_from` to `queue.yml` with the group's current state \(`specifying`\), phase `discovery`, capability `ag-governed-discover`, and step `approve Discovery Summary Draft/);
   const step45 = backlog.slice(backlog.indexOf('### Step 4.5 -'), backlog.indexOf('### Human Gate S'));
   assert.match(step45, /run `ag-governed-discover` in read-only draft mode[\s\S]*Apply the same specific Discovery Summary Draft approval rule from Step 4 item 1[\s\S]*After that approval is recorded, create or reuse its worktree and branch as Step 4 item 2 describes/);
+  assert.match(step45, /write `parked_from` as Step 4 item 1 describes/);
   for (const file of ['orchestration/governed-archive.md', 'commands/governed-archive.md']) {
     assert.match(fs.readFileSync(path.join(repoRoot, file), 'utf8'), /Before any push, inspect repository deployment-triggering automation[\s\S]*production deployment, stop `Blocked`/, file);
   }
@@ -1838,6 +1843,7 @@ test('governed-backlog keeps the fixes from its dry run', () => {
   assert.match(prompt, /before parking write `parked_from` to `queue.yml`/);
   // The checkpoint survives the handoff: cleared only after the resumed phase records progress
   assert.match(prompt, /set the group back to `parked_from.state` and clear its park reason, but keep `parked_from`; then resume `parked_from.capability` from `parked_from.step`/);
+  assert.match(prompt, /when the park happened before worktree creation.*create or reuse the group's worktree, branch, and change container first.*apply the task-type branch.*resume discovery or specification/);
   assert.match(prompt, /Clear `parked_from` only after the resumed phase has recorded durable progress in `queue.yml`/);
   assert.match(prompt, /A run interrupted between those points finds the group in `parked_from.state` with `parked_from` still set[^\n]*resumes from `parked_from.step` again/);
   assert.doesNotMatch(prompt, /clear `parked_from`, and resume/);
