@@ -168,7 +168,7 @@ After the Write Approval Gate approves `{adapter_path:test-plan}` (or the caller
 - **Profile and run commands**: for `UI`, `API`, or `both`, the selected profile (`local` or `ci`) and the exact runnable commands for the approved suite; for `Skip`, name the lower-level checks instead of a Playwright command.
 - **Evidence plan**: the recorded evidence plan from Step 3, `e2e.evidence` status from `validate-setup`, and unmet conditions; recording remains a separate opt-in step. For `performance`, cite the `evidence_first` measurement instead of treating video as proof.
 
-When Playwright scope is `Skip`, record the reason and required lower-level coverage; do not require Playwright test files, a demo scene, or an application target. Keep the test plan derived from the confirmed scenarios and specification or Discovery Summary Draft; do not add speculative scope. Update it in place on resume when approved scope changes.
+When Playwright scope is `Skip`, record the reason and required lower-level coverage; do not require Playwright test files, a demo scene, or an application target, unless a case is AI-interactive, human-assisted, or human-executed, which still names its approved safe target. Keep the test plan derived from the confirmed scenarios and specification or Discovery Summary Draft; do not add speculative scope. Update it in place on resume when approved scope changes.
 
 ## Step 6 — Test Tasks
 

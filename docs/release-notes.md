@@ -16,9 +16,10 @@
 - **Changed coverage rule**: A criterion is covered by a passing automated run,
   a qualifying AI-interactive pass, or a recorded manual result; previously only
   automated and manual results counted. A combined case qualifies step by step.
-- **Changed routing**: A user-started testing request without acceptance
-  criteria or a discovery draft now goes to `ag-functional-audit`. Requests with
-  either still go to `ag-governed-test`.
+- **Changed routing**: When `ag-workflow` or `ag-governed-discover` receives a
+  user-started testing request without acceptance criteria or a discovery draft,
+  it now goes to `ag-functional-audit`. Requests with either still go to
+  `ag-governed-test`, and calling that lane directly is unchanged.
 - **Host limits**: Interactive, assisted, and observed runs depend on the host's
   browser, display, and capture controls. A missing capability is reported as
   `Unmet`; scripted testing is unaffected. No new dependency is required.

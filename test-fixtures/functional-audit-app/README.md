@@ -34,6 +34,7 @@ After testing, stop the server and run this in the same terminal (Bash or Zsh, w
 
 ```bash
 (
+  set -o pipefail
   set -- /path/to/workspace /path/to/evidence /path/to/validation-evidence.md
   [ -n "$FIXTURE_SIGN_IN_CODE" ] || { echo 'FIXTURE_SIGN_IN_CODE is not set' >&2; exit 1; }
   command -v unzip >/dev/null || { echo 'unzip is not installed' >&2; exit 1; }
@@ -47,11 +48,14 @@ After testing, stop the server and run this in the same terminal (Bash or Zsh, w
       [ ! -e "$location/.git" ] || git -C "$location" log --all --reflog -m -p --text --no-color --no-ext-diff --no-textconv || return 1
     done
   }
+  count() { { LC_ALL=C grep -ao "$@"; [ $? -le 1 ]; } | wc -l; }
   contents "$@" >/dev/null || { echo 'Search incomplete: some content could not be read' >&2; exit 1; }
   uuid='[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'
-  printf 'code matches: %s\n' "$(contents "$@" | LC_ALL=C grep -aoF -f <(printf '%s\n' "$FIXTURE_SIGN_IN_CODE") | wc -l)"
-  printf 'session matches: %s\n' "$(contents "$@" | LC_ALL=C tr '\n' ' ' | LC_ALL=C grep -aoE "fixture_session.{0,60}$uuid" | wc -l)"
+  code=$(contents "$@" | count -F -f <(printf '%s\n' "$FIXTURE_SIGN_IN_CODE")) &&
+    session=$(contents "$@" | LC_ALL=C tr '\n' ' ' | count -E "fixture_session.{0,60}$uuid") ||
+    { echo 'Search failed: no result' >&2; exit 1; }
+  printf 'code matches: %s\nsession matches: %s\n' "$code" "$session"
 )
 ```
 
-The search reads plain files, zip archives such as Playwright traces, and the Git history of each location that is a repository. It stops when something cannot be read. It cannot read text inside screenshots or videos, an archive embedded in an HTML report, or a zip archive that exists only in Git history, and it does not cover the conversation with the tester.
+The search reads plain files, zip archives such as Playwright traces, and the Git history of each location that is a repository. It stops when something cannot be read. It cannot read text inside screenshots or videos, an archive embedded in an HTML report, a zip archive that exists only in Git history, or a file that was staged but never committed. It does not follow links inside a location or search the history of a repository nested in it, and it does not cover the conversation with the tester.

@@ -7310,12 +7310,14 @@ test('functional tester contract covers intake, scope, depth, and report', () =>
   assertPromptRules('governed-discover.md', {
     'customer route': /A user-started `testing-only` request that supplies neither acceptance criteria nor a Discovery Summary Draft routes to `ag-functional-audit`/,
     'no loop for callers': /When another skill called discovery, for example `ag-functional-audit` or `ag-governed-backlog`, continue and return the draft to that caller/,
+    'named change counts': /A named active change or artifact that contains criteria counts as supplied/,
     'guardrail exception': /Task type explicit\*\*:[^\n]*except a user-started request without criteria or a draft, which routes to `ag-functional-audit`/,
   });
   assertPromptRules('workflow.md', {
     'route before discovery': /\*\*Testing request without criteria\*\*: Before items 5 and 6/,
     'large and ambiguous requests': /including a large or ambiguous one/,
     'own draft is not supplied': /A draft created by this run's own discovery does not count as supplied/,
+    'named change counts': /A named active change or artifact that contains criteria counts as supplied/,
     'testing-only item keeps the audit route': /When the user supplied neither acceptance criteria nor a draft, use the audit route above instead/,
   });
   const workflow = orchestrationPrompt('workflow.md');
@@ -7345,6 +7347,7 @@ test('functional tester contract covers execution methods and evidence', () => {
     'applies the shared contract': /architecture-guard resolve template functional_tester/,
     'plan names methods': /\*\*Execution methods\*\*: for each case, the method, the capability it needs, any expected human assistance, any requested observation, and the external sign-in host when one is used/,
     'method change approval': /A method change that needs a new capability, target, or write needs approval before use/,
+    'skip scope names a target': /unless a case is AI-interactive, human-assisted, or human-executed, which still names its approved safe target/,
     'record automation exception': /exactly one Playwright test can automate it by case ID when automation is feasible/,
     'plan file exception': /\*\*Test files\*\*:[^\n]*a case whose automation is not feasible names no file/,
     'task exception': /\*\*At least one task per scenario\*\*:[^\n]*cites its execution method and evidence check instead of a target file/,
@@ -7453,6 +7456,7 @@ test('functional tester contract covers live observation', () => {
     'no secrets in narration': /Never repeat secrets/,
     'checkpoints': /between steps of an AI-interactive case and between scripted cases/,
     'pause controls': /pause, ask, skip, or stop/,
+    'no action while paused': /Take no action during a pause, and check the application state before resuming/,
     'state change restarts': /changes application state, restart the affected case/,
     'speed approval': /Propose a viewing speed in the run preview; approving the preview sets it/,
     'speed is not proof': /never replaces a readiness wait or changes an assertion/,
