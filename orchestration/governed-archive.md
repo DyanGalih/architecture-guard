@@ -91,6 +91,7 @@ Prepare semantic commit messages and PR descriptions from the SDD artifacts, but
 - Run `git branch --show-current` first, in each repository that has files to commit (Repository Context), and commit each repository separately. Refuse to commit or push on `main`, `master`, `dev`, `develop`, `development`, `staging`, or another protected branch, in any of those repositories; report the branch and stop the Git step (offer "Do nothing" or ask the user to switch to a feature branch).
 - Commit only the files listed in the confirmed preview; never stage unrelated changes.
 - Push only after a separate explicit approval that names the repository, remote, and branch, even when "Commit & Push" was selected. Never force-push (`--force`, `--force-with-lease`, or a `+` refspec).
+- Before any push, inspect repository deployment-triggering automation (for example workflows triggered by a branch push, tag, or hosted release); if the push would trigger a production deployment, stop `Blocked` and route the deployment through the separate production workflow governed by `architecture-guard resolve template production_boundary`.
 - Create a PR only after its own approval of the title, description, and base branch.
 
 ### Step 5 — Workspace Cleanup

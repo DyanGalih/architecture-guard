@@ -189,16 +189,16 @@ Evaluate all dimensions in prioritized order (**Priority 1: Architecture & Const
 
 Steps 4 and 5 are the first review pass. Do not hand the review back to the user to rerun by hand; repeat the review-and-fix cycle here until a stop condition is met. Blocking findings (Constitution P0 or policy-designated blocking security findings) enter this loop too: surface them in the pass report immediately and fix them within the approved scope; Step 5.5 stops the run if any remain.
 
-1. **Evaluate**: A pass is clean only when the architecture review reports no violations, every Security Review that ran reports no findings, and the hygiene runner reports no findings on changed files. Effective hygiene is clean when the runner reports no blocking findings and every required manual rule has been checked by hand and recorded; a runner `degraded` status caused solely by those manual rules clears after that recorded check. Any required review or check result reported `Unavailable` or `Degraded` (including an unavailable hygiene runner, unresolved manual rule, or Security Review) MUST set **Implementation Review** to `Blocked`; it never qualifies a clean pass, does not permit marking review tasks complete, and prohibits `Ready` status. Findings of every severity count, advisory ones included. Count only findings introduced or touched by this run's changes; report pre-existing findings in unchanged code without fixing them, because fixing them expands scope.
+1. **Evaluate**: A pass is clean only when the architecture review reports no violations, every Security Review that ran reports no findings, and the hygiene runner reports no findings on changed files. Effective hygiene is clean only when the runner status is not `disabled`, it reports no blocking findings, and every required manual rule has been checked by hand and recorded; `repository_hygiene.enabled: false` or a `disabled` runner result is disabled coverage, reported separately and blocking while hygiene is required, and recording manual checks never turns it clean; a runner `degraded` status caused solely by those manual rules clears after that recorded check. Any required review or check result reported `Unavailable` or `Degraded` (including an unavailable hygiene runner, unresolved manual rule, or Security Review) MUST set **Implementation Review** to `Blocked`; it never qualifies a clean pass, does not permit marking review tasks complete, and prohibits `Ready` status. Findings of every severity count, advisory ones included. Count only findings introduced or touched by this run's changes; report pre-existing findings in unchanged code without fixing them, because fixing them expands scope.
 2. **Fix**: Correct each finding in the implementation at its owning boundary, applying the Ponytail Core decision ladder and the Step 3 Pre-Completion Self-Verification Gate. Edits inside the approved Write Approval Gate scope need no per-pass confirmation; a file deletion, a new target path, or work beyond the accepted spec, plan, and task scope requires renewed approval. Record each fix in `{adapter_path:tasks}`.
 3. **Re-review**: Rerun Security Review through {adapter_command:security-review-implementation} and the architecture review through {adapter_command:architecture-review} (the registered `ag-review-implementation` capability when available) on the changed implementation. When the host can run a fresh subagent, run each review pass in a fresh context so a pass does not grade its own fixes.
 4. **Repeat** from step 1.
 
-Security Review is a separate tool, not part of Architecture Guard. Before every security dispatch in this loop, recheck that the selected Security Review command or host operation (its `security-review` or `sr-*` operations) is registered and callable; never invoke a Security Review command by name on assumption. When it is not callable, mark that pass's Security Review `Unavailable` and set **Implementation Review** to `Blocked`; do not run the architecture review alone as a qualified clean pass, and never report an unavailable security review as clean.
+Security Review is a separate tool, not part of Architecture Guard. Before every security dispatch in this loop, recheck that the selected Security Review command or host operation (its `security-review` or `sr-*` operations) is registered and callable; never invoke a Security Review command by name on assumption. When it is not callable, mark that pass's Security Review `Unavailable`; when Security Review is required for this change (security-sensitive under configured `security_sensitive_paths` or changes to authentication, authorization, sessions, credentials, or a trust boundary, or required by governing policy), set **Implementation Review** to `Blocked`; when it is not required, record the unavailable optional review as non-blocking coverage. Do not run the architecture review alone as a qualified clean pass, and never report an unavailable security review as clean.
 
 Stop conditions:
 
-- **Converged**: a clean pass with every required review and check completed and clean. Set **Implementation Review** to `Clean` with the pass count. Do not report `Clean` with an `Unavailable` or `Degraded` qualifier; set **Implementation Review** to `Blocked` instead.
+- **Converged**: a clean pass with every required review and check completed and clean. Set **Implementation Review** to `Clean` with the pass count. Do not report `Clean` with an `Unavailable` or `Degraded` qualifier on a required review or check; set **Implementation Review** to `Blocked` instead.
 - **Decision required (including Architecture ↔ Performance Conflicts)**: a fix needs a material product or architecture choice, a Constitution change, a spec or plan change, or a performance finding, optimization, or actionable crash, OOM, or unbounded stream-to-RAM fix conflicts with an established architectural boundary or Constitution rule. Pause before applying the conflicting edit or invoking `ag-refactor-generator`, present the options, trade-offs, and a clear recommendation—including the conflicting architectural rule and performance finding/evidence when it is an Architecture ↔ Performance conflict—and wait for explicit user permission before proceeding. Record each finding the user accepts or keeps, and leave it out of later clean checks. Resuming does not reset the pass count.
 - **No progress**: a finding already fixed in an earlier pass reappears, or the total finding count does not decrease between two consecutive passes. Stop with `Not converged` and report the recurring findings.
 - **Pass limit**: at most 5 review passes per run. If findings remain after the fifth pass, stop with `Not converged`.
@@ -266,10 +266,9 @@ Produce a final `Governed Implementation Summary`.
 - Use active spec, plan, tasks, repository evidence, and any present constitutions as current authority; report that historical memory context was unavailable rather than assuming no historical constraints exist
 
 **Without Security Review**:
-- Skip Step 4 (Security Review on Implementation) only when no change is security-sensitive
-- When a change is security-sensitive, record `security re-review required` as an open blocking item in the summary instead of skipping silently
-- Continue to architecture review directly
-- Flag missing security implementation review in summary
+- Skip Step 4 (Security Review on Implementation) only when no change is security-sensitive and governing policy does not require the review
+- Continue to architecture review directly; report Security Review as `Unavailable` and flag the missing security implementation review in the summary without claiming a pass
+- When a change is security-sensitive or governing policy requires Security Review, record `security re-review required` as an open blocking item, set **Implementation Review** to `Blocked`, and do not continue as a clean pass
 
 **Architecture Violations Found**:
 - If the Constitution marks any violation as P0 (blocking), regardless of its review severity:
@@ -304,7 +303,7 @@ The command MUST return:
 - **Relevant Decisions**: [Durable lessons applied during implementation]
 
 ## Security Review
-- **Status**: [Reviewed / Advisory / Blocked / Unavailable] — `Unavailable` or `Degraded` means the required independent Security Review did not complete clean and sets the phase to `Blocked`; never report it as a pass.
+- **Status**: [Reviewed / Advisory / Blocked / Unavailable] — when Security Review is required and `Unavailable` or `Degraded`, the independent review did not complete clean and sets the phase to `Blocked`; never report it as a pass.
 - **Findings**: [List of security vulnerabilities found]
 - **Constraints**: [Trust boundaries validated]
 - **Blocking Concerns**: [Policy-designated blocking security findings]
@@ -319,7 +318,7 @@ The command MUST return:
 - **Remaining Findings**: [None or findings left after the loop]
 
 ## Implementation Status
-- [Ready to merge / Needs test fix / Needs security fix / Needs architecture refactor / Needs constitution update]
+- [Ready to merge / Blocked (unavailable review or verification) / Needs test fix / Needs security fix / Needs architecture refactor / Needs constitution update]
 
 ## Recommended Next Step
 - [e.g., Merge changes]

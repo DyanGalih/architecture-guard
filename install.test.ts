@@ -1113,7 +1113,7 @@ test('review unavailable or degraded blocks gates and autopilot while review CLI
   assert.match(auto, /Unavailable` or `Degraded/);
   assert.match(auto, /Production Operations/);
   for (const file of ['governed-delivery.md', 'governed-delivery-team.md', 'governed-implement.md']) {
-    assert.match(orchestrationPrompt(file), /Effective hygiene is clean when the runner reports no blocking findings/, file);
+    assert.match(orchestrationPrompt(file), /Effective hygiene is clean only when the runner status is not `disabled`/, file);
   }
   assert.match(orchestrationPrompt('verify.md'), /Effective hygiene is clean/);
   assert.match(contract, /runner `degraded` status caused solely by built-in manual rules is cleared/);
@@ -1148,7 +1148,7 @@ test('review convergence blocks unavailable or degraded results instead of quali
   }
   for (const file of ['governed-delivery.md', 'governed-delivery-team.md']) {
     assert.match(orchestrationPrompt(file), /keep them in the convergence check/, file);
-    assert.match(orchestrationPrompt(file), /clears the missing-skill block for that artifact review/, file);
+    assert.match(orchestrationPrompt(file), /clears the missing-skill block for that pass only; each pass needs its own record/, file);
   }
   for (const file of ['governed-delivery.md', 'governed-delivery-team.md']) {
     assert.match(fs.readFileSync(path.join(repoRoot, 'commands', file), 'utf8'), /keep them in the convergence check/, file);
@@ -1212,6 +1212,47 @@ test('production boundary blocks missing merge evidence and resumes at the first
   assert.doesNotMatch(orchestrationPrompt('governed-implement.md'), /pm2\s+restart/i);
   assert.match(fs.readFileSync(path.join(repoRoot, 'commands/governed-implement.md'), 'utf8'), /Production Operation Boundary/);
   assert.match(fs.readFileSync(path.join(repoRoot, 'commands/verify.md'), 'utf8'), /deployed_commit == PR\.merge_commit/);
+});
+
+test('PR review follow-up fixes keep optional reviews non-blocking and gate boundaries in order', () => {
+  const verify = orchestrationPrompt('verify.md');
+  assert.match(verify, /when it is not required, report the unavailable optional review as non-blocking coverage/);
+  assert.match(verify, /repository_hygiene\.enabled: false` and a `disabled` runner result are disabled coverage/);
+  const contract = fs.readFileSync(path.join(repoRoot, 'templates/ponytail_core.md'), 'utf8');
+  assert.match(contract, /`repository_hygiene\.enabled: false` or a `disabled` runner result is disabled coverage/);
+  const auto = fs.readFileSync(path.join(repoRoot, 'templates/autopilot.md'), 'utf8');
+  assert.match(auto, /disabled hygiene coverage \(`repository_hygiene\.enabled: false` or a `disabled` runner result\)/);
+  const legacyVerify = fs.readFileSync(path.join(repoRoot, 'commands/verify.md'), 'utf8');
+  assert.match(legacyVerify, /when it is not required, report it as non-blocking optional coverage/);
+  for (const dir of ['orchestration', 'commands']) {
+    for (const file of ['governed-delivery.md', 'governed-delivery-team.md']) {
+      const prompt = fs.readFileSync(path.join(repoRoot, dir, file), 'utf8');
+      assert.match(prompt, /when it is not required, record the unavailable optional review as non-blocking coverage/, `${dir}/${file}`);
+      assert.match(prompt, /clears the missing-skill block for that pass only; each pass needs its own record/, `${dir}/${file}`);
+    }
+    const implement = fs.readFileSync(path.join(repoRoot, dir, 'governed-implement.md'), 'utf8');
+    assert.match(implement, /when it is not required, record the unavailable optional review as non-blocking coverage/, `${dir}/governed-implement.md`);
+    assert.match(implement, /Blocked \(unavailable review or verification\)/, `${dir}/governed-implement.md`);
+  }
+  const legacyImplement = fs.readFileSync(path.join(repoRoot, 'commands/governed-implement.md'), 'utf8');
+  assert.match(legacyImplement, /If it reports \*\*Artifact Review\*\*: `Blocked` \(or another `Blocked` plan, tasks, or Gate Status\), stop before any implementation writes/);
+  assert.match(legacyImplement, /Skip Step 4 \(Security Review on Implementation\) only when no change is security-sensitive/);
+  assert.match(orchestrationPrompt('governed-implement.md'), /record `security re-review required` as an open blocking item, set \*\*Implementation Review\*\* to `Blocked`/);
+  const backlog = orchestrationPrompt('governed-backlog.md');
+  assert.match(backlog, /create or reuse its worktree as Step 4 item 2 describes/);
+  const step4 = backlog.slice(backlog.indexOf('### Step 4 -'), backlog.indexOf('For each `planned` research group'));
+  const discoverIndex = step4.indexOf('Run the registered `ag-governed-discover` capability read-only');
+  const approvalIndex = step4.indexOf('saved Discovery Summary Draft requires explicit user approval');
+  const worktreeIndex = step4.indexOf('After that specific draft approval is recorded, create or reuse its worktree and branch');
+  assert.ok(discoverIndex >= 0 && approvalIndex > discoverIndex && worktreeIndex > approvalIndex, 'draft approval precedes branch and worktree creation');
+  const step45 = backlog.slice(backlog.indexOf('### Step 4.5 -'), backlog.indexOf('### Human Gate S'));
+  assert.match(step45, /run `ag-governed-discover` in read-only draft mode[\s\S]*Apply the same specific Discovery Summary Draft approval rule from Step 4 item 1[\s\S]*After that approval is recorded, create or reuse its worktree and branch as Step 4 item 2 describes/);
+  for (const file of ['orchestration/governed-archive.md', 'commands/governed-archive.md']) {
+    assert.match(fs.readFileSync(path.join(repoRoot, file), 'utf8'), /Before any push, inspect repository deployment-triggering automation[\s\S]*production deployment, stop `Blocked`/, file);
+  }
+  const release = orchestrationPrompt('release.md');
+  assert.match(release, /release tag, branch push, or hosted release publication/);
+  assert.match(release, /re-check that the release-creation event still cannot trigger a production deployment/);
 });
 
 test("materializes adapter actions without command-prose interpolation", () => {
@@ -6195,7 +6236,7 @@ test('discovery detects development versus testing-only tasks and routes each co
   assert.match(step75, /After the test lane writes test code, fixtures, or artifacts, rerun the mandatory verification gate from Step 7 before reporting completion/);
   assert.match(step75, /Set `## Implementation Status` to `Ready to merge` only when the test lane reports no failed case, no `unsafe gap` coverage finding, no `Unmet` required evidence, and a `Passed` or `Passed with risks` verdict/);
   assert.match(step75, /when the test lane does not run because the recorded `Skip` is non-behavioral or an approved behavioral `Skip`, preserve that reason and base `Ready to merge` on the mandatory Step 7 implementation verification result/);
-  assert.match(implement, /\[Ready to merge \/ Needs test fix \/ Needs security fix \/ Needs architecture refactor \/ Needs constitution update\]/);
+  assert.match(implement, /\[Ready to merge \/ Blocked \(unavailable review or verification\) \/ Needs test fix \/ Needs security fix \/ Needs architecture refactor \/ Needs constitution update\]/);
   assert.match(step75, /When the calling workflow already owns the handoff, report that handoff in \*\*Recommended Next Step\*\* instead of running it twice/);
   assert.match(step75, /require that caller to rerun the mandatory verification gate from Step 7 after the test lane writes any test code, fixtures, or artifacts, including only a test plan or test tasks, before reporting completion/);
 
@@ -6229,7 +6270,7 @@ test('discovery detects development versus testing-only tasks and routes each co
   assert.match(backlog, /Steps 4\.5, 5, and 6 and Gates I and P then run once more for stacked groups/);
   assert.match(backlog, /when its dependency is not `published`, park it as `waiting on <group>`/);
   assert.match(backlog, /when its dependency is not `published`, the stacked group is parked as `waiting on <group>`/);
-  assert.match(backlog, /create or reuse its worktree and branch as Step 4 item 1 describes and set it to `specifying`/);
+  assert.match(backlog, /After that approval is recorded, create or reuse its worktree and branch as Step 4 item 2 describes/);
   assert.match(backlog, /run `ag-governed-discover` in read-only draft mode with the group's items/);
   assert.match(backlog, /a development group returns to `planned` for its existing lane in Step 5/);
   assert.match(backlog, /do not run `ag-governed-implement`; run the registered `ag-governed-test` capability directly/);
