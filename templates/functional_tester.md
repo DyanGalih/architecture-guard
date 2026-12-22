@@ -60,7 +60,7 @@ After assistance, verify that the needed condition holds before continuing. If t
 ## Sensitive Information
 
 - The customer enters credentials and one-time codes directly in the application. Never ask for them in conversation.
-- Stop snapshots, screenshots, traces, and recordings before secret entry starts, and make no browser call until the customer says they are finished. If capture cannot be stopped, do not start the assisted sign-in; offer a safe alternative or report the case `Unmet`.
+- Stop snapshots, screenshots, traces, recordings, and network or console logs before secret entry starts, and make no browser call until the customer says they are finished. Never read log entries from the sign-in period. If capture cannot be stopped, do not start the assisted sign-in; offer a safe alternative or report the case `Unmet`.
 - Without a browser window the customer can see and use, assisted sign-in is `Unmet`.
 - When the customer finishes, first reopen the protected page before reading any page content, because an unsubmitted code would appear in a snapshot. Then check a non-secret sign that the customer is signed in.
 - Sign-in may pass through an external sign-in host that the approved plan names: do not act or capture there, and resume only on the approved target.

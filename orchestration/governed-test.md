@@ -201,6 +201,8 @@ When the approved Playwright scope is `Skip`, do not write Playwright test or de
 
 Run the approved Playwright suite against the safe local or test target named in the test plan, or the project's own approved remote test/staging target when the plan names it. Never target production or an arbitrary external host.
 
+**Planned methods**: perform AI-interactive, human-assisted, human-executed, and observed cases as the `functional_tester` contract defines, after the readiness and revision check in item 1, including when Playwright scope is `Skip`; those cases still need their approved safe target.
+
 When Playwright scope is `Skip`, do not require a Playwright suite or application target: verify the required lower-level coverage named in the test plan, or report it `Unmet` with the reason, keep recording disabled, and record the result under `## Test Results`. For `UI`, `API`, or `both` scope:
 
 1. **Readiness and revision binding**: before running, check that the target is ready (bounded health/readiness check) and record the revision each target serves (the local build or the remote's deployed commit). A mismatched or unidentifiable revision, or an unavailable target, is `Unmet`, never a pass. A connection failure is an environment problem, not a product defect.
