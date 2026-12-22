@@ -4,7 +4,8 @@
   template that `ag-functional-audit` and `ag-governed-test` apply. A customer
   can request testing of any scope in ordinary language, from one reported
   defect or Epic to the whole application, and confirms recommended defaults
-  once.
+  once. A narrower audit runs only the approved cases, and queued backlog work
+  on the same files is shown before the customer confirms.
 - **AI-interactive and human-assisted testing**: Confirmed cases can run through
   an available browser capability or with human help for a step such as sign-in.
   Interactive passes need tool-returned evidence for every step, are reported

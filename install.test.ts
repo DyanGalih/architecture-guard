@@ -2733,6 +2733,7 @@ test('entry points check for an unfinished backlog queue once, read-only, and ne
   assert.match(template, /at least one group is in a state other than `done`, `skipped`, or `published`\. `parked` groups count/);
   assert.match(template, /\*\*Skip it\*\* when the caller is `ag-governed-backlog`/);
   assert.match(template, /\*\*Ask once per run\.\*\*/);
+  assert.match(template, /`ag-functional-audit` runs only \*\*Detect the Queue\*\*, \*\*Check Overlap\*\*, and \*\*Graceful Degradation\*\*/);
   for (const choice of ['**Add to queue**', '**Run directly**', '**Resume backlog first**']) assert.ok(template.includes(choice), `queue check must offer ${choice}`);
   assert.match(template, /hand the Discovery Summary Draft to `ag-governed-delivery-team`/);
   assert.match(template, /picks the items up through its intake diff/);
@@ -2749,7 +2750,7 @@ test('entry points check for an unfinished backlog queue once, read-only, and ne
   assert.match(orchestrationPrompt('workflow.md'), /run the queue detection and the overlap check again/);
   assert.match(template, /- \*\*Warning\*\*: \[the overlapping group and files, and the user's confirmation, or None\]/);
 
-  for (const file of ['governed-discover.md', 'workflow.md', 'governed-spec.md', 'governed-delivery-team.md']) {
+  for (const file of ['governed-discover.md', 'workflow.md', 'governed-spec.md', 'governed-delivery-team.md', 'functional-audit.md']) {
     assert.match(orchestrationPrompt(file), /architecture-guard resolve template backlog_queue_check/, file);
   }
   for (const file of ['governed-backlog.md', 'governed-implement.md', 'governed-delivery.md']) {
@@ -7299,6 +7300,11 @@ test('functional tester contract covers intake, scope, depth, and report', () =>
     'applies the shared contract': /architecture-guard resolve template functional_tester/,
     'any scope': /any scope the `functional_tester` contract accepts/,
     'narrow scope keeps the baseline': /update only the entries in the approved scope and state that the rest of the application was not assessed/,
+    'only approved cases run': /Pass only the case IDs in the approved scope to the test lane and the manual rendition/,
+    'other cases are kept': /Keep every other case record and checklist entry, and list those cases in the coverage and report files as not part of this run/,
+    'unreadable queue is reported': /\*\*Detect the Queue\*\*, \*\*Check Overlap\*\*, and \*\*Graceful Degradation\*\* sections/,
+    'queued work is checked': /sections to the files this audit expects to change/,
+    'queued work stops writes': /an overlap with a group that is `implementing` or `ready` needs the template's hard warning and an explicit confirmation before any write/,
     'one confirmation': /\*\*Single confirmation\*\*: Present scope, depth, execution methods, case types, and test depth together/,
     'confirmation before writes and tests': /Write nothing and run no test before this confirmation/,
     'default test depth': /Otherwise propose manual and automated as the default inside the single confirmation/,
@@ -7345,6 +7351,7 @@ test('functional tester contract covers intake, scope, depth, and report', () =>
 
 test('functional tester contract covers execution methods and evidence', () => {
   assertPromptRules('governed-test.md', {
+    'only supplied cases run': /When the caller also supplies case IDs, plan, run, and report only those cases, and leave every other case record unchanged/,
     'applies the shared contract': /architecture-guard resolve template functional_tester/,
     'plan names methods': /\*\*Execution methods\*\*: for each case, the method, the capability it needs, any expected human assistance, any requested observation, and the external sign-in host when one is used/,
     'method change approval': /A method change that needs a new capability, target, or write needs approval before use/,
@@ -7364,6 +7371,7 @@ test('functional tester contract covers execution methods and evidence', () => {
   });
   assert.doesNotMatch(orchestrationPrompt('governed-test.md'), /passing automated run or a recorded manual result/, 'the lane must not keep the old coverage rule');
   assertPromptRules('test-guide.md', {
+    'only supplied cases are rendered': /When the caller also supplies case IDs, render only those cases and keep every other checklist entry and its recorded results; the stale rule below still applies to them/,
     'performer column': /\| Pass\/Fail \| Commit and environment \| Performed by \|/,
     'renderer only': /Never run the steps/,
   });

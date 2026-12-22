@@ -21,7 +21,7 @@ Before any SDD artifact lookup or command, establish the active change scope wit
 
 ## Explicit Application-Scope Mode
 
-When a calling skill (for example `ag-functional-audit`) supplies an explicit case artifact path and checklist destination with no active change, render the manual rendition from that case artifact and write the checklist to the supplied destination. Do not run {adapter_command:change-scope} and do not require change artifacts for that scope. Keep the same case IDs, source criteria, case-record fields, and numbered steps. When both the confirmed case set and the outstanding `not measured` evidence set are empty, report that there is nothing to render and write no checklist.
+When a calling skill (for example `ag-functional-audit`) supplies an explicit case artifact path and checklist destination with no active change, render the manual rendition from that case artifact and write the checklist to the supplied destination. Do not run {adapter_command:change-scope} and do not require change artifacts for that scope. Keep the same case IDs, source criteria, case-record fields, and numbered steps. When the caller also supplies case IDs, render only those cases and keep every other checklist entry and its recorded results; the stale rule below still applies to them. When both the confirmed case set and the outstanding `not measured` evidence set are empty, report that there is nothing to render and write no checklist.
 
 ## Standalone Resource Resolution
 
@@ -79,7 +79,7 @@ Use the host command's native argument text as an optional change name or artifa
 
 ## Case Rendition
 
-Render one manual rendition for every confirmed functional case, citing the same case ID and source criterion:
+Render one manual rendition for every confirmed functional case (only the supplied case IDs when the caller names them), citing the same case ID and source criterion:
 
 - Include every positive and negative case, whether automated or lower-level; do not exclude a case merely because an automated test covers it.
 - For a case with level `lower-level (<owning test>)`, name the owning test and keep the manual steps.

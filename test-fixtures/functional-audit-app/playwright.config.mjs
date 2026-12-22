@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-const ciSignals = ['CI', 'CONTINUOUS_INTEGRATION', 'BUILD_NUMBER', 'GITHUB_ACTIONS', 'GITLAB_CI', 'JENKINS_URL'];
+const ciSignals = ['CI', 'CONTINUOUS_INTEGRATION', 'BUILD_NUMBER', 'GITHUB_ACTIONS', 'GITLAB_CI', 'JENKINS_URL', 'TF_BUILD'];
 
 function observationDelay() {
   const value = process.env.E2E_OBSERVE_SLOWMO;
