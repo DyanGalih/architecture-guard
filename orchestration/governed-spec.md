@@ -73,7 +73,7 @@ Accept an existing caller approval only for the identical action, phase, exact t
 
 When the user supplies a Discovery Summary Draft, require recorded explicit approval of that draft before branch creation, change creation, or specification writes; invoking a workflow or citing an earlier unrelated approval does not satisfy the draft-approval gate.
 
-Before the first mutation, resolve and preview the exact branch, derived change name, and target artifacts for change creation, specification generation, clarification updates, and any fallback-index refresh, together with the planned operations. Obtain explicit user approval, then allow routine writes already previewed within this specification phase without per-file prompts. Newly discovered material scope or any new target path requires a new preview and renewed approval.
+Before the first mutation, resolve and preview the exact branch, derived change name, and target artifacts for change creation, specification generation, clarification updates, discovery artifact persistence (`{adapter_path:discovery}` when a Discovery Summary Draft was supplied), and any fallback-index refresh, together with the planned operations. Obtain explicit user approval, then allow routine writes already previewed within this specification phase without per-file prompts. Newly discovered material scope or any new target path requires a new preview and renewed approval.
 
 ### Step 1 — Detect Optional Integrations
 
@@ -110,6 +110,12 @@ Before generating the specification, you MUST ensure work happens on a feature b
 1. Ask separately for the change (feature) name and, when the adapter organizes specifications by capability, the capability name; never derive one from the other or treat a capability name as a change name.
 2. Reuse an existing matching change only after confirming it is the user's intended active work.
 3. When a new change is needed, show the derived change name and container path in the Write Approval Gate preview and execute {adapter_command:create-change} only after explicit approval, before requesting framework instructions or writing specification artifacts. If approval is declined, stop.
+
+### Step 4.5 — Persist the Approved Discovery Summary Draft
+
+When a Discovery Summary Draft was supplied, persist the approved draft to `{adapter_path:discovery}` after the Write Approval Gate when creating or reusing the change container; include that target in the gate preview. `ag-governed-discover` remains strictly read-only and never writes this artifact.
+
+When `{adapter_path:discovery}` already exists, compare it with the newly approved draft: reuse the existing artifact when the content matches; when the content differs, require explicit approval to replace it and mark dependent `{adapter_path:spec}`, `{adapter_path:plan}`, and `{adapter_path:tasks}` stale for re-review. Never silently overwrite an existing artifact; report an unreadable existing target instead of overwriting it. A new change container creates the previewed discovery artifact from the approved draft.
 
 ### Step 5 — Orchestrate SDD Tool Specification
 

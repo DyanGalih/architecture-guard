@@ -35,7 +35,7 @@ Provide a single command that ensures:
 
 When the user supplies a Discovery Summary Draft, require recorded explicit approval of that draft before branch creation, feature-directory creation, or specification writes; invoking a workflow or citing an earlier unrelated approval does not satisfy the draft-approval gate.
 
-Before the first mutation, resolve and preview the exact branch and target artifacts for feature creation, specification generation, clarification updates, and any `system_context.md` refresh, together with the planned operations. Obtain explicit user approval, then allow routine writes already previewed within this specification phase without per-file prompts. Newly discovered material scope or any new target path requires a new preview and renewed approval.
+Before the first mutation, resolve and preview the exact branch and target artifacts for feature creation, specification generation, clarification updates, discovery artifact persistence (`specs/<feature>/discovery.md` when a Discovery Summary Draft was supplied), and any `system_context.md` refresh, together with the planned operations. Obtain explicit user approval, then allow routine writes already previewed within this specification phase without per-file prompts. Newly discovered material scope or any new target path requires a new preview and renewed approval.
 
 ### Step 1 — Detect Optional Integrations
 
@@ -75,6 +75,12 @@ You must orchestrate the `/speckit.specify` workflow directly.
 2. **Execute Specify**: Run `/speckit.specify` to generate and save `specs/<feature>/spec.md`.
 3. **Apply Ponytail Pragmatism**: Instruct the agent to prevent over-specified, "future-proofed" requirements. Keep the specification minimal and focused purely on the immediate needs (YAGNI).
 4. The specification process must incorporate the Project Constitution documents and memory synthesis. Use Flash-Mem first when available.
+
+### Step 4.5 — Persist the Approved Discovery Summary Draft
+
+When a Discovery Summary Draft was supplied, persist the approved draft to `specs/<feature>/discovery.md` after the Write Approval Gate when `/speckit.specify` creates or reuses the feature directory; include that target in the gate preview. `ag-governed-discover` remains strictly read-only and never writes this artifact.
+
+When `specs/<feature>/discovery.md` already exists, compare it with the newly approved draft: reuse the existing artifact when the content matches; when the content differs, require explicit approval to replace it and mark dependent `spec.md`, `plan.md`, and `tasks.md` stale for re-review. Never silently overwrite an existing artifact; report an unreadable existing target instead of overwriting it. A new feature directory creates the previewed discovery artifact from the approved draft.
 
 ### Step 5 — Orchestrate Spec Kit Clarification
 

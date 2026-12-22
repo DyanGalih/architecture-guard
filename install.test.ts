@@ -7161,3 +7161,90 @@ test('explicit scope mode does not alter change-scoped flow', () => {
     assert.doesNotMatch(rendered, /\{adapter_(?:path|command):[^}]+\}/, `${adapter} test-guide must resolve every adapter token`);
   }
 });
+
+test('persisted discovery source of truth contract', () => {
+  const expected: Record<string, string> = {
+    openspec: 'openspec/changes/{change}/discovery.md',
+    'spec-kit': 'specs/{feature}/discovery.md',
+    generic: 'changes/{change}/discovery.md',
+  };
+  for (const [adapter, value] of Object.entries(expected)) {
+    assert.ok(adapterFile(adapter).includes(`| discovery | \`${value}\` |`), `${adapter} must map discovery`);
+    for (const file of ['governed-spec.md', 'governed-delivery-team.md', 'verify.md']) {
+      const rendered = materialized(file, adapter);
+      assert.doesNotMatch(rendered, /\{adapter_(?:path|command):[^}]+\}/, `${adapter} ${file} must resolve every adapter token`);
+      assert.ok(rendered.includes(value), `${adapter} ${file} must resolve the discovery artifact path`);
+    }
+  }
+
+  const discover = orchestrationPrompt('governed-discover.md');
+  assert.match(discover, /Strictly Read-Only/);
+  assert.match(discover, /Discovery writes no scenario artifact/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'commands/governed-discover.md'), 'utf8'), /Strictly Read-Only/);
+
+  const spec = orchestrationPrompt('governed-spec.md');
+  assert.match(spec, /persist the approved draft to `\{adapter_path:discovery\}` after the Write Approval Gate/);
+  assert.match(spec, /reuse the existing artifact when the content matches/);
+  assert.match(spec, /require explicit approval to replace it and mark dependent `\{adapter_path:spec\}`, `\{adapter_path:plan\}`, and `\{adapter_path:tasks\}` stale for re-review/);
+  assert.match(spec, /`ag-governed-discover` remains strictly read-only and never writes this artifact/);
+
+  const team = orchestrationPrompt('governed-delivery-team.md');
+  assert.match(team, /persist the approved draft to `\{adapter_path:discovery\}` after the Write Approval Gate/);
+  assert.match(team, /When a discovery artifact exists or the change declares one, read the persisted discovery artifact at `\{adapter_path:discovery\}` and derive or reconcile the User Story, specification, plan, and tasks directly from it without creating a second context artifact/);
+  assert.match(team, /Preserve or cite its scope, decisions, assumptions, rejected options, and provenance in the delivery artifacts/);
+
+  const verify = orchestrationPrompt('verify.md');
+  assert.match(verify, /discovery: `\{adapter_path:discovery\}` \(authoritative source of truth when present/);
+  assert.match(verify, /Read `\{adapter_path:discovery\}` when present and treat it as authoritative/);
+  assert.match(verify, /Map every discovery requirement, acceptance criterion, decision, assumption, rejected option, and source provenance entry through specification, plan, and tasks to code and test evidence/);
+
+  const legacySpec = fs.readFileSync(path.join(repoRoot, 'commands/governed-spec.md'), 'utf8');
+  assert.match(legacySpec, /persist the approved draft to `specs\/<feature>\/discovery\.md` after the Write Approval Gate/);
+  assert.match(legacySpec, /reuse the existing artifact when the content matches/);
+  assert.match(legacySpec, /require explicit approval to replace it and mark dependent `spec\.md`, `plan\.md`, and `tasks\.md` stale for re-review/);
+  assert.match(legacySpec, /`ag-governed-discover` remains strictly read-only and never writes this artifact/);
+
+  const legacyTeam = fs.readFileSync(path.join(repoRoot, 'commands/governed-delivery-team.md'), 'utf8');
+  assert.match(legacyTeam, /persist the approved draft to `specs\/<feature>\/discovery\.md` after the Write Approval Gate/);
+  assert.match(legacyTeam, /When a discovery artifact exists or the change declares one, read the persisted discovery artifact at `specs\/<feature>\/discovery\.md` and derive or reconcile the User Story, specification, plan, and tasks directly from it without creating a second context artifact/);
+  assert.match(legacyTeam, /Preserve or cite its scope, decisions, assumptions, rejected options, and provenance in the delivery artifacts/);
+
+  const legacyVerify = fs.readFileSync(path.join(repoRoot, 'commands/verify.md'), 'utf8');
+  assert.match(legacyVerify, /Read `specs\/<feature>\/discovery\.md` when present and treat it as authoritative/);
+  assert.match(legacyVerify, /Map every discovery requirement, acceptance criterion, decision, assumption, rejected option, and source provenance entry through specification, plan, and tasks to code and test evidence/);
+
+  const releaseNotes = fs.readFileSync(path.join(repoRoot, 'docs/release-notes.md'), 'utf8');
+  assert.match(releaseNotes, /Persisted discovery source of truth[\s\S]*?`discovery` adapter[\s\S]*?custom adapters must add/);
+});
+
+test('persisted discovery source of truth failure paths', () => {
+  const spec = orchestrationPrompt('governed-spec.md');
+  const team = orchestrationPrompt('governed-delivery-team.md');
+  const verify = orchestrationPrompt('verify.md');
+  const legacySpec = fs.readFileSync(path.join(repoRoot, 'commands/governed-spec.md'), 'utf8');
+  const legacyTeam = fs.readFileSync(path.join(repoRoot, 'commands/governed-delivery-team.md'), 'utf8');
+  const legacyVerify = fs.readFileSync(path.join(repoRoot, 'commands/verify.md'), 'utf8');
+
+  for (const prompt of [spec, team, legacySpec, legacyTeam]) {
+    assert.match(prompt, /Never silently overwrite an existing artifact; report an unreadable existing target instead of overwriting it/);
+    assert.match(prompt, /A new (?:change container|feature directory) creates the previewed discovery artifact from the approved draft/);
+    assert.match(prompt, /require explicit approval to replace it/);
+  }
+  for (const prompt of [verify, legacyVerify]) {
+    assert.match(prompt, /A change declares a discovery artifact path when the caller supplies one or the change artifacts record that a discovery artifact was supplied or persisted for this change; the adapter path mapping alone does not declare discovery/);
+    assert.match(prompt, /If the change declares a discovery artifact path but the artifact is missing, empty, or unreadable, report a blocking finding and do not treat discovery as clean or Not Applicable; do not silently overwrite it/);
+    assert.match(prompt, /report any material contradiction between discovery and the delivery artifacts as a blocking finding/);
+    assert.match(prompt, /When no discovery artifact exists and the change does not declare one, record discovery provenance as Not Applicable and continue existing specification, plan, task, and code checks/);
+  }
+
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-discovery-key-'));
+  writeCustomAdapter(cwd, 'missing-discovery', (text) => text.replace(/^\| discovery \|.*\n/m, ''));
+  assert.throws(
+    () => installerModule().materializeAdapterTokens(orchestrationPrompt('verify.md'), 'missing-discovery', cwd),
+    /AdapterMissingKey: path:discovery/,
+  );
+  const result = spawnSync(process.execPath, [installer, 'init', '--yes', '--agent', 'opencode', '--framework', 'missing-discovery', '--commands', 'verify'], { cwd, encoding: 'utf8' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /missing required keys/);
+  assert.match(result.stderr, /path:discovery/);
+});

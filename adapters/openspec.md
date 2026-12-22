@@ -19,6 +19,7 @@ Use this adapter when `.architecture-guard/config.yml` or `.architecture-guard/s
 | plan | `openspec/changes/{change}/design.md` | |
 | tasks | `openspec/changes/{change}/tasks.md` | |
 | proposal | `openspec/changes/{change}/proposal.md` | |
+| discovery | `openspec/changes/{change}/discovery.md` | Change-level discovery source-of-truth artifact |
 | security-constraints | `openspec/changes/{change}/security-constraints.md` | |
 | test-scenarios | `openspec/changes/{change}/test-scenarios.md` | Change-level test scenario artifact |
 | test-plan | `openspec/changes/{change}/test-plan.md` | Change-level test plan artifact |
