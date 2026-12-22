@@ -117,7 +117,7 @@ When a Discovery Summary Draft was supplied, persist the approved draft to `{ada
 
 When `{adapter_path:discovery}` already exists, compare it with the newly approved draft: reuse the existing artifact when the content matches; when the content differs, require explicit approval to replace it and mark dependent `{adapter_path:spec}`, `{adapter_path:plan}`, and `{adapter_path:tasks}` stale for re-review. Never silently overwrite an existing artifact; report an unreadable existing target instead of overwriting it. A new change container creates the previewed discovery artifact from the approved draft.
 
-The persisted discovery artifact MUST retain its `## Source Provenance` section, including any qualified Jira or GitHub issue link (`provider`, qualified identifier, `locator` URL, observed revision, and observed time) when an external issue origin exists, or an explicit conversation/local origin with no external source when none exists.
+The persisted discovery artifact MUST retain its `## Source Provenance` section, including any qualified Jira or GitHub issue link (`provider`, qualified identifier, `locator` URL, observed revision, and observed time) when an external issue origin exists, or an explicit conversation/local origin with no external source when none exists. After successful persistence or reuse, record the resolved discovery path in the change's proposal or specification as a durable declaration for later verification.
 
 ### Step 5 — Orchestrate SDD Tool Specification
 

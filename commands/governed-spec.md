@@ -71,6 +71,8 @@ Before generating the specification, you MUST ensure work happens on a feature b
 
 You must orchestrate the `/speckit.specify` workflow directly.
 
+Before `/speckit.specify` writes or reconciles `spec.md`, apply the discovery persistence comparison and replacement-approval decision in Step 4.5. If replacement is declined, leave the existing discovery and specification unchanged and do not run the specification write.
+
 1. **Seed from Discovery (if available)**: If a Discovery Summary Draft from `/speckit.architecture-guard.ag-governed-discover` is available, use it as the seed input for specification generation instead of starting from scratch. Carry forward its architecture alignment, rejected options, assumptions, and open questions with their recommendations; add a recommendation to any question that lacks one.
 2. **Execute Specify**: Run `/speckit.specify` to generate and save `specs/<feature>/spec.md`.
 3. **Apply Ponytail Pragmatism**: Instruct the agent to prevent over-specified, "future-proofed" requirements. Keep the specification minimal and focused purely on the immediate needs (YAGNI).
@@ -82,7 +84,7 @@ When a Discovery Summary Draft was supplied, persist the approved draft to `spec
 
 When `specs/<feature>/discovery.md` already exists, compare it with the newly approved draft: reuse the existing artifact when the content matches; when the content differs, require explicit approval to replace it and mark dependent `spec.md`, `plan.md`, and `tasks.md` stale for re-review. Never silently overwrite an existing artifact; report an unreadable existing target instead of overwriting it. A new feature directory creates the previewed discovery artifact from the approved draft.
 
-The persisted discovery artifact MUST retain its `## Source Provenance` section, including any qualified Jira or GitHub issue link (`provider`, qualified identifier, `locator` URL, observed revision, and observed time) when an external issue origin exists, or an explicit conversation/local origin with no external source when none exists.
+The persisted discovery artifact MUST retain its `## Source Provenance` section, including any qualified Jira or GitHub issue link (`provider`, qualified identifier, `locator` URL, observed revision, and observed time) when an external issue origin exists, or an explicit conversation/local origin with no external source when none exists. After successful persistence or reuse, record the resolved discovery path in the feature's proposal or specification as a durable declaration for later verification.
 
 ### Step 5 — Orchestrate Spec Kit Clarification
 

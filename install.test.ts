@@ -7188,16 +7188,21 @@ test('persisted discovery source of truth contract', () => {
   assert.match(spec, /require explicit approval to replace it and mark dependent `\{adapter_path:spec\}`, `\{adapter_path:plan\}`, and `\{adapter_path:tasks\}` stale for re-review/);
   assert.match(spec, /`ag-governed-discover` remains strictly read-only and never writes this artifact/);
   assert.match(spec, /MUST retain its `## Source Provenance` section, including any qualified Jira or GitHub issue link \(`provider`, qualified identifier, `locator` URL, observed revision, and observed time\)/);
+  assert.match(spec, /After successful persistence or reuse, record the resolved discovery path in (?:the )?change's proposal or specification as a durable declaration for later verification/);
 
   const team = orchestrationPrompt('governed-delivery-team.md');
   assert.match(team, /persist the approved draft to `\{adapter_path:discovery\}` after the Write Approval Gate/);
   assert.match(team, /When a discovery artifact exists or the change declares one, read the persisted discovery artifact at `\{adapter_path:discovery\}` and derive or reconcile the User Story, specification, plan, and tasks directly from it without creating a second context artifact/);
   assert.match(team, /Preserve or cite its scope, decisions, assumptions, rejected options, and provenance — including any qualified Jira\/GitHub issue link\/locator — in the delivery artifacts/);
   assert.match(team, /Persist the draft's `## Source Provenance` unchanged, including any qualified Jira or GitHub issue link/);
+  assert.match(team, /After successful persistence or reuse, record the resolved discovery path in (?:the feature's|the change's) proposal or specification as a durable declaration for later verification/);
+  assert.match(team, /If Phase 4 reconciliation changes the approved User Story content, stop for stakeholder re-approval and re-run the Phase 3 synchronization step for any configured external destination before continuing\. Skip re-synchronization when the User Story content fingerprint is unchanged/);
 
   const verify = orchestrationPrompt('verify.md');
   assert.match(verify, /discovery: `\{adapter_path:discovery\}` \(authoritative source of truth when present/);
   assert.match(verify, /Read `\{adapter_path:discovery\}` when present and treat it as authoritative/);
+  assert.match(verify, /When a discovery artifact is present or its path is declared, treat that path as required; if the required artifact is missing, empty, or unreadable, report a blocking finding/);
+  assert.match(verify, /Only when no discovery artifact exists and no path is declared, record discovery provenance as Not Applicable/);
   assert.match(verify, /Map every discovery requirement, acceptance criterion, decision, assumption, rejected option, and source provenance entry — including any qualified Jira or GitHub issue link \(`provider`, qualified identifier, `locator` URL\) — through specification, plan, and tasks to code and test evidence/);
   assert.match(verify, /read any linked origin during Source Alignment to compare it with the approved baseline and report Source Drift separately/);
 
@@ -7207,15 +7212,21 @@ test('persisted discovery source of truth contract', () => {
   assert.match(legacySpec, /require explicit approval to replace it and mark dependent `spec\.md`, `plan\.md`, and `tasks\.md` stale for re-review/);
   assert.match(legacySpec, /`ag-governed-discover` remains strictly read-only and never writes this artifact/);
   assert.match(legacySpec, /MUST retain its `## Source Provenance` section, including any qualified Jira or GitHub issue link \(`provider`, qualified identifier, `locator` URL, observed revision, and observed time\)/);
+  assert.match(legacySpec, /After successful persistence or reuse, record the resolved discovery path in (?:the )?feature's proposal or specification as a durable declaration for later verification/);
 
   const legacyTeam = fs.readFileSync(path.join(repoRoot, 'commands/governed-delivery-team.md'), 'utf8');
   assert.match(legacyTeam, /persist the approved draft to `specs\/<feature>\/discovery\.md` after the Write Approval Gate/);
   assert.match(legacyTeam, /When a discovery artifact exists or the change declares one, read the persisted discovery artifact at `specs\/<feature>\/discovery\.md` and derive or reconcile the User Story, specification, plan, and tasks directly from it without creating a second context artifact/);
   assert.match(legacyTeam, /Preserve or cite its scope, decisions, assumptions, rejected options, and provenance — including any qualified Jira\/GitHub issue link\/locator — in the delivery artifacts/);
   assert.match(legacyTeam, /Persist the draft's `## Source Provenance` unchanged, including any qualified Jira or GitHub issue link/);
+  assert.match(legacyTeam, /After successful persistence or reuse, record the resolved discovery path in the feature's proposal or specification as a durable declaration for later verification/);
+  assert.match(legacyTeam, /If a previously approved User Story has been modified after engineering artifacts were generated, mark it `review-required`, warn the user, and require re-approval before proceeding/);
+  assert.match(legacyTeam, /When Phase 5 reconciliation changes the approved User Story content, re-run the configured external synchronization after re-approval; skip re-synchronization when the User Story content fingerprint is unchanged/);
 
   const legacyVerify = fs.readFileSync(path.join(repoRoot, 'commands/verify.md'), 'utf8');
   assert.match(legacyVerify, /Read `specs\/<feature>\/discovery\.md` when present and treat it as authoritative/);
+  assert.match(legacyVerify, /When a discovery artifact is present or its path is declared, treat that path as required; if the required artifact is missing, empty, or unreadable, report a blocking finding/);
+  assert.match(legacyVerify, /Only when no discovery artifact exists and no path is declared, record discovery provenance as Not Applicable/);
   assert.match(legacyVerify, /Map every discovery requirement, acceptance criterion, decision, assumption, rejected option, and source provenance entry — including any qualified Jira or GitHub issue link \(`provider`, qualified identifier, `locator` URL\) — through specification, plan, and tasks to code and test evidence/);
   assert.match(legacyVerify, /read any linked origin during Source Alignment to compare it with the approved baseline and report Source Drift separately/);
 
@@ -7238,9 +7249,10 @@ test('persisted discovery source of truth failure paths', () => {
   }
   for (const prompt of [verify, legacyVerify]) {
     assert.match(prompt, /A change declares a discovery artifact path when the caller supplies one or the change artifacts record that a discovery artifact was supplied or persisted for this change; the adapter path mapping alone does not declare discovery/);
-    assert.match(prompt, /If the change declares a discovery artifact path but the artifact is missing, empty, or unreadable, report a blocking finding and do not treat discovery as clean or Not Applicable; do not silently overwrite it/);
+    assert.match(prompt, /When a discovery artifact is present or its path is declared, treat that path as required; if the required artifact is missing, empty, or unreadable, report a blocking finding and do not treat discovery as clean or Not Applicable; do not silently overwrite it/);
     assert.match(prompt, /report any material contradiction between discovery and the delivery artifacts as a blocking finding/);
-    assert.match(prompt, /When no discovery artifact exists and the change does not declare one, record discovery provenance as Not Applicable and continue existing specification, plan, task, and code checks/);
+    assert.match(prompt, /Only when no discovery artifact exists and no path is declared, record discovery provenance as Not Applicable and continue existing specification, plan, task, and code checks/);
+    assert.doesNotMatch(prompt, /(?:discovery artifact|declared artifact) is missing[^.\n]*Not Applicable/);
   }
 
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'architecture-guard-discovery-key-'));
