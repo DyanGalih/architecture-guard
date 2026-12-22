@@ -51,6 +51,19 @@ test('resolves bundled template production_boundary', () => {
   }
 });
 
+test('resolves bundled template functional_tester', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-functional-tester-'));
+  try {
+    const result = resolveResource('template', 'functional_tester', { target: root });
+    assert.strictEqual(result.source, 'bundled');
+    assert.strictEqual(result.category, 'templates');
+    assert(result.content.includes('# Functional Tester Contract'));
+    assert(fs.existsSync(result.path));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('resolves bundled preset backend/laravel/django/etc', () => {
   const result = resolveResource('preset', 'laravel');
   assert.strictEqual(result.source, 'bundled');

@@ -1,3 +1,30 @@
+## Unreleased
+
+- **Senior functional tester contract** (`functional_tester`): Adds one shared
+  template that `ag-functional-audit` and `ag-governed-test` apply. A customer
+  can request testing of any scope in ordinary language, from one reported
+  defect or Epic to the whole application, and confirms recommended defaults
+  once.
+- **AI-interactive and human-assisted testing**: Confirmed cases can run through
+  an available browser capability or with human help for a step such as sign-in.
+  Interactive passes need tool-returned evidence for every step, are reported
+  apart from Playwright, and do not remove the script requirement where
+  automation is feasible. Secrets stay with the customer.
+- **Live observation**: The customer can watch real test runs in a visible
+  browser with safe checkpoints. Observation is opt-in, separate from recording,
+  and refused in CI.
+- **Changed coverage rule**: A criterion is covered by a passing automated run,
+  a qualifying AI-interactive pass, or a recorded manual result; previously only
+  automated and manual results counted. A combined case qualifies step by step.
+- **Changed routing**: A user-started testing request without acceptance
+  criteria or a discovery draft now goes to `ag-functional-audit`. Requests with
+  either still go to `ag-governed-test`.
+- **Host limits**: Interactive, assisted, and observed runs depend on the host's
+  browser, display, and capture controls. A missing capability is reported as
+  `Unmet`; scripted testing is unaffected. No new dependency is required.
+- **Autopilot**: Human assistance, exploration charters, and prerequisite
+  installs in the test lane always stop for the user.
+
 ## 3.19.0
 
 - **Persisted discovery source of truth**: Adds the required `discovery` adapter

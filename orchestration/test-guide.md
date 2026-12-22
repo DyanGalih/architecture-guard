@@ -117,8 +117,8 @@ Preview the target, then write `test-guide.md` in the folder that holds `{adapte
 |---|---|---|---|---|
 
 ## Steps
-| Case ID | Step | Source | Go to | Do | Expect | Pass/Fail | Commit and environment |
-|---|---|---|---|---|---|---|---|
+| Case ID | Step | Source | Go to | Do | Expect | Pass/Fail | Commit and environment | Performed by |
+|---|---|---|---|---|---|---|---|---|
 
 ## Evidence
 | Case ID | Step | Before | Expected | After | Commit and environment |
