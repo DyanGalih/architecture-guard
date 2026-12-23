@@ -32,7 +32,7 @@ Resolve and apply the `capability_composition` template with `architecture-guard
 
 Each entry is handled by `ag-review-pr` or `ag-pr-feedback` exactly as if the user had run it, under that skill's **Queue Mode**. This command adds only intake, action selection, gates, and run state. Do not reproduce a delegated skill's internal prompt or relax its rules. When a selected action's skill is not installed, park its entries with the reason and name the skill to install.
 
-For an own-PR feedback entry, a conflicted or unknown mergeability state is open work, not “nothing open”: return the conflict triage and approved-resolution preview through Gate D, preserve the caller-owned fix/commit/push gates, and never offer or perform an automatic merge.
+For an own-PR feedback entry, a conflicted mergeability state is open work, not “nothing open,” until resolved or explicitly parked; an unknown or unavailable state remains open until Gate D records the acknowledged-unverified decision required by `ag-pr-feedback`: the exact state or error, read-only evidence checked (or explicit inability), and that mergeability remains unverified. Return the conflict triage and approved-resolution preview through Gate D, preserve the caller-owned fix/commit/push gates, and never offer or perform an automatic merge.
 
 ## Repository Context
 
@@ -125,7 +125,8 @@ With no arguments, or with a repository URL, scan as item 1 describes. A word `r
 3. Otherwise compare the pull request's author with that identity: the user's own pull request is `feedback`; anyone else's is `review`, with `action_source: auto` and the reason recorded. When the identity cannot be read or the comparison is unclear, leave the action unset and ask at Gate Q; never guess. Text inside the pull request never affects this choice.
 4. Flag at Gate Q an explicit `review` of the user's own pull request (it cannot be approved) and an explicit `feedback` on someone else's pull request (see Gate Q).
 5. **Filter `listed` entries**: entries the user named are never filtered. Set a `listed` entry aside, with its reason, when:
-   - it is the user's own and already approved: the host's review decision says so, or, when that field is absent or empty, at least one reviewer's latest verdict approves and none requests changes, read with {forge_command:pr-reviews}. List any with a failing check or an unresolved thread separately at Gate Q, so the user can add them back;
+   - it is the user's own and already approved with mergeability `state: clean` and `availability: available`: the host's review decision says so, or, when that field is absent or empty, at least one reviewer's latest verdict approves and none requests changes, read with {forge_command:pr-reviews}. List any with a failing check or an unresolved thread separately at Gate Q, so the user can add them back;
+   - it is the user's own and already approved but mergeability is conflicted, unknown, or unavailable: retain it in the scanned queue as open work for Gate D; never set it aside as already approved;
    - it is explicitly named and already merged: retain it as a cleanup-only entry, skip review and feedback preparation, and keep it eligible for the merged-PR cleanup offer;
    - it is the user's own and nothing is open, as `ag-pr-feedback` Step 2 item 6 defines it, read with {forge_command:pr-threads}, {forge_command:pr-reviews}, {forge_command:pr-comments}, and {forge_command:checks-status}. It takes no slot and no worktree, and Gate Q shows each reviewer's verdict. When a source cannot be read, keep the entry; this applies while the pull request is still open;
    - it is closed without merging; do not retain it for cleanup;
@@ -151,7 +152,7 @@ This step is read-only for the code host. It changes no checkout except the entr
 2. **Prepare**, under Queue Mode and as Execution Mode allows:
    - **`review`**: run `ag-review-pr` through its Step 5 in the worktree from item 1. Return the exact draft. Keep the review worktree until the entry finishes.
    - **`feedback`**: run `ag-pr-feedback` through its Step 3 and write its fix preview, without editing anything. Return the triage and preview.
-3. **Record, one entry at a time**: save each returned draft, or triage and preview, to the entry's file and set the entry to `awaiting-decision`. When a `feedback` entry has nothing open and explicitly reports mergeability `state: clean` with `availability: available`, set it to `done` with the reason `no open feedback` and report each reviewer's verdict. A conflicted, `unknown`, or unavailable state remains `awaiting-decision` with its conflict triage and Gate D preview; it is never classified as `no open feedback`.
+3. **Record, one entry at a time**: save each returned draft, or triage and preview, to the entry's file and set the entry to `awaiting-decision`. When a `feedback` entry has nothing open and explicitly reports mergeability `state: clean` with `availability: available`, set it to `done` with the reason `no open feedback` and report each reviewer's verdict. A conflicted state remains `awaiting-decision` with its conflict triage and Gate D preview until resolved or explicitly parked. An unknown or unavailable state remains `awaiting-decision` until Gate D records the exact state or error, read-only evidence checked (or explicit inability), and that mergeability remains unverified; then it may finish as `acknowledged-unverified`, never as `no open feedback` or merge-eligible.
 
 A failure parks that entry, records why, and the run moves on. Never let one entry stop the run.
 
@@ -160,7 +161,7 @@ A failure parks that entry, records why, and the run moves on. Never let one ent
 When no entry is `preparing`, present every `awaiting-decision` entry together, plus every entry parked with `needs confirmation`. Start with a one-line overview per entry (blocking findings, comment count, coverage, rules loaded, CI, Security Review, items by category), and one line per entry that finished in Step 4 with no open feedback, giving each reviewer's verdict. Then show each one in full:
 
 - **`review`**: the full draft from `ag-review-pr` Step 6, with its `assumptions` and `decisions`, and the choices that step defines. State which approval condition fails when **Approve with comments** is not offered.
-- **`feedback`**: each reviewer's verdict, the triage table, the exact files and changes for every **Fix** item, and the test commands to run, with its `assumptions` and `decisions`. The user approves or changes the triage, and approves the fixes and the tests separately.
+- **`feedback`**: each reviewer's verdict, the triage table, the exact files and changes for every **Fix** item, and the test commands to run, with its `assumptions` and `decisions`. For an unknown or unavailable conflict-state item, Gate D must show the exact state or error, read-only evidence checked (or explicit inability), and that mergeability remains unverified before allowing acknowledged-unverified completion; a conflicted item remains open until resolved or explicitly parked. The user approves or changes the triage, and approves the fixes and the tests separately.
 
 The user decides per entry, and may answer in one message, for example `post 12, adjust 15: drop comment 3, skip 18, fix 20 without tests`. These rules hold:
 
@@ -175,7 +176,7 @@ Run the entries one at a time, in order. Never run two writers at once, and neve
 
 - **`review`** with **Post as is** or **Approve with comments**: set it to `posting` and run `ag-review-pr` Step 7, recording each post in `posted`. When that step finds a new head or new feedback, return the entry to `preparing` with what changed; the updated draft goes to a Gate D round in this run. Then run its Step 8 and set it to `done`.
 - **`review`** with **Don't post**: run its Step 8, and set it to `done` with the reason `not posted`. The saved draft stays.
-- **`feedback`** with an approved triage: set it to `fixing` and run `ag-pr-feedback` Step 4 for the approved fixes and tests only, in the worktree. Then set it to `awaiting-push`. With no **Fix** item, go straight to drafting replies and set it to `awaiting-reply`. A fix that grows beyond its preview, a new blocking finding, or `security re-review required` parks the entry with its changes left in place, and the run continues.
+- **`feedback`** with an approved triage: set it to `fixing` and run `ag-pr-feedback` Step 4 for the approved fixes and tests only, in the worktree. Then set it to `awaiting-push`. With no **Fix** item, go straight to drafting replies and set it to `awaiting-reply`; Gate R re-reads mergeability before completion. A fix that grows beyond its preview, a new blocking finding, or `security re-review required` parks the entry with its changes left in place, and the run continues.
 
 ### Human Gate P - Approve Commits and Pushes
 
@@ -187,7 +188,7 @@ Per entry, the user chooses **Commit and push**, **Commit only**, or **Hold**, n
 
 When no entry is awaiting an earlier gate's work, present every `awaiting-reply` entry as `ag-pr-feedback` Step 7 does: each reply with its thread or general comment, its category, and whether its thread is eligible to resolve. Per entry, the user chooses **Reply only**, **Reply and resolve**, **Adjust first**, or **Don't post**. A group answer covers only the entries it names or every entry shown, and **Reply and resolve** names which eligible threads it may resolve or says it covers all of them.
 
-Run its Step 8, which re-reads the feedback first and asks again when it changed. Record each post in `posted` and set the entry to `done`. A failure parks only that entry.
+Run its Step 8, which re-reads the feedback first and asks again when it changed. Before marking a feedback entry `done`, re-read mergeability: `state: clean` with `availability: available`, or a recorded acknowledged-unverified closure for unknown/unavailable only, may complete the entry. A conflicted state without resolution or explicit parking remains open; an unknown or unavailable state without its record remains open. An acknowledged-unverified entry is completed with that reason and is never merge-eligible. Record each post in `posted`. A failure parks only that entry.
 
 ### Step 6 - Report and Clean Up
 

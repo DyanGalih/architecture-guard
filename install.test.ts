@@ -388,16 +388,21 @@ test('PR conflict handling is fail-closed, approval-bounded, and queue-safe', ()
     assert.match(text, /availability/, 'availability is separate from state');
   }
   for (const expected of [
-    'DyanGalih/architecture-guard',
+    'derive the allowed repository identity and canonical remote URL from the verified owning repository and approved PR context',
     'exactly one configured remote named `origin`',
     'git check-ref-format --branch',
     'reject tags, remote-tracking refs, revision expressions',
     'control characters, `..`, `@{`, and `.lock` components',
     'exact immutable head/base SHAs',
-    'Immediately before consuming fix approval, and again before merge eligibility',
+    'Immediately before consuming fix approval',
+    'Before merge eligibility, revalidate repository identity',
     'clean-checkout evidence',
     'fix approval',
     'Do not assume fix approval grants commit or push approval.',
+    'acknowledged-unverified closure',
+    'mergeability remains unverified',
+    'conflicted state remains open until resolved or explicitly parked',
+    'head SHA read after the last approved push',
     'without reset, rebase, force-push',
     'without fetch, resolve, commit, push, or merge',
     'Stop on ambiguity, unresolved conflict markers',
@@ -411,10 +416,13 @@ test('PR conflict handling is fail-closed, approval-bounded, and queue-safe', ()
     'create a feedback item with source **conflict state**',
     'direct mode, carry that item through Step 3 triage',
     'never adds an automatic merge',
-    'conflicted or unknown mergeability state is open work',
   ]) {
-    assert.match(`${feedback}\n${queue}\n${docs}`, new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), expected);
+    assert.match(`${feedback}\n${docs}`, new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), expected);
   }
+  assert.match(queue, /When a `feedback` entry has nothing open and explicitly reports mergeability `state: clean` with `availability: available`, set it to `done`/, 'queue completion requires clean and available mergeability');
+  assert.match(queue, /A conflicted state remains `awaiting-decision`.*until resolved or explicitly parked/, 'queue keeps conflicted mergeability open');
+  assert.match(queue, /A conflicted state without resolution or explicit parking remains open/, 'queue cannot acknowledge-complete a conflict');
+  assert.match(queue, /never offer or perform an automatic merge/);
   assert.match(docs, /ConflictState --> GateL_Triage/);
   assert.match(docs, /ConflictState --> GreenCheck/);
   assert.match(github, /mergeable: MERGEABLE/);
@@ -427,7 +435,7 @@ test('PR conflict handling is fail-closed, approval-bounded, and queue-safe', ()
   for (const [failure, guard] of [
     ['malformed or unallowlisted refs', /Accept only `refs\/heads\/<branch>` refs.*reject tags, remote-tracking refs, revision expressions/s],
     ['ref control characters and revision syntax', /control characters, `\.\.`, `@\{`, and `\.lock` components/],
-    ['unexpected repository or extra remotes', /require repository `DyanGalih\/architecture-guard`, exactly one configured remote named `origin`/],
+    ['unexpected repository or extra remotes', /derive the allowed repository identity and canonical remote URL.*exactly one configured remote named `origin`/],
     ['changed head or base SHAs', /Any mismatch stops without fetch, resolve, commit, push, or merge/],
     ['dirty checkout', /clean-checkout evidence.*revalidate.*clean checkout/s],
     ['missing commit or push approval', /missing separate commit\/push approval/],
