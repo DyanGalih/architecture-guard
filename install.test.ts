@@ -7691,6 +7691,7 @@ test('test-catalog target configuration contract', () => {
       'no unapproved write': /Store nothing without that approval/,
       'non-interactive no prompt': /When the session is non-interactive or `--yes` was supplied, do not prompt and leave `test_targets` empty; never auto-write targets/,
       'credential-free policy': /Never store credentials or tokens in configuration, the catalog, artifacts, or prompts\. Credentials and tokens are supplied at run time through environment variables\./,
+      'comma delimiter': /percent-encode commas inside URL values as `%2C` or use YAML/,
     });
 
     const template = fs.readFileSync(path.join(repoRoot, 'templates/architecture_guard_config.yml'), 'utf8');
@@ -7737,6 +7738,17 @@ test('test-catalog failure paths', () => {
       ['  local: "https://user:supersecret@example.test"\n', /test_targets\.local must not embed credentials/],
       ['  local: "https://@example.test"\n', /test_targets\.local must not embed credentials/],
       ['  local: "https://example.test/?token=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
+      ['  local: "https://example.test/?token[]=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
+      ['  local: "https://example.test/?token[0]=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
+      ['  local: "https://example.test/?token%5B0%5D=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
+      ['  local: "https://example.test/?foo[token]=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
+      ['  local: "https://example.test/?foo[token][0]=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
+      ['  local: "https://example.test/?x[authorization]=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
+      ['  local: "https://example.test/?credentials=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
+      ['  local: "https://example.test/?credentials[api]=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
+      ['  local: "https://example.test/?sig=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
+      ['  local: "https://example.test/?access_key=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
+      ['  local: "https://example.test/?access_key[0]=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
       ['  local: "https://example.test/?auth=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
       ['  local: "https://example.test/?accessToken=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
       ['  local: "https://example.test/#access_token=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
@@ -7774,6 +7786,14 @@ test('test-catalog failure paths', () => {
     });
     assert.deepEqual(owner.parseTestTargetsInput('local=https://dev.example.test/a,b=2,c=3, dev=https://qa.example.test'), {
       targets: { local: 'https://dev.example.test/a,b=2,c=3', dev: 'https://qa.example.test' },
+      errors: [],
+    });
+    assert.deepEqual(owner.parseTestTargetsInput('local=https://staging.example.test/?next=a,b=https://other.example.test'), {
+      targets: { local: 'https://staging.example.test/?next=a', b: 'https://other.example.test' },
+      errors: [],
+    });
+    assert.deepEqual(owner.parseTestTargetsInput('local=https://example.test/?tokenizer=enabled'), {
+      targets: { local: 'https://example.test/?tokenizer=enabled' },
       errors: [],
     });
     const unsupportedScheme = owner.parseTestTargetsInput('local=https://dev.example.test/app, staging=ftp://qa.example.test');
@@ -7830,7 +7850,7 @@ test('test-catalog orchestration contract', () => {
     'no second Playwright runner': /Do not create a second Playwright runner or recorder/,
     'delegate governed-test': /Delegate selected AI-interactive, human-assisted, human-executed, and manual execution and evidence collection to the installed `ag-governed-test` capability/,
     'delegate test-guide': /Delegate manual checklist rendition for selected cases to the installed `ag-test-guide` capability using the same case IDs and source criteria/,
-    'listing explicit scope': /Read-only catalog listing may use explicit application-scope case artifacts when no active change exists without rerun inputs; complete scope checks apply only after a rerun delegate is selected/,
+    'listing explicit scope': /Read-only catalog listing may use configured `e2e\.path` tests or explicit application-scope case artifacts when no active change exists, without rerun inputs; establish the active change scope only for change-level artifacts or a requested rerun/,
     'explicit scope boundary': /If an explicit rerun is requested with missing inputs, stop and ask for them[\s\S]*partial explicit-scope inputs bypass it/,
     'governed-test explicit inputs': /In explicit application-scope mode, pass the selected case IDs, case artifact, source-criteria\/specification, test-plan, test-tasks, baseline inventory, approved target\/scope, and owning repository only when no active change exists and every input is supplied/,
     'test-guide explicit inputs': /In explicit application-scope mode, require no active change plus the case artifact, evidence source, checklist destination, and owning repository; plan and task artifacts are not required/,

@@ -1602,7 +1602,7 @@ async function configureCritiqueLevel(targetDir: string, opts: Record<string, an
 
 async function configureTestTargets(targetDir: string, opts: Record<string, any>): Promise<Record<string, string> | null> {
   if (opts.yes || configuredTestTargets(targetDir).targets.length > 0) return null;
-  const answer = String(await ask('Configure named test targets as name=URL entries (comma-separated; blank skips): ', null)).trim();
+  const answer = String(await ask('Configure named test targets as name=URL entries (comma-separated; percent-encode commas inside URL values as %2C or use YAML; blank skips): ', null)).trim();
   if (!answer) return null;
   const { targets, errors } = parseTestTargetsInput(answer);
   for (const error of errors) console.log(`  ! ${error}`);

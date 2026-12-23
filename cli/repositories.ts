@@ -316,7 +316,7 @@ export function validateTestTarget(name: unknown, url: unknown): string | null {
   if (parsed.username || parsed.password || /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*@/i.test(candidate)) {
     return `test_targets.${name} must not embed credentials; supply credentials through environment variables at run time`;
   }
-  const credentialKey = /(?:^|[-_.])(?:token|secret|password|credential|auth(?:entication|orization)?|api[-_]?key)(?:$|[-_.])/i;
+  const credentialKey = /(?:^|[-_.[\]])(?:token|secret|password|credential(?:s)?|sig|access[-_]?key|auth(?:entication|orization)?|api[-_]?key)(?:$|[-_.[\]])/i;
   for (const key of parsed.searchParams.keys()) {
     const normalizedKey = key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
     if (credentialKey.test(normalizedKey)) {
