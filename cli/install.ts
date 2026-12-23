@@ -10,7 +10,7 @@ import { listCategoryResources, resolveResource } from './resolve';
 
 const ROOT_DIR = path.join(__dirname, '..', '..');
 const { resolveForge, installForges, materializeForgeTokens } = require('./forge');
-import { CritiqueLevel, configuredCritiqueLevel, configuredRepositories, detectNestedRepositories, isCritiqueLevel, isGitRepository, readWorkspaceConfig } from './repositories';
+import { CritiqueLevel, configuredCritiqueLevel, configuredRepositories, configuredTestTargets, detectNestedRepositories, isCritiqueLevel, isGitRepository, parseTestTargetsInput, readWorkspaceConfig } from './repositories';
 
 // ponytail: stdin detection is the trickiest part of a prompt-style installer.
 // Node has no synchronous peek on stdin, so we distinguish three cases:
@@ -141,6 +141,7 @@ const COMMANDS = [
   'governed-archive',
   'housekeeping',
   'release',
+  'test-catalog',
   'functional-audit',
 ];
 
@@ -330,7 +331,7 @@ function setNestedConfigBoolean(doc: any, YAML: any, section: string, key: strin
   doc.set(section, { [key]: value });
 }
 
-function writeInstallerConfig(configPath: string, adapter: string, repositories: unknown = null, agentTeams: TeamConfiguration | null = null, autopilot: boolean | null = null, critiqueLevel: CritiqueLevel | null = null, housekeepingIncludeOrigin: boolean | null = null) {
+function writeInstallerConfig(configPath: string, adapter: string, repositories: unknown = null, agentTeams: TeamConfiguration | null = null, autopilot: boolean | null = null, critiqueLevel: CritiqueLevel | null = null, housekeepingIncludeOrigin: boolean | null = null, testTargets: Record<string, string> | null = null) {
   const YAML = require('yaml');
   let cleanAgentTeams = null;
   if (agentTeams) {
@@ -345,7 +346,8 @@ function writeInstallerConfig(configPath: string, adapter: string, repositories:
       ...(cleanAgentTeams ? { agent_teams: cleanAgentTeams } : {}),
       ...(autopilot !== null ? { approvals: { autopilot } } : { approvals: { autopilot: false } }),
       ...(housekeepingIncludeOrigin !== null ? { housekeeping: { include_origin: housekeepingIncludeOrigin } } : { housekeeping: { include_origin: false } }),
-      ...(critiqueLevel ? { critique: { level: critiqueLevel } } : {})
+      ...(critiqueLevel ? { critique: { level: critiqueLevel } } : {}),
+      ...(testTargets && Object.keys(testTargets).length ? { test_targets: testTargets } : {})
     };
     fs.writeFileSync(configPath, YAML.stringify(initial));
     return;
@@ -389,6 +391,7 @@ function writeInstallerConfig(configPath: string, adapter: string, repositories:
     if (YAML.isMap(existingCritique)) existingCritique.set('level', critiqueLevel);
     else doc.set('critique', { level: critiqueLevel });
   }
+  if (testTargets && Object.keys(testTargets).length) doc.set('test_targets', testTargets);
   fs.writeFileSync(configPath, String(doc));
 }
 
@@ -1466,6 +1469,7 @@ async function finalizeWorkspaceInstall(
   autopilotConfig: boolean | null,
   critiqueLevel: CritiqueLevel,
   housekeepingIncludeOrigin: boolean | null,
+  testTargets: Record<string, string> | null,
   selectedCommands: string[],
   opts: Record<string, any>
 ) {
@@ -1482,7 +1486,7 @@ async function finalizeWorkspaceInstall(
   const adapter = framework === "none" ? "generic" : framework;
   installAdapters(targetDir, opts.overwrite === "skip" || opts.overwrite === "keep-both", adapter);
 
-  writeInstallerConfig(path.join(runtimeDir, 'config.yml'), adapter, workspaceRepositories.record, agentTeamsConfig, autopilotConfig, critiqueLevel, housekeepingIncludeOrigin);
+  writeInstallerConfig(path.join(runtimeDir, 'config.yml'), adapter, workspaceRepositories.record, agentTeamsConfig, autopilotConfig, critiqueLevel, housekeepingIncludeOrigin, testTargets);
   for (const message of workspaceRepositories.messages) console.log(message);
   fs.writeFileSync(path.join(runtimeDir, 'selected-adapter'), `${adapter}\n`);
   installForges(targetDir, opts.overwrite === "skip" || opts.overwrite === "keep-both");
@@ -1596,6 +1600,19 @@ async function configureCritiqueLevel(targetDir: string, opts: Record<string, an
   return answer === 'high' ? 'high' : 'standard';
 }
 
+async function configureTestTargets(targetDir: string, opts: Record<string, any>): Promise<Record<string, string> | null> {
+  if (opts.yes || configuredTestTargets(targetDir).targets.length > 0) return null;
+  const answer = String(await ask('Configure named test targets as name=URL entries (comma-separated; percent-encode commas inside URL values as %2C or use YAML; blank skips): ', null)).trim();
+  if (!answer) return null;
+  const { targets, errors } = parseTestTargetsInput(answer);
+  for (const error of errors) console.log(`  ! ${error}`);
+  if (errors.length || Object.keys(targets).length === 0) return null;
+  console.log('  Proposed test_targets:');
+  for (const [name, url] of Object.entries(targets)) console.log(`    ${name}: ${url}`);
+  const confirm = String(await ask('Write these test_targets to .architecture-guard/config.yml? (y/n): ', null)).trim().toLowerCase();
+  return confirm === 'y' || confirm === 'yes' ? targets : null;
+}
+
 async function runInit(targetDir: string, opts: Record<string, any>) {
   const selectedAgents = await resolveInitAgents(targetDir, opts);
   const framework = await resolveInitFramework(targetDir, opts);
@@ -1622,7 +1639,8 @@ async function runInit(targetDir: string, opts: Record<string, any>) {
   const autopilotConfig = await configureAutopilotApproval(targetDir, opts);
   const critiqueLevel = await configureCritiqueLevel(targetDir, opts);
   const housekeepingIncludeOrigin = await configureHousekeepingOrigin(targetDir, opts);
-  await finalizeWorkspaceInstall(targetDir, selectedAgents, framework, forge, workspaceRepositories, agentTeamsConfig, autopilotConfig, critiqueLevel, housekeepingIncludeOrigin, selectedCommands, opts);
+  const testTargets = await configureTestTargets(targetDir, opts);
+  await finalizeWorkspaceInstall(targetDir, selectedAgents, framework, forge, workspaceRepositories, agentTeamsConfig, autopilotConfig, critiqueLevel, housekeepingIncludeOrigin, testTargets, selectedCommands, opts);
 }
 
 export async function runInstallCommand(target: any, opts: any) {

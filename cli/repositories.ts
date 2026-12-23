@@ -277,6 +277,102 @@ export function configuredE2eEvidence(workspace: string): E2eLocation | null {
   return configuredE2eFolder(workspace, 'evidence');
 }
 
+// `test_targets`: named non-production HTTP(S) URLs used by `ag-test-catalog`. Read and validated only here, the
+// owner of config.yml. Credentials are supplied at run time through environment variables and never stored.
+export const TEST_TARGET_NAME = /^[a-z0-9][a-z0-9._-]*$/i;
+const PRODUCTION_TOKENS = new Set(['prod', 'production', 'prd']);
+export interface TestTarget { name: string; url: string }
+
+function productionLabel(value: string): string | null {
+  for (const token of value.toLowerCase().split(/[^a-z0-9]+/)) {
+    if (PRODUCTION_TOKENS.has(token)) return token;
+  }
+  return null;
+}
+
+export function validateTestTarget(name: unknown, url: unknown): string | null {
+  const nameRule = 'use letters, digits, dots, hyphens, or underscores';
+  if (typeof name !== 'string') return `test_targets contains an invalid target name; ${nameRule}`;
+  if (hasUnsafeControlCharacter(name)) return `test_targets contains an invalid target name with control characters; ${nameRule}`;
+  if (!TEST_TARGET_NAME.test(name)) {
+    return `test_targets contains an invalid target name; ${nameRule}`;
+  }
+  const namedProduction = productionLabel(name);
+  if (namedProduction) return `test_targets.${name} is rejected: target name "${namedProduction}" labels production`;
+  if (typeof url !== 'string' || hasUnsafeControlCharacter(url)) {
+    return `test_targets.${name} must be a valid HTTP(S) URL without control characters`;
+  }
+  const candidate = url.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return `test_targets.${name} is not a valid URL`;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return `test_targets.${name} must use http or https`;
+  }
+  if (!parsed.hostname) return `test_targets.${name} must name a host`;
+  if (parsed.username || parsed.password || /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*@/i.test(candidate)) {
+    return `test_targets.${name} must not embed credentials; supply credentials through environment variables at run time`;
+  }
+  const credentialKey = /(?:^|[-_.[\]])(?:token|secret|password|credential(?:s)?|sig|access[-_]?key|auth(?:entication|orization)?|api[-_]?key)(?:$|[-_.[\]])/i;
+  for (const key of parsed.searchParams.keys()) {
+    const normalizedKey = key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+    if (credentialKey.test(normalizedKey)) {
+      return `test_targets.${name} must not include credentials or tokens in URL query parameters`;
+    }
+  }
+  if (parsed.hash && /(?:token|secret|password|credential|auth(?:entication|orization)?|api[-_]?key)/i.test(parsed.hash)) {
+    return `test_targets.${name} must not include credentials or tokens in URL fragments`;
+  }
+  const hostProduction = productionLabel(parsed.hostname);
+  if (hostProduction) return `test_targets.${name} is rejected: host labels production ("${hostProduction}")`;
+  return null;
+}
+
+export function configuredTestTargets(workspace: string): { targets: TestTarget[]; errors: string[] } {
+  const value = readWorkspaceConfig(workspace)?.test_targets;
+  if (value === undefined || value === null) return { targets: [], errors: [] };
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    return { targets: [], errors: ['test_targets must be a map of target name to HTTP(S) URL (for example test_targets: {local: http://localhost:3000})'] };
+  }
+  const targets: TestTarget[] = [];
+  const errors: string[] = [];
+  for (const [name, url] of Object.entries(value as Record<string, unknown>)) {
+    const error = validateTestTarget(name, url);
+    if (error) errors.push(error);
+    else targets.push({ name, url: (url as string).trim() });
+  }
+  return { targets, errors };
+}
+
+export function parseTestTargetsInput(input: string): { targets: Record<string, string>; errors: string[] } {
+  const targets: Record<string, string> = {};
+  const errors: string[] = [];
+  const entries = input.split(/,(?=(?:\s+[a-z0-9][a-z0-9._-]*\s*=|[a-z0-9][a-z0-9._-]*\s*=\s*[a-z][a-z0-9+.-]*:\/\/))/i).map(part => part.trim()).filter(Boolean);
+  for (const entry of entries) {
+    const separator = entry.indexOf('=');
+    if (separator <= 0) {
+      errors.push('Each test target entry must use name=URL');
+      continue;
+    }
+    const name = entry.slice(0, separator).trim();
+    const url = entry.slice(separator + 1).trim();
+    const error = validateTestTarget(name, url);
+    if (error) {
+      errors.push(error);
+      continue;
+    }
+    if (Object.prototype.hasOwnProperty.call(targets, name)) {
+      errors.push(`test_targets.${name} is listed more than once`);
+      continue;
+    }
+    targets[name] = url;
+  }
+  return { targets, errors };
+}
+
 export function isGitRepository(directory: string) {
   return fs.existsSync(path.join(directory, '.git'));
 }

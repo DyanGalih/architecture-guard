@@ -37,6 +37,14 @@ context:
 #   path: e2e
 #   evidence: e2e/evidence
 
+# Optional named non-production test targets, read by `ag-test-catalog` and reported by `validate-setup`. A map of
+# target name to HTTP(S) URL; malformed URLs, non-HTTP(S) schemes, embedded credentials, common credential/token query
+# parameters, production-labeled names or hosts, and control characters are rejected. Credentials and tokens are supplied at run time through environment
+# variables and never stored in configuration, catalog, or artifacts.
+# test_targets:
+#   local: http://localhost:3000
+#   staging: https://staging.example.test
+
 # How critically each phase reviews the work it receives: standard (default) or high. `high` only adds checks; no level
 # removes a safety rule or an approval gate. A single run can use `--critique high` without changing it.
 # critique:
