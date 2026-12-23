@@ -56,6 +56,12 @@
 - **Autopilot**: Human assistance, exploration charters, and prerequisite
   installs in the test lane always stop for the user.
 
+## 3.21.0
+
+- **Managed test catalog** (`ag-test-catalog`): adds the managed test catalog capability with validated non-production target handling and governed reruns.
+- **Hardening and trusted publishing**: hardens test-target parsing/validation and PR conflict handling, and adds trusted npm publishing with provenance.
+- **Landing and documentation**: adds Guard Ranger role branding and updates related release documentation.
+
 ## 3.20.0
 
 - **Senior functional tester contract** (`#124`): Adds a shared functional
