@@ -13,6 +13,22 @@
   approval, production-refusal, readiness/revision, honest-fallback, and
   case-ID reuse rules preserved; deterministic E2E stays in blocking deployment
   CI while manual/QA and AI-interactive stay out by default.
+- **npm Trusted Publishing**: Stable published GitHub releases now run
+  `.github/workflows/npm-publish.yml`. Before checkout, the workflow verifies
+  `DyanGalih/architecture-guard`, resolves the release tag (including annotated
+  tags) to the immutable release SHA, and checks out only that SHA. It then
+  requires `v<package.json.version>`, installs from `pnpm-lock.yaml` with
+  frozen-lockfile behavior, requires npm CLI `>=11.5.1`, runs lint/build/tests,
+  and publishes with OIDC provenance and public access. Prereleases, wrong
+  repositories/remotes, tag drift, failed checks, and missing OIDC trust fail
+  closed; no `NPM_TOKEN` is used.
+- **One-time npm setup**: In the npm package's Trusted Publishers settings,
+  register GitHub Actions for repository `DyanGalih/architecture-guard` and
+  workflow file `npm-publish.yml` before the first release.
+  Do not create an npm token for this workflow. After publication, manually
+  verify the npm package version matches the release tag, the provenance
+  statement identifies this repository/workflow, and the published files are
+  the intended package contents.
 - **Senior functional tester contract** (`functional_tester`): Adds one shared
   template that `ag-functional-audit` and `ag-governed-test` apply. A customer
   can request testing of any scope in ordinary language, from one reported

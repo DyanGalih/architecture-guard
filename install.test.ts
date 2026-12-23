@@ -59,6 +59,83 @@ test('source provenance contract preserves approval, access and evidence boundar
   }
 });
 
+test('npm release workflow is immutable, tokenless, and fail-closed', () => {
+  const root = path.join(__dirname, '..');
+  const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'npm-publish.yml'), 'utf8');
+  const releaseNotes = fs.readFileSync(path.join(root, 'docs', 'release-notes.md'), 'utf8');
+
+  assert.match(workflow, /release:\s*\n\s+types: \[published\]/);
+  assert.match(workflow, /github\.event\.release\.prerelease == false/);
+  assert.match(workflow, /GITHUB_REPOSITORY.*DyanGalih\/architecture-guard|RELEASE_REPOSITORY.*DyanGalih\/architecture-guard/);
+  assert.match(workflow, /test "\$RELEASE_REF" = "refs\/tags\/\$RELEASE_TAG"/);
+  assert.ok(workflow.includes('[[ "$RELEASE_TAG" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+$ ]]'));
+  assert.match(workflow, /git init --bare/);
+  assert.match(workflow, /git -C .* fetch --quiet --no-tags --depth=1/);
+  assert.match(workflow, /rev-parse --verify "\$RELEASE_TAG\^\{commit\}"/);
+  assert.match(workflow, /github\.sha/);
+  assert.match(workflow, /test -n "\$resolved_sha"/);
+  assert.match(workflow, /test "\$resolved_sha" = "\$RELEASE_SHA"/);
+  assert.match(workflow, /ref: \$\{\{ steps\.verify-release\.outputs\.sha \}\}/);
+  assert.match(workflow, /id-token:\s*write/);
+  assert.match(workflow, /contents:\s*read/);
+  assert.match(workflow, /pnpm install --frozen-lockfile/);
+  assert.match(workflow, /npm CLI|npm_version/);
+  assert.match(workflow, /11\.5/);
+  assert.ok(workflow.includes('[[ "$npm_version" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]'));
+  assert.match(workflow, /npm run lint/);
+  assert.match(workflow, /npm run build/);
+  assert.match(workflow, /npm test/);
+  assert.match(workflow, /ACTIONS_ID_TOKEN_REQUEST_URL/);
+  assert.match(workflow, /ACTIONS_ID_TOKEN_REQUEST_TOKEN/);
+  assert.match(workflow, /npm publish --provenance --access public/);
+  assert.doesNotMatch(workflow, /NPM_TOKEN|NODE_AUTH_TOKEN/);
+  assert.doesNotMatch(workflow, /registry-url:/);
+  assert.match(workflow, /test "\$\(git remote\)" = "origin"/);
+  assert.match(workflow, /unexpected origin URL/);
+  assert.match(workflow, /https:\/\/github\.com\/DyanGalih\/architecture-guard\|https:\/\/github\.com\/DyanGalih\/architecture-guard\.git\|git@github\.com:DyanGalih\/architecture-guard\.git\|ssh:\/\/git@github\.com:DyanGalih\/architecture-guard\.git/);
+  assert.match(workflow, /set -euo pipefail/);
+  assert.match(workflow, /actions\/checkout@[0-9a-f]{40}/);
+  assert.match(workflow, /actions\/setup-node@[0-9a-f]{40}/);
+
+  const verifyIndex = workflow.indexOf('name: Verify release repository and immutable tag');
+  const checkoutIndex = workflow.indexOf('uses: actions/checkout@');
+  const installIndex = workflow.indexOf('pnpm install --frozen-lockfile');
+  const lintIndex = workflow.indexOf('npm run lint');
+  const buildIndex = workflow.indexOf('npm run build');
+  const testIndex = workflow.indexOf('npm test');
+  const publishIndex = workflow.indexOf('npm publish --provenance --access public');
+  assert.ok(verifyIndex >= 0 && verifyIndex < checkoutIndex, 'release is verified before checkout');
+  assert.ok(checkoutIndex < installIndex && installIndex < lintIndex && lintIndex < buildIndex && buildIndex < testIndex && testIndex < publishIndex, 'verification precedes publication');
+  const assertBefore = (failure: string, guard: string, boundary: number) => {
+    const index = workflow.indexOf(guard);
+    assert.ok(index >= 0 && index < boundary, `${failure} guard precedes its stop boundary`);
+  };
+  for (const [failure, guard] of [
+    ['prerelease', 'github.event.release.prerelease == false'],
+    ['wrong repository', 'test "$RELEASE_REPOSITORY" = "DyanGalih/architecture-guard"'],
+    ['stable release tag', '[[ "$RELEASE_TAG" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+$ ]]'],
+    ['moved or ambiguous tag', 'rev-parse --verify "$RELEASE_TAG^{commit}"'],
+    ['tag and release SHA mismatch', 'test "$resolved_sha" = "$RELEASE_SHA"'],
+    ['extra remotes', 'test "$(git remote)" = "origin"'],
+    ['wrong origin', 'unexpected origin URL'],
+    ['package tag/version mismatch', 'test "$RELEASE_TAG" = "v$package_version"'],
+    ['malformed npm version', '[[ "$npm_version" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]'],
+  ] as const) assertBefore(failure, guard, installIndex);
+  for (const [failure, guard] of [
+    ['lockfile failure', 'pnpm install --frozen-lockfile'],
+    ['failed checks', 'npm run lint'],
+    ['failed build', 'npm run build'],
+    ['failed tests', 'npm test'],
+    ['unavailable OIDC URL', 'test -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}"'],
+    ['unavailable OIDC trust', 'test -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}"'],
+  ] as const) assertBefore(failure, guard, publishIndex);
+  assert.match(releaseNotes, /Trusted Publishers settings/);
+  assert.match(releaseNotes, /Do not create an npm token/);
+  assert.match(releaseNotes, /workflow file `npm-publish\.yml`/);
+  assert.doesNotMatch(releaseNotes, /workflow file `\.github\/workflows\/npm-publish\.yml`/);
+  assert.match(releaseNotes, /manually\s+verify/i);
+});
+
 test('source provenance reaches all lifecycle consumers without replacing Jira discovery', () => {
   const root = path.join(__dirname, '..');
   for (const file of ['governed-discover', 'governed-spec', 'governed-delivery-team', 'governed-backlog', 'review-artifacts', 'verify', 'review-pr', 'review-implementation', 'pr-feedback']) {
@@ -373,6 +450,77 @@ test('story scope checks the change against Jira without writing to it', () => {
   for (const file of ['review-implementation.md', 'review-pr.md', 'verify.md']) {
     assert.match(fs.readFileSync(path.join(root, 'orchestration', file), 'utf8'), /\*\*Story scope\*\*/, `${file} must report story scope`);
   }
+});
+
+test('PR conflict handling is fail-closed, approval-bounded, and queue-safe', () => {
+  const root = path.join(__dirname, '..');
+  const feedback = fs.readFileSync(path.join(root, 'orchestration', 'pr-feedback.md'), 'utf8');
+  const queue = fs.readFileSync(path.join(root, 'orchestration', 'pr-queue.md'), 'utf8');
+  const forges = fs.readFileSync(path.join(root, 'FORGES.md'), 'utf8');
+  const github = fs.readFileSync(path.join(root, 'adapters', 'forges', 'github.md'), 'utf8');
+  const docs = fs.readFileSync(path.join(root, 'docs', 'pull-request-engineering.md'), 'utf8');
+
+  assert.match(feedback, /state: clean\|conflicted\|unknown/, 'mergeability states are normalized');
+  for (const text of [feedback, forges, github, docs]) {
+    assert.match(text, /availability/, 'availability is separate from state');
+  }
+  for (const expected of [
+    'derive the allowed repository identity and canonical remote URL from the verified owning repository and approved PR context',
+    'exactly one configured remote named `origin`',
+    'git check-ref-format --branch',
+    'reject tags, remote-tracking refs, revision expressions',
+    'control characters, `..`, `@{`, and `.lock` components',
+    'exact immutable head/base SHAs',
+    'Immediately before consuming fix approval',
+    'Before merge eligibility, revalidate repository identity',
+    'clean-checkout evidence',
+    'fix approval',
+    'Do not assume fix approval grants commit or push approval.',
+    'acknowledged-unverified closure',
+    'mergeability remains unverified',
+    'conflicted state remains open until resolved or explicitly parked',
+    'run-local head-SHA reference',
+    'verified Step 1 head SHA',
+    'replaced with the head SHA read after each approved push',
+    'without reset, rebase, force-push',
+    'without fetch, resolve, commit, push, or merge',
+    'Stop on ambiguity, unresolved conflict markers',
+    'missing separate commit/push approval',
+    'Security Review',
+  ]) assert.match(feedback, new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), expected);
+  for (const expected of [
+    'read-only local fallback',
+    '`unknown` or unavailable is never clean and blocks the merge gate',
+    'explicit unavailability',
+    'create a feedback item with source **conflict state**',
+    'direct mode, carry that item through Step 3 triage',
+    'never adds an automatic merge',
+  ]) {
+    assert.match(`${feedback}\n${docs}`, new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), expected);
+  }
+  assert.match(queue, /When a `feedback` entry has nothing open and explicitly reports mergeability `state: clean` with `availability: available`, set it to `done`/, 'queue completion requires clean and available mergeability');
+  assert.match(queue, /A conflicted state remains `awaiting-decision`.*until resolved or explicitly parked/, 'queue keeps conflicted mergeability open');
+  assert.match(queue, /A conflicted state without resolution or explicit parking remains open/, 'queue cannot acknowledge-complete a conflict');
+  assert.match(queue, /never offer or perform an automatic merge/);
+  assert.match(docs, /ConflictState --> GateL_Triage/);
+  assert.match(docs, /ConflictState --> GreenCheck/);
+  assert.match(github, /mergeable: MERGEABLE/);
+  assert.match(github, /CONFLICTING/);
+  assert.match(github, /UNKNOWN/);
+  for (const adapter of ['gitlab', 'bitbucket', 'azure-devops', 'generic']) {
+    const text = fs.readFileSync(path.join(root, 'adapters', 'forges', `${adapter}.md`), 'utf8');
+    assert.match(text, /state: unknown, availability: unavailable/, `${adapter} fail-closed fallback`);
+  }
+  for (const [failure, guard] of [
+    ['malformed or unallowlisted refs', /Accept only `refs\/heads\/<branch>` refs.*reject tags, remote-tracking refs, revision expressions/s],
+    ['ref control characters and revision syntax', /control characters, `\.\.`, `@\{`, and `\.lock` components/],
+    ['unexpected repository or extra remotes', /derive the allowed repository identity and canonical remote URL.*exactly one configured remote named `origin`/],
+    ['changed head or base SHAs', /Any mismatch stops without fetch, resolve, commit, push, or merge/],
+    ['dirty checkout', /clean-checkout evidence.*revalidate.*clean checkout/s],
+    ['missing commit or push approval', /missing separate commit\/push approval/],
+    ['queue-to-direct merge bypass', /A merge is a direct-run decision, never a queue action/],
+  ] as const) assert.match(`${feedback}\n${queue}`, guard, `stops ${failure}`);
+  assert.match(queue, /never offer or perform an automatic merge/);
 });
 
 test('standalone orchestration resolves engine resources without SpecKit extension paths', () => {
