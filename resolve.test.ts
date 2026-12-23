@@ -58,6 +58,10 @@ test('resolves bundled template functional_tester', () => {
     assert.strictEqual(result.source, 'bundled');
     assert.strictEqual(result.category, 'templates');
     assert(result.content.includes('# Functional Tester Contract'));
+    assert(result.content.includes('## Modern Playwright & Interaction Rules'));
+    assert(result.content.includes('SPA click-through navigation'));
+    assert(result.content.includes('Per-run dynamic test data'));
+    assert(result.content.includes('Real user keyboard and mouse interaction'));
     assert(fs.existsSync(result.path));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

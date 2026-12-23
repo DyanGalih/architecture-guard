@@ -6255,9 +6255,8 @@ test('governed-test derives positive and named negative scenarios, confirms case
   assert.match(prompt, /one positive success scenario in Given\/When\/Then form/);
   assert.match(prompt, /In development and workflow-bound modes, read the active `\{adapter_path:spec\}` first, falling back to the Discovery Summary Draft's `## Test Scenarios`, `## Story Set`, and acceptance criteria when no specification delta exists/);
   assert.match(prompt, /present the proposed scenarios, case types, source criteria, environment, level, and any `Skip` decision to the user for confirmation before writing/);
-  assert.match(prompt, /negative scenario only for a failure path the input actually names/);
-  assert.match(prompt, /Do not invent speculative edge cases/);
-  assert.match(prompt, /require at least one negative scenario for every named failure path or functional error class/);
+  assert.match(prompt, /require at least one negative scenario for every named failure path, functional error class, or observable input-contract violation/);
+  assert.match(prompt, /Do not invent speculative security or abuse edge cases/);
   assert.match(prompt, /when no failure path or error class is named for a behavior, ask the user to name one for that behavior/);
   assert.match(prompt, /even when another behavior names one/);
   assert.match(prompt, /When the user explicitly chooses to skip after a contradiction with observable behavior is escalated to the user \(at the specification gate when one runs\) and the reason is recorded, record or preserve the approved behavioral `Skip` and its reason in `\{adapter_path:test-scenarios\}` and write no scenarios/);
@@ -7204,7 +7203,7 @@ test('functional audit discovers functionality and keeps authoritative cases and
   assert.match(prompt, /Observed behavior is never automatically approved expected behavior/);
   assert.match(prompt, /delegate clarification to `ag-governed-discover`/);
   assert.match(prompt, /positive scenarios for every testable behavior/);
-  assert.match(prompt, /negative scenarios only for failure paths the input or authoritative rules name/);
+  assert.match(prompt, /Add negative scenarios for failure paths the input or authoritative rules name[\s\S]*?observable input-contract violations/);
   assert.match(prompt, /pair each negative with a positive-neighbour scenario/);
   assert.match(prompt, /Propose `feature`, `bug-fix`, `performance`, or `enhancement` for each scenario and obtain user confirmation/);
   assert.match(prompt, /Out of scope — security testing \(see security-review\)/);

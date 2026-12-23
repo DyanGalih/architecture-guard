@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { createFixtureServer } from '../server.mjs';
 
@@ -16,10 +17,11 @@ test.afterAll(async () => {
 });
 
 test('valid name shows the greeting', async ({ page }) => {
+  const dynamicName = `User-${randomUUID().slice(0, 8)}`;
   await page.goto(baseUrl);
-  await page.getByLabel('Your name').fill('Ada');
+  await page.getByLabel('Your name').pressSequentially(dynamicName);
   await page.getByRole('button', { name: 'Greet' }).click();
-  await expect(page.getByRole('heading', { name: 'Hello, Ada!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `Hello, ${dynamicName}!` })).toBeVisible();
 });
 
 test('empty name shows the validation error', async ({ page }) => {
@@ -29,9 +31,10 @@ test('empty name shows the validation error', async ({ page }) => {
 });
 
 test('api greeting returns JSON for a valid name', async ({ request }) => {
-  const response = await request.get(`${baseUrl}/api/greet?name=Grace`);
+  const dynamicName = `Api-${randomUUID().slice(0, 8)}`;
+  const response = await request.get(`${baseUrl}/api/greet?name=${encodeURIComponent(dynamicName)}`);
   expect(response.status()).toBe(200);
-  expect(await response.json()).toEqual({ greeting: 'Hello, Grace!' });
+  expect(await response.json()).toEqual({ greeting: `Hello, ${dynamicName}!` });
 });
 
 test('api greeting rejects an empty name', async ({ request }) => {

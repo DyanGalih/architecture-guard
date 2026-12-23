@@ -211,7 +211,10 @@ Configuration rules:
 
 UI tests:
 
-- Locate elements the way users and assistive technology do: `getByRole`, `getByLabel`, `getByText`, then `getByTestId` when there is no accessible handle. Do not use CSS or XPath selectors tied to layout.
+- Follow `functional_tester` `## Modern Playwright & Interaction Rules`:
+  - Locate elements the way users and assistive technology do: `getByRole`, `getByLabel`, `getByText`, then `getByTestId` when there is no accessible handle. Do not use CSS/XPath selectors tied to layout, `ElementHandle`/`page.$`, or `waitForLoadState('networkidle')`.
+  - Treat web apps as SPAs: enter at root/login and navigate via UI clicks (`locator.click()`) to verify routes; prohibit direct sub-route `page.goto('/...')` unless a criterion explicitly tests deep-linking, callback/magic links, or 404/auth-redirect URLs.
+  - Use real keyboard typing (`locator.pressSequentially()`, `keyboard.type()`, `keyboard.press()`) and pointer clicks (`locator.click()`) instead of programmatic DOM shortcuts (`evaluate()`, `dispatchEvent()`).
 - Assert with web-first assertions (`await expect(locator).toBeVisible()`, `toHaveText`, `toHaveURL`).
 - Assert the outcome the criterion promises, including the backend effect when it is observable in the UI.
 
@@ -223,7 +226,7 @@ API tests:
 All tests:
 
 - Never use fixed waits such as `waitForTimeout`. Wait for asynchronous effects (background jobs, queues, eventual consistency) with `expect.poll` or `expect(...).toPass()` and a bounded timeout. Only a demo presentation pause inside the demo helper is exempt, and only while `evidence=demo` is on and only after the element or state has already been awaited by condition; a fixed pause is never a readiness or settling wait.
-- Keep each test independent: create its own data, clean up what it created, and never depend on another test's state or order.
+- Keep each test independent: generate fresh per-run dynamic data via `node:crypto` (`randomUUID()`) or timestamps (static data only for login credentials and documented seeded reference data), clean up what it created, and never depend on another test's state or order.
 - Name each test after its scenario ID and criterion so a failure points back to the spec.
 - Keep tests at the e2e level: do not re-test validation or logic that lower-level tests already cover.
 

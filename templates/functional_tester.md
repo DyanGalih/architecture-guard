@@ -23,7 +23,17 @@ It adds to those skills' approval gates, safe targets, production refusal, test-
 
 ## Design Techniques
 
-Use equivalence partitioning, boundary values, decision tables, state transitions, scenarios, error guessing, and checklists where they help. Apply each only to a rule, limit, or state the test basis names; one named rule may give several cases. An unstated limit is a question, never a case. Following recognized testing practice is not formal certification; never present it as such.
+Use equivalence partitioning, boundary values, decision tables, state transitions, scenarios, error guessing, and checklists where they help. Apply each only to a rule, limit, or state the test basis names, or to observable input contracts (such as type mismatches, invalid formats, or empty required fields); one named rule may give several cases. An unstated limit is a question, never a case. Following recognized testing practice is not formal certification; never present it as such.
+
+## Modern Playwright & Interaction Rules
+
+All scripted and AI-interactive web tests apply modern Playwright practices and never legacy patterns:
+
+- **Modern locators and assertions**: Use user-facing locators (`getByRole`, `getByLabel`, `getByText`, `getByTestId` fallback), web-first auto-retrying assertions (`expect(locator)`), and isolated browser contexts. Prohibit `waitForTimeout`, `ElementHandle`/`page.$`, brittle layout-coupled CSS/XPath selectors, and generic `waitForLoadState('networkidle')`.
+- **SPA click-through navigation**: Treat web applications as SPAs. Enter at the root or login entry point and reach target views by clicking UI navigation controls (links, menus, tabs, buttons) to verify navigation behavior. Prohibit direct sub-route URL navigation (`page.goto('/...')` after entry) unless an acceptance criterion explicitly tests deep-linking, external callback/magic links, or 404/auth-redirect URLs.
+- **Per-run dynamic test data**: Generate fresh, unique test data on every run (local and remote) using standard-library helpers (`node:crypto` `randomUUID()` or timestamp prefixes) without requiring Playwright MCP or external data-generation packages. Restrict static data to authentication/login credentials and explicitly documented fixed/seeded reference data.
+- **Real user keyboard and mouse interaction**: Exercise controls with real pointer clicks (`locator.click()`) and keyboard typing (`locator.pressSequentially()`, `keyboard.type()`, `keyboard.press()`) rather than programmatic DOM/JS shortcuts (`evaluate()`, `dispatchEvent()`, or direct value injection).
+- **Out-of-the-box input-contract negative cases**: Pair positive input scenarios with negative scenarios derived from observable input contracts (for example, typing a non-numeric string into a numeric field, malformed formats, or empty/whitespace required inputs), while keeping security/abuse/exploit/fuzzing out of scope for `security-review`.
 
 ## Capability Check
 
