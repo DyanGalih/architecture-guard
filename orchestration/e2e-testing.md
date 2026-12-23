@@ -226,7 +226,7 @@ API tests:
 All tests:
 
 - Never use fixed waits such as `waitForTimeout`. Wait for asynchronous effects (background jobs, queues, eventual consistency) with `expect.poll` or `expect(...).toPass()` and a bounded timeout. Only a demo presentation pause inside the demo helper is exempt, and only while `evidence=demo` is on and only after the element or state has already been awaited by condition; a fixed pause is never a readiness or settling wait.
-- Keep each test independent: generate fresh per-run dynamic data via `node:crypto` (`randomUUID()`) or timestamps (static data only for login credentials and documented seeded reference data), clean up what it created, and never depend on another test's state or order.
+- Keep each test independent: generate fresh per-run dynamic data via `node:crypto` (`randomUUID()`) or timestamps for created records and mutable inputs (deterministic data only for login credentials, documented seeded reference data, and contract-boundary inputs such as empty required fields or exact numeric limits), clean up what it created, and never depend on another test's state or order.
 - Name each test after its scenario ID and criterion so a failure points back to the spec.
 - Keep tests at the e2e level: do not re-test validation or logic that lower-level tests already cover.
 
