@@ -20,7 +20,7 @@ Degradation rules:
 
 - **Non-browser projects**: Projects without browser interfaces MUST NOT be required to install Playwright or browser automation dependencies. Proceed with API or lower-level testing.
 - **Missing optional capability**: Report the limitation and continue with other applicable testing activities.
-- **Missing mandatory verification**: Report `Unmet` (`BLOCKED` when no mandatory verification can run; `Passed with risks` / `PARTIAL` when some mandatory checks are blocked) — never a false `Passed` verdict.
+- **Missing mandatory verification**: Report `Unmet` (`BLOCKED` when no mandatory verification can run, or `PARTIAL` when some mandatory checks run while others are blocked or unrun) and preserve `unsafe gap` classification — never a false `Passed` or `Passed with risks` verdict for blocked mandatory checks.
 
 ## 2. Intelligent Browser Testing
 
@@ -87,4 +87,4 @@ Extend test summaries and persisted `test-report.md` (when applicable) with:
 - Generated test data markers and reproducibility seeds/inputs on failure.
 - Expected vs actual behavior, browser screenshots/traces, and relevant console/network errors.
 - Discovered scenarios, `Confirmed Defect` / `Suspected Defect` / `Undocumented Requirement` classifications, and promoted regression test references.
-- Coverage limitations, blocked (`BLOCKED`) and skipped (`PARTIAL`) verification mapped onto `Unmet` / `Passed with risks` gate verdicts.
+- Coverage limitations, with blocked (`BLOCKED`) or incomplete (`PARTIAL`) mandatory verification kept as `Unmet` (preserving `unsafe gap` classification), and non-mandatory caveats mapped to `Passed with risks` where applicable.

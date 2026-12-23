@@ -7897,6 +7897,7 @@ test('intelligent testing upgrade enforces CI exclusion, capability detection, d
   const intelligentTemplate = fs.readFileSync(path.join(repoRoot, 'templates', 'intelligent_testing.md'), 'utf8');
   assertRules('intelligent_testing', intelligentTemplate, {
     'capability detection': /Pre-Execution Capability Detection and Graceful Degradation/,
+    'blocked mandatory stays unmet': /Report `Unmet` \(`BLOCKED` when no mandatory verification can run, or `PARTIAL`[\s\S]*preserve `unsafe gap` classification/,
     'non-browser graceful': /Projects without browser interfaces MUST NOT be required to install Playwright/,
     'playwright cli first': /Prefer \*\*Playwright CLI\*\*/,
     'playwright mcp fallback': /Use \*\*Playwright MCP\*\*/,
