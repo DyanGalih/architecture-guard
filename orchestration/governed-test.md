@@ -212,7 +212,7 @@ When Playwright scope is `Skip`, do not require a Playwright suite or applicatio
 5. Keep recording disabled; test authoring and normal runs never enable recording or produce demo evidence.
 6. **Run tests and report the verdict**: run the new or updated Playwright tests with the project's existing test command and the configured profile on the safe local/test target. Record the command, target and served revision, pass/fail result, and any unmet run limitation under `## Test Results` in the Governed Test Summary. Test failures or an unrun required suite keep the work from a passing verdict; written files alone are not a pass.
 7. Report pass, fail, or unmet evidence per scenario and update the test tasks checkboxes and outcomes. Results never modify the reusable case record.
-8. When a test fails because of a product defect, report the defect with failure evidence for separate approval or backlog handling and leave application feature code unchanged. Fix only in-scope test code after approval when the test itself is wrong; never weaken assertions or change application code to force a pass.
+8. When authoring or running a Playwright test (positive or negative) and a step fails while state remains valid, apply `functional_tester` bounded 1–2 step recovery (resume from 1–2 preceding steps, max 1–2 attempts, never restarting from step 1 in a loop) and stop immediately on persistent failure or a confirmed product defect. When a test fails because of a product defect, record it in `## Discovered Bugs` with failure evidence, show the bug list, and suggest creating bug tickets for separate explicit user approval while leaving application feature code unchanged. Fix only in-scope test code after approval when the test itself is wrong; never weaken assertions or change application code to force a pass.
 9. Treat missing dependencies, an unavailable safe target, or an unrunnable suite as `Unmet` with the reason, not as passed.
 
 After the run, offer the manual rendition of the same confirmed cases through the installed `ag-test-guide` capability when a person needs to execute or verify cases manually. The manual view cites the same case IDs and never replaces or duplicates the automated results or the reusable case record.
@@ -323,6 +323,10 @@ Return a `Governed Test Summary`:
 - **Test Review**: [Clean / Findings fixed / Report-only findings, with details]
 - **Product Defects**: [reported defects for separate approval or backlog handling, or None]
 - **Verdict**: [Passed / Passed with risks / Unmet]
+
+## Discovered Bugs
+- **Bugs Found**: [Bug ID | Case ID | Reproduction Steps | Expected vs. Actual | Severity | Evidence, or None]
+- **Ticket Creation Suggestion**: [Offer to create bug tickets (backlog.yml / GitHub / Jira) awaiting explicit user approval, or Not applicable]
 
 ## Evidence Plan
 - **Case Type**: [approved case type]

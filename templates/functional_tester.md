@@ -87,6 +87,9 @@ Investigate each failure, then classify it as application defect, test defect, o
 
 A confirmed application defect includes reproduction steps, expected and actual results, evidence, affected functionality, business impact, severity, and case references, in words the customer understands. Never change application feature code, expected results, or meaningful assertions to obtain a pass.
 
+- **Bounded Step Recovery (Anti-Loop)**: When authoring or running a Playwright test (positive or negative scenario) and a step fails while page/session state remains valid, resume from 1–2 preceding steps (maximum 1–2 recovery attempts) instead of restarting the entire scenario from step 1. If the failure persists after the bounded recovery or is a confirmed application bug, stop retrying immediately—never loop from the beginning.
+- **Discovered Bugs List & Ticket Suggestion**: Record every confirmed application bug discovered during testing in a structured `## Discovered Bugs` list (bug ID, case ID, reproduction steps, expected vs. actual result, severity, and evidence), display the full list in the test summary or report, and suggest creating bug tickets (`backlog_item`, `.architecture-guard/backlog.yml`, GitHub Issues, or Jira) only after explicit user approval.
+
 ## Epic Scope
 
 An Epic is a scope, not a test level. Resolve its stories and acceptance criteria through the existing `backlog_item` parent mapping. Report missing or contradictory requirements with a recommendation, and invent no criterion. Review existing coverage, then add cases for workflows and rules that cross stories. Trace results from Epic to criterion, case, run, and evidence. Passing story cases alone never verifies the Epic; name each cross-story workflow without a passing case.

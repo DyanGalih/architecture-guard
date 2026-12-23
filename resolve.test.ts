@@ -62,6 +62,8 @@ test('resolves bundled template functional_tester', () => {
     assert(result.content.includes('SPA click-through navigation'));
     assert(result.content.includes('Per-run dynamic test data'));
     assert(result.content.includes('Real user keyboard and mouse interaction'));
+    assert(result.content.includes('Bounded Step Recovery (Anti-Loop)'));
+    assert(result.content.includes('Discovered Bugs List & Ticket Suggestion'));
     assert(fs.existsSync(result.path));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
