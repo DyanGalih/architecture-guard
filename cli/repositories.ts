@@ -347,6 +347,58 @@ export function configuredTestTargets(workspace: string): { targets: TestTarget[
   return { targets, errors };
 }
 
+// `testing`: validated project-level testing strategy selected during Discovery. Read and validated only here, the
+// owner of config.yml. Absence preserves existing behavior, dependencies, and CI.
+export const TESTING_BROWSER = ['applicable', 'not-applicable'] as const;
+export const TESTING_STRATEGIES = ['automated-e2e', 'semi-automated', 'both', 'none'] as const;
+export type TestingBrowser = typeof TESTING_BROWSER[number];
+export type TestingStrategy = typeof TESTING_STRATEGIES[number];
+const testingText = z.string().trim().min(1);
+const testingTextList = z.array(testingText);
+const testingSchema = z.object({
+  browser: z.enum(TESTING_BROWSER),
+  strategy: z.enum(TESTING_STRATEGIES),
+  e2e_ci: z.boolean().optional(),
+  scope: testingText.optional(),
+  capabilities: testingTextList.optional(),
+  environment: testingText.optional(),
+  quality_gates: testingTextList.optional(),
+  exceptions: testingTextList.optional(),
+  feature_overrides: testingTextList.optional(),
+}).strict();
+export type TestingStrategyConfig = z.infer<typeof testingSchema>;
+
+export function configuredTestingStrategy(workspace: string): { config: TestingStrategyConfig | null; errors: string[] } {
+  const value = readWorkspaceConfig(workspace)?.testing;
+  if (value === undefined || value === null) return { config: null, errors: [] };
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    return { config: null, errors: ['testing must be a map containing browser, strategy, and optional policy fields (for example testing: {browser: applicable, strategy: both, e2e_ci: true})'] };
+  }
+  const parsed = testingSchema.safeParse(value);
+  if (!parsed.success) {
+    return {
+      config: null,
+      errors: parsed.error.issues.map(issue => `testing.${issue.path.join('.') || '(root)'}: ${issue.message}`),
+    };
+  }
+  const config = parsed.data;
+  const errors: string[] = [];
+  if (config.browser === 'not-applicable' && config.strategy !== 'none') {
+    errors.push('testing.browser not-applicable requires testing.strategy none');
+  } else if (config.strategy === 'none' && config.browser !== 'not-applicable') {
+    errors.push('testing.strategy none requires testing.browser not-applicable');
+  }
+  if (config.strategy === 'automated-e2e' || config.strategy === 'both') {
+    if (typeof config.e2e_ci !== 'boolean') {
+      errors.push(`testing.e2e_ci must be true or false when testing.strategy is ${config.strategy}`);
+    }
+  } else if (config.e2e_ci === true) {
+    errors.push(`testing.e2e_ci cannot be true when testing.strategy is ${config.strategy}; semi-automated testing is excluded from CI/CD by default`);
+  }
+  if (errors.length) return { config: null, errors };
+  return { config, errors: [] };
+}
+
 export function parseTestTargetsInput(input: string): { targets: Record<string, string>; errors: string[] } {
   const targets: Record<string, string> = {};
   const errors: string[] = [];

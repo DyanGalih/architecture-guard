@@ -45,6 +45,23 @@ context:
 #   local: http://localhost:3000
 #   staging: https://staging.example.test
 
+# Optional validated testing strategy selected during Discovery (`architecture-guard resolve template testing_strategy`).
+# Absent by default so existing projects keep current behavior, dependencies, and CI. `browser` must be applicable or
+# not-applicable; `strategy` is automated-e2e, semi-automated, both, or none. `e2e_ci` is required for automated-e2e/both
+# and must be absent or false for semi-automated/none; semi-automated testing is always excluded from CI/CD by default.
+# discovery determines applicability and asks explicitly; specification or team delivery persists approved changes only
+# at its Write Approval Gate. Feature-level override references are optional.
+# testing:
+#   browser: applicable
+#   strategy: both
+#   e2e_ci: true
+#   scope: "critical journeys and acceptance verification"
+#   capabilities: [unit, integration, e2e, semi-automated]
+#   environment: "local and staging"
+#   quality_gates: [unit, integration, e2e, semi-automated]
+#   exceptions: []
+#   feature_overrides: []
+
 # How critically each phase reviews the work it receives: standard (default) or high. `high` only adds checks; no level
 # removes a safety rule or an approval gate. A single run can use `--critique high` without changing it.
 # critique:

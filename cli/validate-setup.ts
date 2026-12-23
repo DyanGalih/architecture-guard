@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 import { missingAdapterKeys } from './install';
 import { listCategoryResources, resolveResource } from './resolve';
 import { detectForge, missingForgeKeys } from './forge';
-import { REPOSITORY_NAME, configuredCritiqueLevel, configuredE2eEvidence, configuredE2eLocation, configuredRepositories, configuredTestTargets, detectNestedRepositories, insideWorkspace, isGitRepository, parseTestTargetsInput, rawRepositoryEntries, resolvesInsideOwningRepository } from './repositories';
+import { REPOSITORY_NAME, configuredCritiqueLevel, configuredE2eEvidence, configuredE2eLocation, configuredRepositories, configuredTestingStrategy, configuredTestTargets, detectNestedRepositories, insideWorkspace, isGitRepository, parseTestTargetsInput, rawRepositoryEntries, resolvesInsideOwningRepository } from './repositories';
 import { spawnSync } from 'node:child_process';
 import { ignoredByOwningRepository } from './hygiene';
 
@@ -239,6 +239,14 @@ export function validateSetup(projectRoot: string, sessionRoot: string = process
     })();
   for (const error of testTargets.errors) add('fail', error);
   for (const target of testTargets.targets) add('info', `Test target: ${target.name} (${target.url})`);
+  const testing = configuredTestingStrategy(projectRoot);
+  for (const error of testing.errors) add('fail', error);
+  if (testing.config) {
+    const e2eEnabled = testing.config.strategy === 'automated-e2e' || testing.config.strategy === 'both';
+    const semiAutomatedEnabled = testing.config.strategy === 'semi-automated' || testing.config.strategy === 'both';
+    const e2eCi = e2eEnabled ? (testing.config.e2e_ci ? 'yes' : 'no') : 'not applicable';
+    add('info', `Testing strategy: ${testing.config.strategy} (browser: ${testing.config.browser}, E2E enabled: ${e2eEnabled ? 'yes' : 'no'}, semi-automated enabled: ${semiAutomatedEnabled ? 'yes' : 'no'}, E2E CI: ${e2eCi}, semi-automated CI: excluded)`);
+  }
   add('info', 'Flash-Mem and Security Review are host capabilities; skills detect callability at run time.');
   return checks;
 }

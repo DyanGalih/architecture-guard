@@ -1,5 +1,19 @@
 ## Unreleased
 
+- **Testing strategy foundation**: Adds the shared `testing_strategy` contract
+  covering automated logic, focused automated Playwright E2E, semi-automated
+  Playwright MCP functional testing, and AI-assisted exploratory testing.
+  Discovery determines browser applicability, asks explicitly for options A/B/C/D
+  and the conditional E2E CI/CD question (only for A/C), reuses approved
+  decisions, supports explicitly approved feature overrides, never silently
+  selects a strategy, and records decisions in `## Testing Strategy`.
+  `.architecture-guard/config.yml` supports an optional validated `testing`
+  block reported by `validate-setup`; absence preserves existing behavior,
+  dependencies, and CI. Specification and team delivery persist approved
+  decisions only at their Write Approval Gate. Semi-automated testing is
+  excluded from CI/CD by default, and confirmed defects include step-by-step
+  manual reproduction.
+
 - **Test catalog** (`ag-test-catalog`): Lists Architecture Guard-managed
   functional/E2E tests from case artifacts and configured `e2e.path` with
   `scripted`, `AI-interactive`, `human-assisted`, or `human-executed` method

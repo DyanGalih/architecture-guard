@@ -38,6 +38,10 @@ Resolve and apply the `capability_composition` template with `architecture-guard
 
 Resolve and apply the `repository_context` template with `architecture-guard resolve template repository_context`. When `.architecture-guard/config.yml` lists `repositories`, every git, branch, test, hygiene, commit, push, and code-host step in this skill runs in the repository that owns the files it concerns, as that template defines, and paths are workspace-relative; rules, constitutions, and configuration still come from the workspace. Without `repositories`, the workspace is the only repository and nothing changes.
 
+## Testing Strategy Consumption
+
+Read the persisted project testing strategy from `.architecture-guard/config.yml` (`testing`) and any approved feature-level override in the active change artifacts, and resolve `testing_strategy` with `architecture-guard resolve template testing_strategy`. Follow the selected strategy, automated E2E CI/CD decision, semi-automated CI exclusion, required capabilities, and quality-gate/revision policy without independently reinterpreting or silently overriding the approved decision. If no `testing` block exists, preserve existing behavior and do not invent a strategy.
+
 ## Change Scope
 
 Before any SDD artifact lookup or command, establish the active change scope with {adapter_command:change-scope}. If no unambiguous scope can be resolved, stop and ask the user rather than continuing without one.

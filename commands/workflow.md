@@ -24,6 +24,10 @@ Agent Teams mode is active only when all of the following are true:
 
 When the environment flag is present, explain that `.architecture-guard/agents.yml` is an Architecture Guard role profile, not a native Claude Code configuration file. Spawn each teammate from its generated Claude Code agent type (`agteam-<role>`, for example `agteam-code-reviewer`) when `.claude/agents/agteam-<role>.md` exists, so the role's tool limits apply; otherwise use the profile to shape named teammate prompts. Give every teammate the skill, artifact paths, change identifier, and constitutions in its spawn prompt, because teammates do not inherit the lead's conversation. If any activation condition is absent, run in single-agent mode without simulating teammates or claiming parallel execution.
 
+## Testing Strategy Consumption
+
+Read the persisted project testing strategy from `.architecture-guard/config.yml` (`testing`) and any approved feature-level override in the active change artifacts, and resolve `testing_strategy` with `architecture-guard resolve template testing_strategy`. Follow the selected strategy, automated E2E CI/CD decision, semi-automated CI exclusion, required capabilities, and quality-gate/revision policy without independently reinterpreting or silently overriding the approved decision. If no `testing` block exists, preserve existing behavior and do not invent a strategy.
+
 ## Lifecycle
 
 ### Step 1 - Resolve the Starting Point

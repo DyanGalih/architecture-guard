@@ -6359,7 +6359,7 @@ test('senior functional test cases define the case record, dual-mode rendition, 
   assert.match(prompt, /Execution results MUST NOT be stored in the reusable case record/);
   assert.match(prompt, /validation rule, conflict, not-found, state or business-rule error, failure handling/);
   assert.match(prompt, /pair each negative case with a positive-neighbour case/);
-  assert.match(prompt, /never derive authorization-denial, access-control, abuse, exploit, fuzzing, or scanner cases/);
+  assert.match(prompt, /Requirement-named permission, role, and tenant-isolation behavior may be covered as functional negative cases using authorized test accounts/);
   assert.match(prompt, /Out of scope — security testing \(see security-review\)/);
   assert.match(prompt, /update that file in place[\s\S]*?never regenerate it from scratch/);
   assert.match(prompt, /project's own remote test\/staging/);
@@ -6391,7 +6391,7 @@ test('senior functional test cases define the case record, dual-mode rendition, 
   assert.match(discover, /ask the user for missing failure paths instead of silently omitting them, and add no speculative negative scenario when none is named/);
   assert.match(discover, /For every `development` change, ask which named failure paths or functional error classes \(validation, conflict, not-found, state or business-rule error, failure handling\) each testable behavior must handle/);
   assert.match(discover, /record "none identified" with the reason when none is named/);
-  assert.match(discover, /Never propose authorization-denial, access-control, abuse, exploit, fuzzing, or scanner cases/);
+  assert.match(discover, /never propose authorization-denial attacks, access-control bypasses, abuse, exploit, fuzzing, or scanner cases/);
   assert.match(discover, /senior functional case record fields by name/);
   assert.match(discover, /level \(`ui`, `api`, `lower-level \(<owning test>\)`\)/);
   assert.match(discover, /## Test Scenarios\n- \*\*Depth\*\*:/);
@@ -7899,12 +7899,13 @@ test('intelligent testing upgrade enforces CI exclusion, capability detection, d
     'capability detection': /Pre-Execution Capability Detection and Graceful Degradation/,
     'blocked mandatory stays unmet': /Report `Unmet` \(`BLOCKED` when no mandatory verification can run, or `PARTIAL`[\s\S]*preserve `unsafe gap` classification/,
     'non-browser graceful': /Projects without browser interfaces MUST NOT be required to install Playwright/,
-    'playwright cli first': /Prefer \*\*Playwright CLI\*\*/,
-    'playwright mcp fallback': /Use \*\*Playwright MCP\*\*/,
+    'playwright cli for scripted': /For deterministic scripted verification and automated E2E, use \*\*Playwright CLI \/ Playwright Test\*\*/,
+    'playwright mcp required': /Playwright MCP is required/,
+    'missing mcp blocked': /report required semi-automated execution `Unmet`\/`BLOCKED`/,
     'strict ci exclusion': /AI-interactive browser exploration, Playwright MCP sessions, live observation, and demo recordings MUST NOT execute in CI/,
     'dynamic seeded data': /Dynamic, context-aware, seeded test data generation is the default/,
     'defect triage': /Confirmed Defect[\s\S]*Suspected Defect[\s\S]*Undocumented Requirement/,
-    'security exclusion preserved': /never derive authorization-denial, access-control, tenant-isolation attack, abuse, exploit, fuzzing, or scanner cases/,
+    'security boundary preserved': /authorization-denial attacks, access-control bypasses, abuse, exploit, fuzzing, and scanner cases MUST remain `Out of scope — security testing \(see security-review\)`/,
     'regression promotion': /Execute independently of AI agents and MCP connections/,
   });
 
@@ -7921,4 +7922,186 @@ test('intelligent testing upgrade enforces CI exclusion, capability detection, d
     'ci ai-free': /without AI agents, Playwright MCP, live observation, or demo recordings/,
     'resolves intelligent_testing': /architecture-guard resolve template intelligent_testing/,
   });
+});
+
+test('testing strategy template and config owner validate and report strategy choices', () => {
+  const { resolveResource } = require('./cli/resolve');
+  const { configuredTestingStrategy } = require('./cli/repositories');
+  const { validateSetup } = require('./cli/validate-setup');
+  const tempDirs: string[] = [];
+  const makeTemp = (prefix: string) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+    tempDirs.push(dir);
+    return dir;
+  };
+  const cwd = makeTemp('architecture-guard-testing-strategy-');
+  try {
+    const template = resolveResource('template', 'testing_strategy', { target: cwd }).content;
+    assertRules('testing_strategy', template, {
+      'four capabilities': /Automated Logic Testing[\s\S]*Automated E2E Testing[\s\S]*Semi-Automated Functional Testing[\s\S]*AI-Assisted Exploratory Testing/,
+      'option A': /Option A — Automated E2E Testing/,
+      'option B': /Option B — Semi-Automated Functional Testing/,
+      'option C': /Option C — Both/,
+      'option D': /Option D — Not Applicable/,
+      'never silent select': /Discovery MUST NOT silently select a strategy/,
+      'conditional ci question': /Should automated E2E tests be integrated into the CI\/CD pipeline\?/,
+      'semi automated excluded': /excluded from CI\/CD by default/,
+      'case first': /Case-first requirement/,
+      'mcp required': /Playwright MCP is required/,
+      'missing mcp blocked': /report required semi-automated execution is reported `Unmet`\/`BLOCKED`|required semi-automated execution is reported `Unmet`\/`BLOCKED`/,
+      'security boundary': /Out of scope — security testing \(see security-review\)/,
+      'manual reproduction': /step-by-step manual reproduction instructions/,
+      'lowest layer regression': /lowest reliable testing layer/,
+    });
+
+    const functional = fs.readFileSync(path.join(repoRoot, 'templates', 'functional_tester.md'), 'utf8');
+    assertRules('functional_tester strategy alignment', functional, {
+      'resolves strategy': /architecture-guard resolve template testing_strategy/,
+      'strategy scoped mcp': /When Option B or C selects semi-automated testing, Playwright MCP is required/,
+      'no per case script': /without requiring a per-case Playwright script/,
+      'requirement named permissions': /Requirement-named permission, role, and tenant-isolation behavior may be covered as functional negative cases/,
+    });
+    const intelligent = fs.readFileSync(path.join(repoRoot, 'templates', 'intelligent_testing.md'), 'utf8');
+    assertRules('intelligent_testing strategy alignment', intelligent, {
+      'resolves strategy': /architecture-guard resolve template testing_strategy/,
+      'mcp required': /Playwright MCP is required/,
+      'missing mcp blocked': /report required semi-automated execution `Unmet`\/`BLOCKED`/,
+      'security boundary': /authorization-denial attacks, access-control bypasses, abuse, exploit, fuzzing, and scanner cases MUST remain `Out of scope — security testing \(see security-review\)`/,
+    });
+
+    const configTemplate = fs.readFileSync(path.join(repoRoot, 'templates', 'architecture_guard_config.yml'), 'utf8');
+    assert.match(configTemplate, /# testing:/);
+    assert.match(configTemplate, /# {3}e2e_ci: true/);
+
+    const reference = fs.readFileSync(path.join(repoRoot, 'docs', 'reference-manual.md'), 'utf8');
+    assert.match(reference, /`testing` stores the optional validated project-level testing strategy/);
+    assert.match(reference, /Testing strategy: <strategy>/);
+    const releaseNotes = fs.readFileSync(path.join(repoRoot, 'docs', 'release-notes.md'), 'utf8');
+    assert.match(releaseNotes, /Testing strategy foundation/);
+    const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
+    assert.match(readme, /testing-strategy selection/);
+
+    runArgs(['init', '--yes', '--agent', 'opencode', '--framework', 'none', '--forge', 'generic', '--commands', 'init'], cwd);
+    const configPath = path.join(cwd, '.architecture-guard/config.yml');
+    const original = fs.readFileSync(configPath, 'utf8');
+    const withConfig = (extra: string) => fs.writeFileSync(configPath, `${original}\n${extra}`);
+    const testingChecks = () => validateSetup(cwd).filter((check: { message: string }) => /^Testing strategy:/.test(check.message));
+
+    withConfig('');
+    assert.deepEqual(configuredTestingStrategy(cwd), { config: null, errors: [] });
+    assert.equal(testingChecks().length, 0, 'absent testing config adds no testing strategy check');
+    assert.equal(configuredTestingStrategy(cwd).errors.length, 0, 'absent testing config is backward-compatible');
+
+    withConfig('testing:\n  browser: applicable\n  strategy: both\n  e2e_ci: true\n  scope: "critical journeys"\n  capabilities: [unit, integration]\n  environment: local\n  quality_gates: [unit, e2e]\n  exceptions: []\n  feature_overrides: [change-a]\n');
+    const valid = configuredTestingStrategy(cwd);
+    assert.equal(valid.errors.length, 0);
+    assert.deepEqual(valid.config, {
+      browser: 'applicable',
+      strategy: 'both',
+      e2e_ci: true,
+      scope: 'critical journeys',
+      capabilities: ['unit', 'integration'],
+      environment: 'local',
+      quality_gates: ['unit', 'e2e'],
+      exceptions: [],
+      feature_overrides: ['change-a'],
+    });
+    assert.ok(testingChecks().some((c: { level: string; message: string }) => c.level === 'info' && c.message === 'Testing strategy: both (browser: applicable, E2E enabled: yes, semi-automated enabled: yes, E2E CI: yes, semi-automated CI: excluded)'));
+
+    withConfig('testing:\n  browser: applicable\n  strategy: semi-automated\n');
+    assert.equal(configuredTestingStrategy(cwd).config?.strategy, 'semi-automated');
+    assert.ok(testingChecks().some((c: { level: string; message: string }) => c.level === 'info' && c.message === 'Testing strategy: semi-automated (browser: applicable, E2E enabled: no, semi-automated enabled: yes, E2E CI: not applicable, semi-automated CI: excluded)'));
+
+    withConfig('testing:\n  browser: not-applicable\n  strategy: none\n');
+    assert.equal(configuredTestingStrategy(cwd).config?.strategy, 'none');
+    assert.ok(testingChecks().some((c: { level: string; message: string }) => c.level === 'info' && c.message === 'Testing strategy: none (browser: not-applicable, E2E enabled: no, semi-automated enabled: no, E2E CI: not applicable, semi-automated CI: excluded)'));
+
+    for (const [extra, pattern] of [
+      ['testing: scalar\n', /testing must be a map/],
+      ['testing:\n  browser: maybe\n  strategy: both\n  e2e_ci: true\n', /testing\.browser/],
+      ['testing:\n  browser: applicable\n  strategy: unknown\n  e2e_ci: true\n', /testing\.strategy/],
+      ['testing:\n  browser: applicable\n  strategy: both\n', /testing\.e2e_ci must be true or false when testing\.strategy is both/],
+      ['testing:\n  browser: applicable\n  strategy: semi-automated\n  e2e_ci: true\n', /testing\.e2e_ci cannot be true when testing\.strategy is semi-automated/],
+      ['testing:\n  browser: not-applicable\n  strategy: both\n  e2e_ci: false\n', /testing\.browser not-applicable requires testing\.strategy none/],
+      ['testing:\n  browser: applicable\n  strategy: none\n', /testing\.strategy none requires testing\.browser not-applicable/],
+      ['testing:\n  browser: applicable\n  strategy: both\n  e2e_ci: true\n  extra: 1\n', /Unrecognized key/],
+      ['testing:\n  browser: applicable\n  strategy: both\n  e2e_ci: true\n  scope: "   "\n', /testing\.scope/],
+    ] as const) {
+      withConfig(extra);
+      const result = configuredTestingStrategy(cwd);
+      assert.equal(result.config, null, 'invalid config must not yield a strategy');
+      assert.ok(result.errors.some((error: string) => pattern.test(error)), `${extra.split('\n')[0]} must report ${pattern}`);
+      const failures = validateSetup(cwd).filter((check: { level: string; message: string }) => check.level === 'fail' && pattern.test(check.message));
+      assert.ok(failures.length > 0, `validate-setup must fail for ${extra.split('\n')[0]}`);
+    }
+  } finally {
+    for (const dir of tempDirs) fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('discovery selects testing strategy explicitly, conditionally, reusably, and persists at approval', () => {
+  assertPromptRules('governed-discover.md', {
+    'testing strategy section': /## Testing Strategy Discovery/,
+    'asks strategy question': /Which browser testing strategy should be used for this project or feature\?/,
+    'option a': /options A automated E2E testing/,
+    'option b': /B semi-automated Playwright MCP functional testing/,
+    'option c': /C both/,
+    'option d': /D not applicable/,
+    'tradeoffs and recommendation': /purpose, advantages, limitations, maintenance implications, execution costs, and a recommendation/,
+    'never silent select': /Never silently select a strategy on the user's behalf/,
+    'conditional ci question': /When the user selects Option A or C, additionally ask: \*\*“Should automated E2E tests be integrated into the CI\/CD pipeline\?”\*\*/,
+    'option b no mcp ci question': /When Option B is selected, do not ask whether Playwright MCP should be included in CI\/CD/,
+    'semi automated excluded': /record semi-automated testing excluded from CI\/CD by default/,
+    'reuses approved strategy': /When it covers the current scope, reuse it without re-asking/,
+    'feature override': /record an explicitly approved feature-level override for the feature/,
+    'clarify conflict': /Request clarification only when the existing strategy is insufficient or conflicting/,
+    'preserve ci': /preserve existing CI\/CD behavior unless the user approves a change/,
+    'read only': /Discovery remains read-only and writes no configuration or strategy artifact/,
+    'draft section': /## Testing Strategy/,
+    'decision source': /decision source \(reused, asked, or override\)/,
+    'case first and mcp': /detailed structured positive and negative test cases derived from user stories before execution and note that Playwright MCP is required/,
+  });
+
+  assertPromptRules('governed-spec.md', {
+    'persistence step': /### Step 4\.6 — Persist Approved Testing Strategy Decisions/,
+    'gate preview': /include the exact `[^`]+` `testing` block and any change-level override artifact in the Write Approval Gate preview/,
+    'approval gated write': /Persist the approved project-level testing block and feature override reference only after that approval/,
+    'unapproved refused': /Never persist a strategy decision from an unapproved draft/,
+    'existing ci preserved': /preserving unrelated configuration and existing CI\/CD unless the user explicitly approved a change/,
+  });
+
+  assertPromptRules('governed-delivery-team.md', {
+    'gate preview': /approved testing-strategy configuration \(`[^`]+` `testing` block\) or feature-override artifact when selected/,
+    'approved persistence': /When the approved Discovery Summary Draft includes `## Testing Strategy` or an approved feature-level override, include the exact `[^`]+` `testing` block and any change-level override artifact in the Write Approval Gate preview and persist them only after approval/,
+    'no reinterpretation': /never independently reinterpret or override the persisted strategy/,
+  });
+
+  for (const file of ['workflow.md', 'governed-delivery.md', 'governed-implement.md', 'governed-test.md']) {
+    assertPromptRules(file, {
+      'consumption section': /## Testing Strategy Consumption/,
+      'reads persisted strategy': /Read the persisted project testing strategy from `.architecture-guard\/config.yml` \(`testing`\) and any approved feature-level override/,
+      'resolves contract': /architecture-guard resolve template testing_strategy/,
+      'no reinterpretation': /without independently reinterpreting or silently overriding the approved decision/,
+      'absent preserves behavior': /If no `testing` block exists, preserve existing behavior and do not invent a strategy/,
+    });
+  }
+  assertPromptRules('governed-test.md', {
+    'case first and mcp': /When Option B or C selects semi-automated testing, derive structured positive and negative test cases before execution and require Playwright MCP/,
+    'missing mcp blocks': /missing MCP blocks required semi-automated verification while deterministic checks continue/,
+  });
+
+  const legacyDiscover = fs.readFileSync(path.join(repoRoot, 'commands', 'governed-discover.md'), 'utf8');
+  assertRules('legacy governed-discover', legacyDiscover, {
+    'testing strategy': /## Testing Strategy Discovery/,
+    'options and ci': /options A automated E2E, B semi-automated Playwright MCP, C both, and D not applicable[\s\S]*Should automated E2E tests be integrated into the CI\/CD pipeline\?/,
+    'never silent': /never silently select/,
+    'draft section': /## Testing Strategy/,
+  });
+  for (const [file, rule] of [
+    ['governed-spec.md', /Step 4\.5[\s\S]*?Testing Strategy[\s\S]*?Write Approval Gate preview[\s\S]*?Persist the approved project-level testing block and feature override reference only after that approval/],
+    ['governed-delivery-team.md', /approved testing-strategy configuration[\s\S]*?Testing Strategy[\s\S]*?Write Approval Gate preview and persist them only after approval/],
+    ['workflow.md', /## Testing Strategy Consumption[\s\S]*?testing_strategy/],
+  ] as const) {
+    assert.match(fs.readFileSync(path.join(repoRoot, 'commands', file), 'utf8'), rule, `legacy commands/${file} must carry the testing strategy parity rule`);
+  }
 });
