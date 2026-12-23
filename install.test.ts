@@ -92,7 +92,7 @@ test('npm release workflow is immutable, tokenless, and fail-closed', () => {
   assert.doesNotMatch(workflow, /registry-url:/);
   assert.match(workflow, /test "\$\(git remote\)" = "origin"/);
   assert.match(workflow, /unexpected origin URL/);
-  assert.match(workflow, /https:\/\/github\.com\/DyanGalih\/architecture-guard\.git\|git@github\.com:DyanGalih\/architecture-guard\.git\|ssh:\/\/git@github\.com:DyanGalih\/architecture-guard\.git/);
+  assert.match(workflow, /https:\/\/github\.com\/DyanGalih\/architecture-guard\|https:\/\/github\.com\/DyanGalih\/architecture-guard\.git\|git@github\.com:DyanGalih\/architecture-guard\.git\|ssh:\/\/git@github\.com:DyanGalih\/architecture-guard\.git/);
   assert.match(workflow, /set -euo pipefail/);
   assert.match(workflow, /actions\/checkout@[0-9a-f]{40}/);
   assert.match(workflow, /actions\/setup-node@[0-9a-f]{40}/);

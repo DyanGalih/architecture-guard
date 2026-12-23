@@ -54,7 +54,7 @@ jobs:
           test "$(git remote)" = "origin"
           remote="$(git remote get-url origin)"
           case "$remote" in
-            https://github.com/DyanGalih/architecture-guard.git|git@github.com:DyanGalih/architecture-guard.git|ssh://git@github.com:DyanGalih/architecture-guard.git) ;;
+            https://github.com/DyanGalih/architecture-guard|https://github.com/DyanGalih/architecture-guard.git|git@github.com:DyanGalih/architecture-guard.git|ssh://git@github.com:DyanGalih/architecture-guard.git) ;;
             *) echo "unexpected origin URL: $remote" >&2; exit 1 ;;
           esac
       - name: Set up Node
