@@ -7590,6 +7590,7 @@ test('test-catalog failure paths', () => {
       ['  local: "https://@example.test"\n', /test_targets\.local must not embed credentials/],
       ['  local: "https://example.test/?token=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
       ['  local: "https://example.test/?auth=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
+      ['  local: "https://example.test/?accessToken=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
       ['  local: "https://example.test/#access_token=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
       ['  local: "http://localhost:3000\\nforged"\n', /test_targets\.local must be a valid HTTP\(S\) URL without control characters/],
       ['  prod: http://example.test\n', /test_targets\.prod is rejected: target name "prod" labels production/],
@@ -7627,6 +7628,12 @@ test('test-catalog failure paths', () => {
       targets: { local: 'https://dev.example.test/a,b=2,c=3', dev: 'https://qa.example.test' },
       errors: [],
     });
+    const unsupportedScheme = owner.parseTestTargetsInput('local=https://dev.example.test/app, staging=ftp://qa.example.test');
+    assert.deepEqual(unsupportedScheme.targets, { local: 'https://dev.example.test/app' });
+    assert.match(unsupportedScheme.errors.join('\n'), /test_targets\.staging must use http or https/);
+    const malformedEntry = owner.parseTestTargetsInput('local=https://safe.test, staging=not-a-url');
+    assert.deepEqual(malformedEntry.targets, { local: 'https://safe.test' });
+    assert.match(malformedEntry.errors.join('\n'), /test_targets\.staging is not a valid URL/);
     fs.writeFileSync(configPath, base);
     const candidateChecks = validateSetup(cwd, process.cwd(), 'preview=https://preview.example.test');
     assert.ok(candidateChecks.some((check: { level: string; message: string }) => check.level === 'info' && check.message === 'Test target: preview (https://preview.example.test)'));
