@@ -61,7 +61,7 @@ Built-in forges define every optional key. A custom forge may leave one out; ski
 
 | Key | Action |
 |---|---|
-| `pr-view` | Pull-request metadata: title, description, author, base and head branches, head SHA, state, URL, and the merge-commit SHA when the host exposes it after merge; report the merge commit unavailable when the host cannot provide it |
+| `pr-view` | Pull-request metadata: title, description, author, base and head branches, head SHA, state, URL, normalized mergeability (`state: clean, conflicted, or unknown`, separate `availability: available or unavailable`, and optional error), and the merge-commit SHA when the host exposes it after merge; report unavailable fields explicitly |
 | `pr-diff` | Unified diff and the list of changed files |
 | `pr-checkout` | Check out the pull request's head locally without discarding local changes |
 | `pr-threads` | Review threads with id, resolved state, file, line, and each comment's id, author, and body |
