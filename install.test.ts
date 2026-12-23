@@ -7117,7 +7117,7 @@ test('governed-implement, review-implementation, and verify enforce audit-parity
 
 test('S1 landing index showcases new capabilities', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'landing', 'index.html'), 'utf8');
-  assert.match(html, /Latest Release v3\.20\.0: Senior Tester, Release &amp; Repository Operations/);
+  assert.match(html, /Latest Release v3\.21\.0: Senior Tester, Release &amp; Repository Operations/);
   assert.ok(!html.includes('v3.17.0'), 'landing index must not advertise v3.17.0');
   assert.match(html, /id="new-capabilities"/);
   const cards = html.match(/<div class="glass-card rounded-2xl p-6 space-y-3 flex flex-col min-w-0 break-words">/g) ?? [];
