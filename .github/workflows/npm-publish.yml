@@ -1,0 +1,106 @@
+name: Publish package to npm
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: ${{ github.event.release.prerelease == false }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Verify release repository and immutable tag
+        id: verify-release
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_SHA: ${{ github.sha }}
+          RELEASE_REF: ${{ github.ref }}
+          RELEASE_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$RELEASE_REPOSITORY" = "DyanGalih/architecture-guard"
+          test "$RELEASE_REF" = "refs/tags/$RELEASE_TAG"
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+
+          remote='https://github.com/DyanGalih/architecture-guard.git'
+          verification_dir="$(mktemp -d)"
+          trap 'rm -rf "$verification_dir"' EXIT
+          git init --bare "$verification_dir/repository.git" >/dev/null
+          git -C "$verification_dir/repository.git" fetch --quiet --no-tags --depth=1 "$remote" "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+          resolved_sha="$(git -C "$verification_dir/repository.git" rev-parse --verify "$RELEASE_TAG^{commit}")"
+          test -n "$resolved_sha"
+          test "$resolved_sha" = "$RELEASE_SHA"
+          printf 'sha=%s\n' "$resolved_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Check out verified release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: DyanGalih/architecture-guard
+          ref: ${{ steps.verify-release.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify checkout remote policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git remote)" = "origin"
+          remote="$(git remote get-url origin)"
+          case "$remote" in
+            https://github.com/DyanGalih/architecture-guard|https://github.com/DyanGalih/architecture-guard.git|git@github.com:DyanGalih/architecture-guard.git|ssh://git@github.com:DyanGalih/architecture-guard.git) ;;
+            *) echo "unexpected origin URL: $remote" >&2; exit 1 ;;
+          esac
+      - name: Set up Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Verify package version and npm CLI
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          package_version="$(node -p "require('./package.json').version")"
+          test "$RELEASE_TAG" = "v$package_version"
+          npm_version="$(npm --version)"
+          [[ "$npm_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          IFS=. read -r npm_major npm_minor npm_patch _ <<< "$npm_version"
+          if [ "$npm_major" -lt 11 ] ||
+            { [ "$npm_major" -eq 11 ] && [ "$npm_minor" -lt 5 ]; } ||
+            { [ "$npm_major" -eq 11 ] && [ "$npm_minor" -eq 5 ] && [ "$npm_patch" -lt 1 ]; }; then
+            echo "npm $npm_version is below the required 11.5.1" >&2
+            exit 1
+          fi
+
+      - name: Install locked dependencies
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npm test
+
+      - name: Verify npm Trusted Publishing environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}"
+          test -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}"
+
+      - name: Publish with npm Trusted Publishing
+        run: npm publish --provenance --access public
