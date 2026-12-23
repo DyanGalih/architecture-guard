@@ -6255,9 +6255,8 @@ test('governed-test derives positive and named negative scenarios, confirms case
   assert.match(prompt, /one positive success scenario in Given\/When\/Then form/);
   assert.match(prompt, /In development and workflow-bound modes, read the active `\{adapter_path:spec\}` first, falling back to the Discovery Summary Draft's `## Test Scenarios`, `## Story Set`, and acceptance criteria when no specification delta exists/);
   assert.match(prompt, /present the proposed scenarios, case types, source criteria, environment, level, and any `Skip` decision to the user for confirmation before writing/);
-  assert.match(prompt, /negative scenario only for a failure path the input actually names/);
-  assert.match(prompt, /Do not invent speculative edge cases/);
-  assert.match(prompt, /require at least one negative scenario for every named failure path or functional error class/);
+  assert.match(prompt, /require at least one negative scenario for every named failure path, functional error class, or observable input-contract violation/);
+  assert.match(prompt, /Do not invent speculative security or abuse edge cases/);
   assert.match(prompt, /when no failure path or error class is named for a behavior, ask the user to name one for that behavior/);
   assert.match(prompt, /even when another behavior names one/);
   assert.match(prompt, /When the user explicitly chooses to skip after a contradiction with observable behavior is escalated to the user \(at the specification gate when one runs\) and the reason is recorded, record or preserve the approved behavioral `Skip` and its reason in `\{adapter_path:test-scenarios\}` and write no scenarios/);
@@ -7206,7 +7205,7 @@ test('functional audit discovers functionality and keeps authoritative cases and
   assert.match(prompt, /Observed behavior is never automatically approved expected behavior/);
   assert.match(prompt, /delegate clarification to `ag-governed-discover`/);
   assert.match(prompt, /positive scenarios for every testable behavior/);
-  assert.match(prompt, /negative scenarios only for failure paths the input or authoritative rules name/);
+  assert.match(prompt, /Add negative scenarios for failure paths the input or authoritative rules name[\s\S]*?observable input-contract violations/);
   assert.match(prompt, /pair each negative with a positive-neighbour scenario/);
   assert.match(prompt, /Propose `feature`, `bug-fix`, `performance`, or `enhancement` for each scenario and obtain user confirmation/);
   assert.match(prompt, /Out of scope — security testing \(see security-review\)/);
@@ -7892,4 +7891,34 @@ test('test-catalog orchestration contract', () => {
     assert.match(text, /blocking deployment\s+CI/, `${doc} must state blocking CI separation`);
     assert.match(text, /manual\/QA[\s\S]*AI-interactive/i, `${doc} must state non-automated methods stay out by default`);
   }
+});
+
+test('intelligent testing upgrade enforces CI exclusion, capability detection, dynamic data, and triage', () => {
+  const intelligentTemplate = fs.readFileSync(path.join(repoRoot, 'templates', 'intelligent_testing.md'), 'utf8');
+  assertRules('intelligent_testing', intelligentTemplate, {
+    'capability detection': /Pre-Execution Capability Detection and Graceful Degradation/,
+    'blocked mandatory stays unmet': /Report `Unmet` \(`BLOCKED` when no mandatory verification can run, or `PARTIAL`[\s\S]*preserve `unsafe gap` classification/,
+    'non-browser graceful': /Projects without browser interfaces MUST NOT be required to install Playwright/,
+    'playwright cli first': /Prefer \*\*Playwright CLI\*\*/,
+    'playwright mcp fallback': /Use \*\*Playwright MCP\*\*/,
+    'strict ci exclusion': /AI-interactive browser exploration, Playwright MCP sessions, live observation, and demo recordings MUST NOT execute in CI/,
+    'dynamic seeded data': /Dynamic, context-aware, seeded test data generation is the default/,
+    'defect triage': /Confirmed Defect[\s\S]*Suspected Defect[\s\S]*Undocumented Requirement/,
+    'security exclusion preserved': /never derive authorization-denial, access-control, tenant-isolation attack, abuse, exploit, fuzzing, or scanner cases/,
+    'regression promotion': /Execute independently of AI agents and MCP connections/,
+  });
+
+  const governedTest = fs.readFileSync(path.join(repoRoot, 'orchestration', 'governed-test.md'), 'utf8');
+  assertRules('governed-test', governedTest, {
+    'resolves intelligent_testing': /architecture-guard resolve template intelligent_testing/,
+    'ci refuses ai and mcp': /AI-interactive exploration, Playwright MCP sessions, and live observation are refused under `ci`/,
+    'reports capability and seeds': /Capability Used[\s\S]*Data & Seeds/,
+    'reports defect triage': /Defect Triage & Discovered Scenarios/,
+  });
+
+  const e2eTesting = fs.readFileSync(path.join(repoRoot, 'orchestration', 'e2e-testing.md'), 'utf8');
+  assertRules('e2e-testing', e2eTesting, {
+    'ci ai-free': /without AI agents, Playwright MCP, live observation, or demo recordings/,
+    'resolves intelligent_testing': /architecture-guard resolve template intelligent_testing/,
+  });
 });

@@ -83,7 +83,7 @@ Use the host command's native argument text as an optional explicit feature or a
 - **Workflow-bound mode**: when a calling workflow supplies the active change, specification, tasks, owning repository, and approved scope, reuse those inputs directly. Do not establish a second change scope, restart discovery, or ask the caller to repeat already approved decisions.
 - Select the **`ci` profile** when the host CI signal is present and the **`local` profile** otherwise. A CI signal is the union of the indicators the runner provides — `CI`, `CONTINUOUS_INTEGRATION`, `BUILD_NUMBER`, `GITHUB_ACTIONS`, and the host's own equivalent — not one variable. Record the selected profile and its source as an assumption in the summary. Demo evidence is refused under `ci` by two guards: the generated demo configuration refuses to run when a CI signal is present, and the demo helper aborts when a CI signal and a demo request are both set. A non-interactive run with no recognized indicator stays off unless a person confirms locally at an interactive prompt; an environment variable, a caller-supplied scope, or the run plan is not that confirmation.
 - An explicit `profile=ci` or `profile=local` override is allowed. Do not ask an open profile-selection question; ask only when an explicit override conflicts with project policy.
-- The `ci` profile runs deterministic acceptance-critical scenarios only. The `local` profile keeps exploratory, bug-finding, and performance scenarios available without silently hiding them from the plan.
+- The `ci` profile runs deterministic acceptance-critical scenarios only, without AI agents, Playwright MCP, live observation, or demo recordings. The `local` profile keeps exploratory, bug-finding, and performance scenarios available without silently hiding them from the plan. Resolve `architecture-guard resolve template intelligent_testing` for capability detection (Playwright CLI first, Playwright MCP fallback, non-browser graceful degradation) and dynamic seeded test data rules.
 - For every selected profile, require and report explicitly configured readiness and settling budgets, each finite. CI uses its configured short bounded budgets; local may use explicitly configured longer bounded budgets. Both readiness and settling remain condition-based and bounded, never fixed sleeps or waits such as `waitForTimeout`; do not invent numeric timing values. Only a demo presentation pause inside the demo helper is exempt, and only while `evidence=demo` is on and only after the element or state has already been awaited by condition; a fixed pause is never a readiness or settling wait.
 - An absent or ambiguous profile must not enable local evidence; do not infer `local`, and keep recording disabled until an explicit profile decision is supplied.
 - Evidence defaults to no local recordings. An explicit `evidence` setting may opt local runs into `screenshots`, `traces`, `video`, `demo`, or a documented combination; `demo` is one value of this same setting and gains no second gate. CI video stays off and remains recording-free by default; CI may retain failure-only screenshots and traces for diagnostics.
@@ -211,7 +211,10 @@ Configuration rules:
 
 UI tests:
 
-- Locate elements the way users and assistive technology do: `getByRole`, `getByLabel`, `getByText`, then `getByTestId` when there is no accessible handle. Do not use CSS or XPath selectors tied to layout.
+- Follow `functional_tester` `## Modern Playwright & Interaction Rules`:
+  - Locate elements the way users and assistive technology do: `getByRole`, `getByLabel`, `getByText`, then `getByTestId` when there is no accessible handle. Do not use CSS/XPath selectors tied to layout, `ElementHandle`/`page.$`, or `waitForLoadState('networkidle')`.
+  - Treat web apps as SPAs: enter at root/login and navigate via UI clicks (`locator.click()`) to verify routes; prohibit direct sub-route `page.goto('/...')` unless a criterion explicitly tests deep-linking, callback/magic links, or 404/auth-redirect URLs.
+  - Use real keyboard typing (`locator.pressSequentially()`, `keyboard.type()`, `keyboard.press()`) and pointer clicks (`locator.click()`) instead of programmatic DOM shortcuts (`evaluate()`, `dispatchEvent()`).
 - Assert with web-first assertions (`await expect(locator).toBeVisible()`, `toHaveText`, `toHaveURL`).
 - Assert the outcome the criterion promises, including the backend effect when it is observable in the UI.
 
@@ -223,7 +226,7 @@ API tests:
 All tests:
 
 - Never use fixed waits such as `waitForTimeout`. Wait for asynchronous effects (background jobs, queues, eventual consistency) with `expect.poll` or `expect(...).toPass()` and a bounded timeout. Only a demo presentation pause inside the demo helper is exempt, and only while `evidence=demo` is on and only after the element or state has already been awaited by condition; a fixed pause is never a readiness or settling wait.
-- Keep each test independent: create its own data, clean up what it created, and never depend on another test's state or order.
+- Keep each test independent: generate fresh per-run dynamic data via `node:crypto` (`randomUUID()`) or timestamps for created records and mutable inputs (deterministic data only for login credentials, documented seeded reference data, and contract-boundary inputs such as empty required fields or exact numeric limits), clean up what it created, and never depend on another test's state or order.
 - Name each test after its scenario ID and criterion so a failure points back to the spec.
 - Keep tests at the e2e level: do not re-test validation or logic that lower-level tests already cover.
 

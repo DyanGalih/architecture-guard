@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { createFixtureServer } from '../server.mjs';
 
@@ -16,10 +17,11 @@ test.afterAll(async () => {
 });
 
 test('valid name shows a greeting', async ({ page }) => {
+  const dynamicName = `User-${randomUUID().slice(0, 8)}`;
   await page.goto(baseUrl);
-  await page.getByLabel('Your name').fill('Ada');
+  await page.getByLabel('Your name').pressSequentially(dynamicName);
   await page.getByRole('button', { name: 'Greet' }).click();
-  await expect(page.getByRole('heading', { name: 'Hello, Ada!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `Hello, ${dynamicName}!` })).toBeVisible();
 });
 
 test('missing name shows a validation error', async ({ page }) => {

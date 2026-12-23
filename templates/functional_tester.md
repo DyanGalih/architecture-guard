@@ -1,6 +1,6 @@
 # Functional Tester Contract
 
-Shared rules for a senior functional tester serving a customer who may know nothing about testing. `ag-functional-audit` applies them to intake, scope, and reporting; `ag-governed-test` applies them to execution. Skills resolve this contract and do not restate it.
+Shared rules for a senior functional tester serving a customer who may know nothing about testing. `ag-functional-audit` applies them to intake, scope, and reporting; `ag-governed-test` applies them to execution. Skills resolve this contract and do not restate it. For pre-execution capability detection, Playwright CLI vs MCP priority, dynamic seeded data policy, adaptive exploration defect triage, exploratory-to-regression promotion, and strict CI exclusion, also resolve `architecture-guard resolve template intelligent_testing`.
 
 It adds to those skills' approval gates, safe targets, production refusal, test-code-only boundary, and case record, and never weakens them. `ag-governed-test` owns execution. `ag-test-guide` renders manual steps and never runs them.
 
@@ -23,11 +23,23 @@ It adds to those skills' approval gates, safe targets, production refusal, test-
 
 ## Design Techniques
 
-Use equivalence partitioning, boundary values, decision tables, state transitions, scenarios, error guessing, and checklists where they help. Apply each only to a rule, limit, or state the test basis names; one named rule may give several cases. An unstated limit is a question, never a case. Following recognized testing practice is not formal certification; never present it as such.
+Use equivalence partitioning, boundary values, decision tables, state transitions, scenarios, error guessing, and checklists where they help. Apply each only to a rule, limit, or state the test basis names, or to observable input contracts (such as type mismatches, invalid formats, or empty required fields); one named rule may give several cases. An unstated limit is a question, never a case. Following recognized testing practice is not formal certification; never present it as such.
+
+## Modern Playwright & Interaction Rules
+
+All scripted and AI-interactive web tests apply modern Playwright practices and never legacy patterns:
+
+- **Modern locators and assertions**: Use user-facing locators (`getByRole`, `getByLabel`, `getByText`, `getByTestId` fallback), web-first auto-retrying assertions (`expect(locator)`), and isolated browser contexts. Prohibit `waitForTimeout`, `ElementHandle`/`page.$`, brittle layout-coupled CSS/XPath selectors, and generic `waitForLoadState('networkidle')`.
+- **SPA click-through navigation**: Treat web applications as SPAs. Enter at the root or login entry point and reach target views by clicking UI navigation controls (links, menus, tabs, buttons) to verify navigation behavior. Prohibit direct sub-route URL navigation (`page.goto('/...')` after entry) unless an acceptance criterion explicitly tests deep-linking, external callback/magic links, or 404/auth-redirect URLs.
+- **Per-run dynamic test data**: Generate fresh, unique test data on every run (local and remote) for created records and mutable, collision-sensitive inputs using standard-library helpers (`node:crypto` `randomUUID()` or timestamp prefixes) without requiring Playwright MCP or external data-generation packages. Restrict static/deterministic data to authentication/login credentials, explicitly documented fixed/seeded reference data, and deterministic inputs required to exercise a specific test contract (such as empty/whitespace required fields or exact numeric boundaries).
+- **Real user keyboard and mouse interaction**: Exercise controls with real pointer clicks (`locator.click()`) and keyboard typing (`locator.pressSequentially()`, `keyboard.type()`, `keyboard.press()`) rather than programmatic DOM/JS shortcuts (`evaluate()`, `dispatchEvent()`, or direct value injection).
+- **Out-of-the-box input-contract negative cases**: Pair positive input scenarios with negative scenarios derived from observable input contracts (for example, typing a non-numeric string into a numeric field, malformed formats, or empty/whitespace required inputs), while keeping security, abuse, exploit, and fuzz testing out of scope for functional testing (owned by `security-review`).
 
 ## Capability Check
 
-Before choosing an execution method, check separately for browser interaction, test-runner execution, interactive sessions, authentication sessions, evidence collection, and human input. A missing capability leads to a named fallback or an `Unmet` result. Never simulate interaction or fabricate evidence. Scripted testing never requires an interactive browser capability.
+Before choosing an execution method, check separately for browser interaction, test-runner execution, interactive sessions, authentication sessions, evidence collection, and human input (per `intelligent_testing`, also checking Playwright CLI, Playwright MCP, and compatible existing automation). A missing capability leads to a named fallback or an `Unmet` result (mapping `BLOCKED`/`PARTIAL` per `intelligent_testing`). Never simulate interaction or fabricate evidence. Scripted testing never requires an interactive browser capability, and non-browser projects never require Playwright installation.
+
+Under any CI signal or `profile=ci`, refuse AI-interactive exploration, Playwright MCP sessions, live observation, and demo recordings; execute only deterministic, AI-free, MCP-free tests.
 
 ## Execution Methods
 
@@ -86,7 +98,7 @@ An Epic is a scope, not a test level. Resolve its stories and acceptance criteri
 
 ## Exploration
 
-Explore only with an approved objective, scope, time or effort limit, and evidence plan. Stop when the limit is reached. Record the objective, areas investigated, actions, observations, potential defects, requirement questions, new scenarios, and follow-up recommendations in an `Exploration` section of the test report, or of the audit report when the lane did not run. A finding never becomes a requirement, case, or script without approval. Leave security investigation to Security Review.
+Explore only under `local` profile with an approved objective, scope, time or effort limit, and evidence plan (never in CI). Stop when the limit is reached. Record the objective, areas investigated, actions, observations, potential defects, requirement questions, new scenarios, and follow-up recommendations in an `Exploration` section of the test report, or of the audit report when the lane did not run, classifying potential defects as `Confirmed Defect`, `Suspected Defect`, or `Undocumented Requirement` with supporting evidence per `intelligent_testing` and recommending standalone, AI-free regression test promotion where appropriate. A finding never becomes a requirement, case, or script without approval. Leave security investigation to Security Review.
 
 ## Live Observation
 
