@@ -375,6 +375,67 @@ test('story scope checks the change against Jira without writing to it', () => {
   }
 });
 
+test('PR conflict handling is fail-closed, approval-bounded, and queue-safe', () => {
+  const root = path.join(__dirname, '..');
+  const feedback = fs.readFileSync(path.join(root, 'orchestration', 'pr-feedback.md'), 'utf8');
+  const queue = fs.readFileSync(path.join(root, 'orchestration', 'pr-queue.md'), 'utf8');
+  const forges = fs.readFileSync(path.join(root, 'FORGES.md'), 'utf8');
+  const github = fs.readFileSync(path.join(root, 'adapters', 'forges', 'github.md'), 'utf8');
+  const docs = fs.readFileSync(path.join(root, 'docs', 'pull-request-engineering.md'), 'utf8');
+
+  assert.match(feedback, /state: clean\|conflicted\|unknown/, 'mergeability states are normalized');
+  for (const text of [feedback, forges, github, docs]) {
+    assert.match(text, /availability/, 'availability is separate from state');
+  }
+  for (const expected of [
+    'DyanGalih/architecture-guard',
+    'exactly one configured remote named `origin`',
+    'git check-ref-format --branch',
+    'reject tags, remote-tracking refs, revision expressions',
+    'control characters, `..`, `@{`, and `.lock` components',
+    'exact immutable head/base SHAs',
+    'Immediately before consuming fix approval, and again before merge eligibility',
+    'clean-checkout evidence',
+    'fix approval',
+    'Do not assume fix approval grants commit or push approval.',
+    'without reset, rebase, force-push',
+    'without fetch, resolve, commit, push, or merge',
+    'Stop on ambiguity, unresolved conflict markers',
+    'missing separate commit/push approval',
+    'Security Review',
+  ]) assert.match(feedback, new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), expected);
+  for (const expected of [
+    'read-only local fallback',
+    '`unknown` or unavailable is never clean and blocks the merge gate',
+    'explicit unavailability',
+    'create a feedback item with source **conflict state**',
+    'direct mode, carry that item through Step 3 triage',
+    'never adds an automatic merge',
+    'conflicted or unknown mergeability state is open work',
+  ]) {
+    assert.match(`${feedback}\n${queue}\n${docs}`, new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), expected);
+  }
+  assert.match(docs, /ConflictState --> GateL_Triage/);
+  assert.match(docs, /ConflictState --> GreenCheck/);
+  assert.match(github, /mergeable: MERGEABLE/);
+  assert.match(github, /CONFLICTING/);
+  assert.match(github, /UNKNOWN/);
+  for (const adapter of ['gitlab', 'bitbucket', 'azure-devops', 'generic']) {
+    const text = fs.readFileSync(path.join(root, 'adapters', 'forges', `${adapter}.md`), 'utf8');
+    assert.match(text, /state: unknown, availability: unavailable/, `${adapter} fail-closed fallback`);
+  }
+  for (const [failure, guard] of [
+    ['malformed or unallowlisted refs', /Accept only `refs\/heads\/<branch>` refs.*reject tags, remote-tracking refs, revision expressions/s],
+    ['ref control characters and revision syntax', /control characters, `\.\.`, `@\{`, and `\.lock` components/],
+    ['unexpected repository or extra remotes', /require repository `DyanGalih\/architecture-guard`, exactly one configured remote named `origin`/],
+    ['changed head or base SHAs', /Any mismatch stops without fetch, resolve, commit, push, or merge/],
+    ['dirty checkout', /clean-checkout evidence.*revalidate.*clean checkout/s],
+    ['missing commit or push approval', /missing separate commit\/push approval/],
+    ['queue-to-direct merge bypass', /A merge is a direct-run decision, never a queue action/],
+  ] as const) assert.match(`${feedback}\n${queue}`, guard, `stops ${failure}`);
+  assert.match(queue, /never offer or perform an automatic merge/);
+});
+
 test('standalone orchestration resolves engine resources without SpecKit extension paths', () => {
   const root = path.join(__dirname, '..');
   const orchestrationDir = path.join(root, 'orchestration');

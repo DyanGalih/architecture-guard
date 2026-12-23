@@ -32,6 +32,8 @@ Resolve and apply the `capability_composition` template with `architecture-guard
 
 Each entry is handled by `ag-review-pr` or `ag-pr-feedback` exactly as if the user had run it, under that skill's **Queue Mode**. This command adds only intake, action selection, gates, and run state. Do not reproduce a delegated skill's internal prompt or relax its rules. When a selected action's skill is not installed, park its entries with the reason and name the skill to install.
 
+For an own-PR feedback entry, a conflicted or unknown mergeability state is open work, not “nothing open”: return the conflict triage and approved-resolution preview through Gate D, preserve the caller-owned fix/commit/push gates, and never offer or perform an automatic merge.
+
 ## Repository Context
 
 Resolve and apply the `repository_context` template with `architecture-guard resolve template repository_context`. When `.architecture-guard/config.yml` lists `repositories`, every git, worktree, test, commit, push, and code-host step for an entry runs in the repository that owns its pull request, and rules, constitutions, and configuration still come from the workspace. Without `repositories`, the workspace is the only repository and nothing changes.
@@ -149,7 +151,7 @@ This step is read-only for the code host. It changes no checkout except the entr
 2. **Prepare**, under Queue Mode and as Execution Mode allows:
    - **`review`**: run `ag-review-pr` through its Step 5 in the worktree from item 1. Return the exact draft. Keep the review worktree until the entry finishes.
    - **`feedback`**: run `ag-pr-feedback` through its Step 3 and write its fix preview, without editing anything. Return the triage and preview.
-3. **Record, one entry at a time**: save each returned draft, or triage and preview, to the entry's file and set the entry to `awaiting-decision`. When a `feedback` entry has nothing open, set it to `done` with the reason `no open feedback` and report each reviewer's verdict.
+3. **Record, one entry at a time**: save each returned draft, or triage and preview, to the entry's file and set the entry to `awaiting-decision`. When a `feedback` entry has nothing open and explicitly reports mergeability `state: clean` with `availability: available`, set it to `done` with the reason `no open feedback` and report each reviewer's verdict. A conflicted, `unknown`, or unavailable state remains `awaiting-decision` with its conflict triage and Gate D preview; it is never classified as `no open feedback`.
 
 A failure parks that entry, records why, and the run moves on. Never let one entry stop the run.
 
