@@ -132,7 +132,8 @@ queue
 program
   .command('validate-setup [target]')
   .description('Check the selected adapter, resolvable resources, constitutions, and governance config (exits non-zero on errors)')
-  .action(runValidateSetup);
+  .option('--test-targets <entries>', 'Validate candidate name=URL entries without writing configuration')
+  .action((target, options) => runValidateSetup(target, options));
 
 program
   .command('sync-team-roles [target]')

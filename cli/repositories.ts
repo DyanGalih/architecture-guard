@@ -316,10 +316,14 @@ export function validateTestTarget(name: unknown, url: unknown): string | null {
   if (parsed.username || parsed.password || /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*@/i.test(candidate)) {
     return `test_targets.${name} must not embed credentials; supply credentials through environment variables at run time`;
   }
+  const credentialKey = /(?:^|[-_.])(?:token|secret|password|credential|auth(?:entication|orization)?|api[-_]?key)(?:$|[-_.])/i;
   for (const key of parsed.searchParams.keys()) {
-    if (/(?:token|secret|password|credential|api[-_]?key|authorization)/i.test(key)) {
+    if (credentialKey.test(key)) {
       return `test_targets.${name} must not include credentials or tokens in URL query parameters`;
     }
+  }
+  if (parsed.hash && /(?:token|secret|password|credential|auth(?:entication|orization)?|api[-_]?key)/i.test(parsed.hash)) {
+    return `test_targets.${name} must not include credentials or tokens in URL fragments`;
   }
   const hostProduction = productionLabel(parsed.hostname);
   if (hostProduction) return `test_targets.${name} is rejected: host labels production ("${hostProduction}")`;
@@ -345,7 +349,7 @@ export function configuredTestTargets(workspace: string): { targets: TestTarget[
 export function parseTestTargetsInput(input: string): { targets: Record<string, string>; errors: string[] } {
   const targets: Record<string, string> = {};
   const errors: string[] = [];
-  const entries = input.split(',').map(part => part.trim()).filter(Boolean);
+  const entries = input.split(/,(?=\s*[a-z0-9][a-z0-9._-]*\s*=\s*https?:\/\/)/i).map(part => part.trim()).filter(Boolean);
   for (const entry of entries) {
     const separator = entry.indexOf('=');
     if (separator <= 0) {

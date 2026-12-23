@@ -55,7 +55,7 @@ Before any configuration write or test execution, preview the exact targets, con
 ### 3. Configure Missing Test Targets
 
 1. Read `test_targets` from `.architecture-guard/config.yml`. Safe targets are reported by name and URL; validation failures name the invalid target without echoing credentials.
-2. When `test_targets` is empty or absent and the session is interactive, prompt for named targets using the `name=URL` entry pattern, validate them with the same owner rules (reject non-HTTP(S), malformed URLs, embedded credentials, common credential/token query parameters, production-labeled names or hosts, and control characters), show the proposed `test_targets` map, and require explicit human approval before writing `.architecture-guard/config.yml`. Store nothing without that approval.
+2. When `test_targets` is empty or absent and the session is interactive, prompt for named targets using the `name=URL` entry pattern, pass the candidate entries as a separate argument to `architecture-guard validate-setup <workspace> --test-targets <entries>` (never shell-interpolate them), show the proposed `test_targets` map, and require explicit human approval before writing `.architecture-guard/config.yml`; require that owner validation reports no candidate errors before showing the map. Reject non-HTTP(S), malformed URLs, embedded credentials, common credential/token query parameters or fragments, production-labeled names or hosts, and control characters. Store nothing without that approval.
 3. When the session is non-interactive or `--yes` was supplied, do not prompt and leave `test_targets` empty; never auto-write targets.
 4. Never store credentials or tokens in configuration, the catalog, artifacts, or prompts. Credentials and tokens are supplied at run time through environment variables.
 5. Report any configuration write the user declined as not written; continue only with already configured targets or stop when no safe target is available.
@@ -70,8 +70,8 @@ Before any configuration write or test execution, preview the exact targets, con
 ### 5. Delegate Re-run to Existing Capabilities
 
 1. Delegate selected scripted Playwright tests to existing Playwright commands and the installed `ag-e2e-testing` preservation rules; reuse existing suite configuration and evidence rules. Do not create a second Playwright runner or recorder.
-2. Delegate selected AI-interactive, human-assisted, human-executed, and manual execution and evidence collection to the installed `ag-governed-test` capability (applying the shared `functional_tester` contract for methods, step evidence, performers, and honest `Unmet` reporting). Pass only the selected case IDs and approved scope; preserve other case records.
-3. Delegate manual checklist rendition for selected cases to the installed `ag-test-guide` capability using the same case IDs and source criteria. Do not create a disjoint checklist or duplicate case text.
+2. Delegate selected AI-interactive, human-assisted, human-executed, and manual execution and evidence collection to the installed `ag-governed-test` capability (applying the shared `functional_tester` contract for methods, step evidence, performers, and honest `Unmet` reporting). Pass the selected case IDs, case artifact, source-criteria/specification, test-plan, test-tasks, baseline inventory when present, approved target/scope, and owning repository; use explicit application-scope mode and do not let the delegate establish a different change scope.
+3. Delegate manual checklist rendition for selected cases to the installed `ag-test-guide` capability using the same case IDs and source criteria, plus the case artifact, plan/tasks, evidence source, checklist destination, and owning repository. Do not create a disjoint checklist or duplicate case text.
 4. Re-run only the selected tests; do not execute the whole suite or a remote write unless the preview approved it.
 5. Add no new test runner, recorder, case schema, evidence schema, or runner abstraction. Reuse the existing case records, test files, and capability contracts directly.
 
@@ -91,8 +91,8 @@ Before any configuration write or test execution, preview the exact targets, con
 
 ### 8. Retest Continuity and Case Identity
 
-1. When re-running tests after a feature or bug fix, reuse existing case identifiers and update existing case artifacts in place with the new run evidence.
-2. Preserve existing manual steps, source traceability, case types, levels, environments, and tags; never regenerate case records from scratch or discard prior evidence when updating in place.
+1. When re-running tests after a feature or bug fix, reuse existing case identifiers and preserve the reusable case definitions; record new run evidence in the report, test tasks, and test guide, not in the reusable case record.
+2. Preserve existing manual steps, source traceability, case types, levels, environments, and tags; never regenerate case records from scratch or put execution results into the case record.
 3. Report which existing case IDs were reused and where updated evidence was recorded.
 
 ### 9. CI Separation

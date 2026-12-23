@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 import { missingAdapterKeys } from './install';
 import { listCategoryResources, resolveResource } from './resolve';
 import { detectForge, missingForgeKeys } from './forge';
-import { REPOSITORY_NAME, configuredCritiqueLevel, configuredE2eEvidence, configuredE2eLocation, configuredRepositories, configuredTestTargets, detectNestedRepositories, insideWorkspace, isGitRepository, rawRepositoryEntries, resolvesInsideOwningRepository } from './repositories';
+import { REPOSITORY_NAME, configuredCritiqueLevel, configuredE2eEvidence, configuredE2eLocation, configuredRepositories, configuredTestTargets, detectNestedRepositories, insideWorkspace, isGitRepository, parseTestTargetsInput, rawRepositoryEntries, resolvesInsideOwningRepository } from './repositories';
 import { spawnSync } from 'node:child_process';
 import { ignoredByOwningRepository } from './hygiene';
 
@@ -35,7 +35,7 @@ function readability(projectRoot: string, file: string): 'readable' | 'outside' 
   return ignoredByOwningRepository(projectRoot, relative) ? 'ignored' : 'readable';
 }
 
-export function validateSetup(projectRoot: string, sessionRoot: string = process.cwd()): Check[] {
+export function validateSetup(projectRoot: string, sessionRoot: string = process.cwd(), candidateTargets?: string): Check[] {
   const checks: Check[] = [];
   const add = (level: Level, message: string) => checks.push({ level, message });
   const runtimeDir = path.join(projectRoot, '.architecture-guard');
@@ -228,18 +228,26 @@ export function validateSetup(projectRoot: string, sessionRoot: string = process
   if (e2eEvidence && 'error' in e2eEvidence) {
     if (!e2e || !('error' in e2e) || e2e.error !== e2eEvidence.error) add('fail', e2eEvidence.error);
   } else if (e2eEvidence) add('info', `E2E evidence: ${e2eEvidence.path} (repository: ${e2eEvidence.repository})`);
-  const testTargets = configuredTestTargets(projectRoot);
+  const testTargets = candidateTargets === undefined
+    ? configuredTestTargets(projectRoot)
+    : (() => {
+      const parsed = parseTestTargetsInput(candidateTargets);
+      return {
+        targets: Object.entries(parsed.targets).map(([name, url]) => ({ name, url })),
+        errors: parsed.errors,
+      };
+    })();
   for (const error of testTargets.errors) add('fail', error);
   for (const target of testTargets.targets) add('info', `Test target: ${target.name} (${target.url})`);
   add('info', 'Flash-Mem and Security Review are host capabilities; skills detect callability at run time.');
   return checks;
 }
 
-export function runValidateSetup(target?: string) {
+export function runValidateSetup(target?: string, options: { testTargets?: string } = {}) {
   const root = path.resolve(target || '.');
   const icons: Record<Level, string> = { pass: '✓', warn: '!', fail: '✗', info: 'ℹ' };
   console.log(`Architecture Guard setup: ${root}`);
-  const checks = validateSetup(root);
+  const checks = validateSetup(root, process.cwd(), options.testTargets);
   for (const check of checks) console.log(`  ${icons[check.level]} ${check.message}`);
   const errors = checks.filter(check => check.level === 'fail').length;
   const warnings = checks.filter(check => check.level === 'warn').length;

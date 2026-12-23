@@ -7589,6 +7589,8 @@ test('test-catalog failure paths', () => {
       ['  local: "https://user:supersecret@example.test"\n', /test_targets\.local must not embed credentials/],
       ['  local: "https://@example.test"\n', /test_targets\.local must not embed credentials/],
       ['  local: "https://example.test/?token=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
+      ['  local: "https://example.test/?auth=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
+      ['  local: "https://example.test/#access_token=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
       ['  local: "http://localhost:3000\\nforged"\n', /test_targets\.local must be a valid HTTP\(S\) URL without control characters/],
       ['  prod: http://example.test\n', /test_targets\.prod is rejected: target name "prod" labels production/],
       ['  production: http://example.test\n', /test_targets\.production is rejected: target name "production" labels production/],
@@ -7621,6 +7623,17 @@ test('test-catalog failure paths', () => {
       targets: { local: 'http://localhost:3000', dev: 'https://dev.example.test' },
       errors: [],
     });
+    assert.deepEqual(owner.parseTestTargetsInput('local=https://dev.example.test/a,b=2,c=3, dev=https://qa.example.test'), {
+      targets: { local: 'https://dev.example.test/a,b=2,c=3', dev: 'https://qa.example.test' },
+      errors: [],
+    });
+    fs.writeFileSync(configPath, base);
+    const candidateChecks = validateSetup(cwd, process.cwd(), 'preview=https://preview.example.test');
+    assert.ok(candidateChecks.some((check: { level: string; message: string }) => check.level === 'info' && check.message === 'Test target: preview (https://preview.example.test)'));
+    assert.ok(!candidateChecks.some((check: { level: string; message: string }) => check.level === 'fail' && /test_targets/.test(check.message)));
+    assert.deepEqual(owner.configuredTestTargets(cwd), { targets: [], errors: [] }, 'candidate validation must not write configuration');
+    const invalidCandidateChecks = validateSetup(cwd, process.cwd(), 'preview=https://production.example.test');
+    assert.ok(invalidCandidateChecks.some((check: { level: string; message: string }) => check.level === 'fail' && /host labels production/.test(check.message)));
     assert.match(owner.parseTestTargetsInput('local').errors.join('\n'), /Each test target entry must use name=URL/);
     const duplicate = owner.parseTestTargetsInput('local=http://localhost:3000, local=http://localhost:4000');
     assert.equal(duplicate.targets.local, 'http://localhost:3000');
@@ -7669,8 +7682,8 @@ test('test-catalog orchestration contract', () => {
     'CI manual and AI excluded': /Keep manual\/QA, AI-interactive, human-assisted, and human-executed tests outside blocking deployment CI by default/,
     'CI policy change approval': /Include them only after an explicit human-approved policy change; never silently mutate CI configuration or add them to blocking deployment CI/,
     'listing does not change CI': /Do not claim that a test-catalog listing changes CI policy/,
-    'retest reuses IDs': /When re-running tests after a feature or bug fix, reuse existing case identifiers and update existing case artifacts in place with the new run evidence/,
-    'retest preserves records': /Preserve existing manual steps, source traceability, case types, levels, environments, and tags; never regenerate case records from scratch or discard prior evidence when updating in place/,
+    'retest reuses IDs': /When re-running tests after a feature or bug fix, reuse existing case identifiers and preserve the reusable case definitions; record new run evidence in the report, test tasks, and test guide, not in the reusable case record/,
+    'retest preserves records': /Preserve existing manual steps, source traceability, case types, levels, environments, and tags; never regenerate case records from scratch or put execution results into the case record/,
     'retest reports IDs': /Report which existing case IDs were reused and where updated evidence was recorded/,
   });
 
@@ -7683,7 +7696,7 @@ test('test-catalog orchestration contract', () => {
     'delegates manual guide': /Delegate manual checklist rendition for selected cases to the installed `ag-test-guide` capability/,
     'no new execution machinery': /Add no new test runner, recorder, case schema, evidence schema, or runner abstraction/,
     'CI separation': /Keep manual\/QA, AI-interactive, human-assisted, and human-executed tests outside blocking deployment CI by default/,
-    'retest continuity': /Preserve existing manual steps, source traceability, case types, levels, environments, and tags; never regenerate case records from scratch or discard prior evidence when updating in place/,
+    'retest continuity': /Preserve existing manual steps, source traceability, case types, levels, environments, and tags; never regenerate case records from scratch or put execution results into the case record/,
   });
 
   const commands = require('./cli/install').COMMANDS;
