@@ -1,3 +1,18 @@
+## 3.22.0
+
+- **Intelligent Testing Contract** (`intelligent_testing`): Added progressively
+  loaded contract for pre-execution capability detection (Playwright CLI first,
+  Playwright MCP fallback, non-browser graceful degradation), dynamic seeded
+  test data policy, bounded adaptive exploration with evidence-backed defect
+  triage (`Confirmed Defect`, `Suspected Defect`, `Undocumented Requirement`),
+  deterministic verification guardrails, exploratory-to-regression promotion,
+  and strict CI exclusion (`profile=ci` refuses AI-interactive exploration,
+  Playwright MCP sessions, live observation, and demo recordings).
+- **Modern Playwright, SPA & Step Recovery**: Enforced user-facing locators,
+  SPA click-through navigation, per-run unique/seeded test data, bounded 1–2
+  step recovery, and `## Discovered Bugs` tracking with optional ticket
+  suggestions.
+
 ## Unreleased
 
 - **Test catalog** (`ag-test-catalog`): Lists Architecture Guard-managed
