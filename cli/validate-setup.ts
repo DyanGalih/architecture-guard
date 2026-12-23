@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 import { missingAdapterKeys } from './install';
 import { listCategoryResources, resolveResource } from './resolve';
 import { detectForge, missingForgeKeys } from './forge';
-import { REPOSITORY_NAME, configuredCritiqueLevel, configuredE2eEvidence, configuredE2eLocation, configuredRepositories, detectNestedRepositories, insideWorkspace, isGitRepository, rawRepositoryEntries, resolvesInsideOwningRepository } from './repositories';
+import { REPOSITORY_NAME, configuredCritiqueLevel, configuredE2eEvidence, configuredE2eLocation, configuredRepositories, configuredTestTargets, detectNestedRepositories, insideWorkspace, isGitRepository, rawRepositoryEntries, resolvesInsideOwningRepository } from './repositories';
 import { spawnSync } from 'node:child_process';
 import { ignoredByOwningRepository } from './hygiene';
 
@@ -228,6 +228,9 @@ export function validateSetup(projectRoot: string, sessionRoot: string = process
   if (e2eEvidence && 'error' in e2eEvidence) {
     if (!e2e || !('error' in e2e) || e2e.error !== e2eEvidence.error) add('fail', e2eEvidence.error);
   } else if (e2eEvidence) add('info', `E2E evidence: ${e2eEvidence.path} (repository: ${e2eEvidence.repository})`);
+  const testTargets = configuredTestTargets(projectRoot);
+  for (const error of testTargets.errors) add('fail', error);
+  for (const target of testTargets.targets) add('info', `Test target: ${target.name} (${target.url})`);
   add('info', 'Flash-Mem and Security Review are host capabilities; skills detect callability at run time.');
   return checks;
 }

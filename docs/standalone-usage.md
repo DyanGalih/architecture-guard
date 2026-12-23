@@ -83,6 +83,7 @@ Pick from 28 governance commands:
 | `e2e-testing` | Decide whether a feature needs end-to-end tests, then write them with Playwright (UI or API-only), or skip when the spec is not end-to-end |
 | `governed-test` | Run the test lane: derive and confirm positive/negative scenarios and case types, write and approve `test-plan` and `test-tasks`, create Playwright tests and a narrated demo scene with detailed descriptions and drawn cursor mouse/click, run/verify against a safe target, review tests read-only, and record locally through the demo helper only on explicit opt-in (directly for testing-only tasks with criteria or a draft when code is already implemented) |
 | `test-guide` | Write a manual test checklist with an evidence table for the criteria automated tests can't cover |
+| `test-catalog` | List Architecture Guard-managed functional/E2E tests with method labels, configure validated named non-production `test_targets` (credentials stay in environment variables at run time and are never stored), and re-run selected tests through existing governed test capabilities; deterministic E2E stays in blocking deployment CI while manual/QA and AI-interactive stay out by default |
 | `audit` | Audit a whole codebase against its rules, read-only, and propose an evidence-ready backlog |
 | `apply` | Apply approved refactors into plans/tasks |
 | `workflow` | End-to-end review across all workflow phases |

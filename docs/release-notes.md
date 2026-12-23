@@ -1,5 +1,18 @@
 ## Unreleased
 
+- **Test catalog** (`ag-test-catalog`): Lists Architecture Guard-managed
+  functional/E2E tests from case artifacts and configured `e2e.path` with
+  `scripted`, `AI-interactive`, `human-assisted`, or `human-executed` method
+  labels, excluding unmanaged unit/integration tests. Named non-production test
+  targets live in `.architecture-guard/config.yml` under `test_targets` and are
+  validated by the config owner and reported by `validate-setup`; interactive
+  `init` and the catalog prompt for missing targets only with explicit approval,
+  while `--yes` never prompts and stores no targets. Credentials stay in
+  environment variables and are never stored. Selected reruns delegate to
+  existing Playwright commands, `ag-governed-test`, and `ag-test-guide`, with
+  approval, production-refusal, readiness/revision, honest-fallback, and
+  case-ID reuse rules preserved; deterministic E2E stays in blocking deployment
+  CI while manual/QA and AI-interactive stay out by default.
 - **Senior functional tester contract** (`functional_tester`): Adds one shared
   template that `ag-functional-audit` and `ag-governed-test` apply. A customer
   can request testing of any scope in ordinary language, from one reported
