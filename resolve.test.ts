@@ -58,6 +58,8 @@ test('resolves bundled template functional_tester', () => {
     assert.strictEqual(result.source, 'bundled');
     assert.strictEqual(result.category, 'templates');
     assert(result.content.includes('# Functional Tester Contract'));
+    assert(result.content.includes('Bounded Step Recovery (Anti-Loop)'));
+    assert(result.content.includes('Discovered Bugs List & Ticket Suggestion'));
     assert(fs.existsSync(result.path));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
