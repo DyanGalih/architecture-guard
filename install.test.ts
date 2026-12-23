@@ -6268,6 +6268,8 @@ test('governed-test derives positive and named negative scenarios, confirms case
   assert.match(prompt, /Do not skip testing-only work merely because the request changes no application code/);
   assert.match(prompt, /Reuse the existing `ag-e2e-testing` capability and the demo evidence helper contract\. Never introduce a second recorder/);
   assert.match(prompt, /architecture-guard resolve template e2e_demo_helper/);
+  assert.match(prompt, /bounded 1–2 step recovery/);
+  assert.match(prompt, /## Discovered Bugs/);
   assert.match(prompt, /previous-version video \(before\)[\s\S]*?fixed- or implemented-version video \(after\)/);
   assert.match(prompt, /record one implemented-version walkthrough video/);
   assert.match(prompt, /description\/caption narrative and a drawn cursor pointer/);
