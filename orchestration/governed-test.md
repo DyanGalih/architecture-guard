@@ -102,7 +102,8 @@ Use the host command's native argument text as an optional change name, artifact
 - **Testing-only mode**: when discovery classifies the task as `testing-only`, or the user states the code is already implemented and wants tests or recordings only, do not create a product specification, plan, tasks, or application code changes. Use the Discovery Summary Draft's acceptance criteria, `## Test Scenarios`, and detailed step descriptions directly as the test-case input, and, after completing Step 1's read-only input loading — including `architecture-guard validate-setup` and its E2E location/evidence result — run the full test lane: confirm scenarios, write and approve the test plan and test tasks, create or update the positive and negative Playwright tests and the narrated Playwright demo scene, run and verify, optionally record on explicit local demo opt-in, and complete the internal test review. This is the direct test-only path when the implementation already exists.
 - **Profiles**: select `ci` when any host CI signal is present (the union of `CI`, `CONTINUOUS_INTEGRATION`, `BUILD_NUMBER`, `GITHUB_ACTIONS`, `GITLAB_CI`, `JENKINS_URL`, and host equivalents), otherwise `local`. An explicit `profile=ci` or `profile=local` override is allowed unless it conflicts with project policy. An absent or ambiguous profile must not enable local evidence; keep recordings off until an explicit profile decision is supplied.
 - **Local demo evidence is explicit opt-in**: demo is one value of the existing local `evidence` setting and is never inferred from a local run. Never enable recordings solely because the run is local.
-- **CI stays recording-free**: demo evidence is refused under `ci` by two independent guards — the generated demo configuration refuses to run when a CI signal is present, and the demo helper aborts when a CI signal and a demo request are both present. Never invert either guard or add an environment flag that replaces them.
+- **CI stays recording-free and AI-free**: demo evidence, AI-interactive exploration, Playwright MCP sessions, and live observation are refused under `ci` (any CI signal or `profile=ci`). The generated demo configuration refuses to run when a CI signal is present, and the demo helper aborts when a CI signal and a demo request are both present. CI runs only deterministic, AI-free, MCP-free automated tests. Never invert either guard or add an environment flag that replaces them.
+- **Intelligent testing contract**: Before execution, resolve `architecture-guard resolve template intelligent_testing` for capability detection (Playwright CLI, Playwright MCP, non-browser graceful degradation), dynamic seeded test data policy, bounded adaptive exploration with evidence-backed defect triage, deterministic verification guardrails, and exploratory-to-regression promotion.
 
 ## Step 1 — Load Inputs
 
@@ -296,6 +297,8 @@ Return a `Governed Test Summary`:
 ## Test Environment and Revision
 - **Local Target**: [approved local target and its served revision, or Not used]
 - **Remote Target**: [approved own test/staging base URL, readiness check, and served revision, or Not used]
+- **Capability Used**: [Playwright CLI / Playwright MCP / API / lower-level / Unmet (BLOCKED or PARTIAL reason)]
+- **Data & Seeds**: [run-scoped data markers and reproducibility seeds/inputs on failure, or None]
 - **Write Approval**: [per-run approval for remote writes, disposable data marker, and cleanup, or Not required / refused reason]
 
 ## Scenarios
@@ -322,6 +325,7 @@ Return a `Governed Test Summary`:
 - **Coverage Gaps**: [unsafe gap findings or uncovered criteria, or None]
 - **Test Review**: [Clean / Findings fixed / Report-only findings, with details]
 - **Product Defects**: [reported defects for separate approval or backlog handling, or None]
+- **Defect Triage & Discovered Scenarios**: [Confirmed Defect / Suspected Defect / Undocumented Requirement with evidence, console/network errors, and promoted regression test references, or None]
 - **Verdict**: [Passed / Passed with risks / Unmet]
 
 ## Discovered Bugs

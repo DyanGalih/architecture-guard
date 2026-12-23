@@ -7892,3 +7892,31 @@ test('test-catalog orchestration contract', () => {
     assert.match(text, /manual\/QA[\s\S]*AI-interactive/i, `${doc} must state non-automated methods stay out by default`);
   }
 });
+
+test('intelligent testing upgrade enforces CI exclusion, capability detection, dynamic data, and triage', () => {
+  const intelligentTemplate = fs.readFileSync(path.join(repoRoot, 'templates', 'intelligent_testing.md'), 'utf8');
+  assertRules('intelligent_testing', intelligentTemplate, {
+    'capability detection': /Pre-Execution Capability Detection and Graceful Degradation/,
+    'non-browser graceful': /Projects without browser interfaces MUST NOT be required to install Playwright/,
+    'playwright cli first': /Prefer \*\*Playwright CLI\*\*/,
+    'playwright mcp fallback': /Use \*\*Playwright MCP\*\*/,
+    'strict ci exclusion': /AI-interactive browser exploration, Playwright MCP sessions, live observation, and demo recordings MUST NOT execute in CI/,
+    'dynamic seeded data': /Dynamic, context-aware, seeded test data generation is the default/,
+    'defect triage': /Confirmed Defect[\s\S]*Suspected Defect[\s\S]*Undocumented Requirement/,
+    'regression promotion': /Execute independently of AI agents and MCP connections/,
+  });
+
+  const governedTest = fs.readFileSync(path.join(repoRoot, 'orchestration', 'governed-test.md'), 'utf8');
+  assertRules('governed-test', governedTest, {
+    'resolves intelligent_testing': /architecture-guard resolve template intelligent_testing/,
+    'ci refuses ai and mcp': /AI-interactive exploration, Playwright MCP sessions, and live observation are refused under `ci`/,
+    'reports capability and seeds': /Capability Used[\s\S]*Data & Seeds/,
+    'reports defect triage': /Defect Triage & Discovered Scenarios/,
+  });
+
+  const e2eTesting = fs.readFileSync(path.join(repoRoot, 'orchestration', 'e2e-testing.md'), 'utf8');
+  assertRules('e2e-testing', e2eTesting, {
+    'ci ai-free': /without AI agents, Playwright MCP, live observation, or demo recordings/,
+    'resolves intelligent_testing': /architecture-guard resolve template intelligent_testing/,
+  });
+});

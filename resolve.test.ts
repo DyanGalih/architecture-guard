@@ -70,6 +70,24 @@ test('resolves bundled template functional_tester', () => {
   }
 });
 
+test('resolves bundled template intelligent_testing', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-intelligent-testing-'));
+  try {
+    const result = resolveResource('template', 'intelligent_testing', { target: root });
+    assert.strictEqual(result.source, 'bundled');
+    assert.strictEqual(result.category, 'templates');
+    assert(result.content.includes('# Intelligent Testing Contract'));
+    assert(result.content.includes('Pre-Execution Capability Detection and Graceful Degradation'));
+    assert(result.content.includes('Strict CI Exclusion'));
+    assert(result.content.includes('Dynamic and Reproducible Test Data Policy'));
+    assert(result.content.includes('Adaptive Exploration and Defect Triage'));
+    assert(result.content.includes('Exploratory-to-Regression Promotion'));
+    assert(fs.existsSync(result.path));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('resolves bundled preset backend/laravel/django/etc', () => {
   const result = resolveResource('preset', 'laravel');
   assert.strictEqual(result.source, 'bundled');

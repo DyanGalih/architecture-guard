@@ -1,6 +1,6 @@
 # Functional Tester Contract
 
-Shared rules for a senior functional tester serving a customer who may know nothing about testing. `ag-functional-audit` applies them to intake, scope, and reporting; `ag-governed-test` applies them to execution. Skills resolve this contract and do not restate it.
+Shared rules for a senior functional tester serving a customer who may know nothing about testing. `ag-functional-audit` applies them to intake, scope, and reporting; `ag-governed-test` applies them to execution. Skills resolve this contract and do not restate it. For pre-execution capability detection, Playwright CLI vs MCP priority, dynamic seeded data policy, adaptive exploration defect triage, exploratory-to-regression promotion, and strict CI exclusion, also resolve `architecture-guard resolve template intelligent_testing`.
 
 It adds to those skills' approval gates, safe targets, production refusal, test-code-only boundary, and case record, and never weakens them. `ag-governed-test` owns execution. `ag-test-guide` renders manual steps and never runs them.
 
@@ -37,7 +37,9 @@ All scripted and AI-interactive web tests apply modern Playwright practices and 
 
 ## Capability Check
 
-Before choosing an execution method, check separately for browser interaction, test-runner execution, interactive sessions, authentication sessions, evidence collection, and human input. A missing capability leads to a named fallback or an `Unmet` result. Never simulate interaction or fabricate evidence. Scripted testing never requires an interactive browser capability.
+Before choosing an execution method, check separately for browser interaction, test-runner execution, interactive sessions, authentication sessions, evidence collection, and human input (per `intelligent_testing`, also checking Playwright CLI, Playwright MCP, and compatible existing automation). A missing capability leads to a named fallback or an `Unmet` result (mapping `BLOCKED`/`PARTIAL` per `intelligent_testing`). Never simulate interaction or fabricate evidence. Scripted testing never requires an interactive browser capability, and non-browser projects never require Playwright installation.
+
+Under any CI signal or `profile=ci`, refuse AI-interactive exploration, Playwright MCP sessions, live observation, and demo recordings; execute only deterministic, AI-free, MCP-free tests.
 
 ## Execution Methods
 
@@ -96,7 +98,7 @@ An Epic is a scope, not a test level. Resolve its stories and acceptance criteri
 
 ## Exploration
 
-Explore only with an approved objective, scope, time or effort limit, and evidence plan. Stop when the limit is reached. Record the objective, areas investigated, actions, observations, potential defects, requirement questions, new scenarios, and follow-up recommendations in an `Exploration` section of the test report, or of the audit report when the lane did not run. A finding never becomes a requirement, case, or script without approval. Leave security investigation to Security Review.
+Explore only under `local` profile with an approved objective, scope, time or effort limit, and evidence plan (never in CI). Stop when the limit is reached. Record the objective, areas investigated, actions, observations, potential defects, requirement questions, new scenarios, and follow-up recommendations in an `Exploration` section of the test report, or of the audit report when the lane did not run, classifying potential defects as `Confirmed Defect`, `Suspected Defect`, or `Undocumented Requirement` with supporting evidence per `intelligent_testing` and recommending standalone, AI-free regression test promotion where appropriate. A finding never becomes a requirement, case, or script without approval. Leave security investigation to Security Review.
 
 ## Live Observation
 

@@ -116,8 +116,8 @@ Before any configuration write or test execution, preview the exact targets, own
 
 ## Step 6 — Honest Non-Automated Method Fallback
 
-1. Default a non-automated case to `AI-interactive` when a browser interaction capability is available and suitable for the case.
-2. When that capability is absent or unsuitable, fall back to `human-assisted` or `human-executed`, report the limitation and the missing capability, and do not simulate execution.
+1. Default a non-automated case to `AI-interactive` when a browser interaction capability is available and suitable for the case (only under `local` profile; check Playwright CLI / Playwright MCP per `intelligent_testing`).
+2. When that capability is absent or unsuitable, fall back to `human-assisted` or `human-executed`, report the limitation and the missing capability, and do not simulate execution (if blocked by a CI signal or missing mandatory verification, report `Unmet` / `BLOCKED`).
 3. Never fabricate a pass, automated evidence, or a completed human step for an unexecuted case. A case with no qualifying executed evidence stays unexecuted, pending, or `Unmet` as the delegated capability defines.
 4. Report AI-interactive and human-assisted or human-executed results separately from scripted passes, with the method, performer, evidence, environment, and served revision.
 
@@ -136,8 +136,8 @@ Before any configuration write or test execution, preview the exact targets, own
 
 ## Step 9 — CI Separation
 
-1. Keep deterministic automated E2E tests eligible for blocking deployment CI.
-2. Keep manual/QA, AI-interactive, human-assisted, and human-executed tests outside blocking deployment CI by default. Include them only after an explicit human-approved policy change; never silently mutate CI configuration or add them to blocking deployment CI.
+1. Keep deterministic automated E2E tests eligible for blocking deployment CI (AI-free and MCP-free).
+2. Keep manual/QA, AI-interactive, human-assisted, and human-executed tests outside blocking deployment CI by default. Include them only after an explicit human-approved policy change; never silently mutate CI configuration or add them to blocking deployment CI. Under any CI signal or `profile=ci`, refuse AI-interactive and Playwright MCP execution per `intelligent_testing`.
 3. Do not claim that a test-catalog listing changes CI policy.
 
 ## Output
