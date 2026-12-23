@@ -11,7 +11,7 @@
   closed; no `NPM_TOKEN` is used.
 - **One-time npm setup**: In the npm package's Trusted Publishers settings,
   register GitHub Actions for repository `DyanGalih/architecture-guard` and
-  workflow file `.github/workflows/npm-publish.yml` before the first release.
+  workflow file `npm-publish.yml` before the first release.
   Do not create an npm token for this workflow. After publication, manually
   verify the npm package version matches the release tag, the provenance
   statement identifies this repository/workflow, and the published files are

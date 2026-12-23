@@ -131,6 +131,8 @@ test('npm release workflow is immutable, tokenless, and fail-closed', () => {
   ] as const) assertBefore(failure, guard, publishIndex);
   assert.match(releaseNotes, /Trusted Publishers settings/);
   assert.match(releaseNotes, /Do not create an npm token/);
+  assert.match(releaseNotes, /workflow file `npm-publish\.yml`/);
+  assert.doesNotMatch(releaseNotes, /workflow file `\.github\/workflows\/npm-publish\.yml`/);
   assert.match(releaseNotes, /manually\s+verify/i);
 });
 
