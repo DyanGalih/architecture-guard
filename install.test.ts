@@ -7588,6 +7588,7 @@ test('test-catalog failure paths', () => {
       ['  local: ftp://example.test\n', /test_targets\.local must use http or https/],
       ['  local: "https://user:supersecret@example.test"\n', /test_targets\.local must not embed credentials/],
       ['  local: "https://@example.test"\n', /test_targets\.local must not embed credentials/],
+      ['  local: "https://example.test/?token=supersecret"\n', /test_targets\.local must not include credentials or tokens/],
       ['  local: "http://localhost:3000\\nforged"\n', /test_targets\.local must be a valid HTTP\(S\) URL without control characters/],
       ['  prod: http://example.test\n', /test_targets\.prod is rejected: target name "prod" labels production/],
       ['  production: http://example.test\n', /test_targets\.production is rejected: target name "production" labels production/],
@@ -7595,7 +7596,7 @@ test('test-catalog failure paths', () => {
       ['  staging: https://prod.example.test\n', /test_targets\.staging is rejected: host labels production/],
       ['  staging: https://production.example.test\n', /test_targets\.staging is rejected: host labels production/],
       ['  staging: https://prd.example.test\n', /test_targets\.staging is rejected: host labels production/],
-      ['  "bad name": http://example.test\n', /test_targets\["bad name"\] is not a valid target name/],
+      ['  "bad name": http://example.test\n', /test_targets contains an invalid target name/],
     ];
     for (const [body, reason] of invalid) {
       withTargets(body);
@@ -7609,6 +7610,12 @@ test('test-catalog failure paths', () => {
       assert.match(failed, reason, body);
       assert.doesNotMatch(failed, /supersecret/, 'validate-setup never echoes credential material');
     }
+    const malformedSecretName = owner.parseTestTargetsInput('https://user:supersecret@example.test?x=1');
+    assert.match(malformedSecretName.errors.join('\n'), /invalid target name/);
+    assert.doesNotMatch(malformedSecretName.errors.join('\n'), /supersecret/, 'invalid names never echo credential material');
+    const malformedConfig = `${base}test_targets:\n  "https://user:supersecret@example.test?x": http://localhost:3000\n`;
+    fs.writeFileSync(configPath, malformedConfig);
+    assert.doesNotMatch(owner.configuredTestTargets(cwd).errors.join('\n'), /supersecret/, 'malformed config names never echo credential material');
 
     assert.deepEqual(owner.parseTestTargetsInput('local=http://localhost:3000, dev= https://dev.example.test '), {
       targets: { local: 'http://localhost:3000', dev: 'https://dev.example.test' },

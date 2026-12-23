@@ -60,7 +60,7 @@ Override the persisted adapter for one installed command with its `--adapter` in
 
 ## 4. Choose Your Commands
 
-Pick from 28 governance commands:
+Pick from 29 governance commands:
 
 | Command | When |
 | :--- | :--- |

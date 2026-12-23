@@ -295,8 +295,7 @@ export function validateTestTarget(name: unknown, url: unknown): string | null {
   if (typeof name !== 'string') return `test_targets contains an invalid target name; ${nameRule}`;
   if (hasUnsafeControlCharacter(name)) return `test_targets contains an invalid target name with control characters; ${nameRule}`;
   if (!TEST_TARGET_NAME.test(name)) {
-    const label = name.length > 64 ? `${name.slice(0, 64)}...` : name;
-    return `test_targets[${JSON.stringify(label)}] is not a valid target name; ${nameRule}`;
+    return `test_targets contains an invalid target name; ${nameRule}`;
   }
   const namedProduction = productionLabel(name);
   if (namedProduction) return `test_targets.${name} is rejected: target name "${namedProduction}" labels production`;
@@ -316,6 +315,11 @@ export function validateTestTarget(name: unknown, url: unknown): string | null {
   if (!parsed.hostname) return `test_targets.${name} must name a host`;
   if (parsed.username || parsed.password || /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*@/i.test(candidate)) {
     return `test_targets.${name} must not embed credentials; supply credentials through environment variables at run time`;
+  }
+  for (const key of parsed.searchParams.keys()) {
+    if (/(?:token|secret|password|credential|api[-_]?key|authorization)/i.test(key)) {
+      return `test_targets.${name} must not include credentials or tokens in URL query parameters`;
+    }
   }
   const hostProduction = productionLabel(parsed.hostname);
   if (hostProduction) return `test_targets.${name} is rejected: host labels production ("${hostProduction}")`;
