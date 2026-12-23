@@ -51,7 +51,7 @@ Dynamic, context-aware, seeded test data generation is the default across unit, 
 
 ## 5. Adaptive Exploration and Defect Triage
 
-Under `local` profile with an approved objective and effort limit, explore beyond predefined acceptance criteria while preserving original expected behavior across applicable dimensions: functional behavior, negative scenarios, input validation, boundary conditions, functional authorization/tenant rules (routing abuse/pentest cases to `security-review`), state transitions, data integrity, cross-feature dependencies, error handling, concurrency, responsive behavior, and accessibility.
+Under `local` profile with an approved objective and effort limit, explore beyond predefined acceptance criteria while preserving original expected behavior across applicable functional dimensions: functional behavior, negative scenarios, input validation, boundary conditions, state transitions, data integrity, cross-feature dependencies, error handling, concurrency, responsive behavior, and accessibility. Apply the `ag-governed-test` security exclusion without exception: never derive authorization-denial, access-control, tenant-isolation attack, abuse, exploit, fuzzing, or scanner cases (record them as `Out of scope — security testing (see security-review)`).
 
 Classify every unexpected observation using supporting evidence only (never auto-classify without evidence):
 

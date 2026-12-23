@@ -7904,6 +7904,7 @@ test('intelligent testing upgrade enforces CI exclusion, capability detection, d
     'strict ci exclusion': /AI-interactive browser exploration, Playwright MCP sessions, live observation, and demo recordings MUST NOT execute in CI/,
     'dynamic seeded data': /Dynamic, context-aware, seeded test data generation is the default/,
     'defect triage': /Confirmed Defect[\s\S]*Suspected Defect[\s\S]*Undocumented Requirement/,
+    'security exclusion preserved': /never derive authorization-denial, access-control, tenant-isolation attack, abuse, exploit, fuzzing, or scanner cases/,
     'regression promotion': /Execute independently of AI agents and MCP connections/,
   });
 
