@@ -6360,6 +6360,9 @@ test('senior functional test cases define the case record, dual-mode rendition, 
   assert.match(prompt, /validation rule, conflict, not-found, state or business-rule error, failure handling/);
   assert.match(prompt, /pair each negative case with a positive-neighbour case/);
   assert.match(prompt, /Requirement-named permission, role, and tenant-isolation behavior may be covered as functional negative cases using authorized test accounts/);
+  assert.match(prompt, /never derive authorization-denial attacks, access-control bypasses, abuse, exploit, fuzzing, or scanner cases/);
+  assert.match(prompt, /Requirement-named permission, role, and tenant-isolation behavior may be derived as functional negative cases using authorized test accounts/);
+  assert.match(prompt, /security attacks, abuse\/exploit, authorization-denial attacks, access-control bypasses, fuzzing, scanners, and WSTG\/CWE mapping are out of scope/);
   assert.match(prompt, /Out of scope — security testing \(see security-review\)/);
   assert.match(prompt, /update that file in place[\s\S]*?never regenerate it from scratch/);
   assert.match(prompt, /project's own remote test\/staging/);
@@ -7943,6 +7946,7 @@ test('testing strategy template and config owner validate and report strategy ch
       'option B': /Option B — Semi-Automated Functional Testing/,
       'option C': /Option C — Both/,
       'option D': /Option D — Not Applicable/,
+      'option D persistence': /selecting it records `browser: not-applicable` with `strategy: none`/,
       'never silent select': /Discovery MUST NOT silently select a strategy/,
       'conditional ci question': /Should automated E2E tests be integrated into the CI\/CD pipeline\?/,
       'semi automated excluded': /excluded from CI\/CD by default/,
@@ -8047,6 +8051,7 @@ test('discovery selects testing strategy explicitly, conditionally, reusably, an
     'option b': /B semi-automated Playwright MCP functional testing/,
     'option c': /C both/,
     'option d': /D not applicable/,
+    'option d validity': /When Option D applies, record `browser: not-applicable` with `strategy: none` and impose no browser testing/,
     'tradeoffs and recommendation': /purpose, advantages, limitations, maintenance implications, execution costs, and a recommendation/,
     'never silent select': /Never silently select a strategy on the user's behalf/,
     'conditional ci question': /When the user selects Option A or C, additionally ask: \*\*“Should automated E2E tests be integrated into the CI\/CD pipeline\?”\*\*/,
@@ -8088,7 +8093,12 @@ test('discovery selects testing strategy explicitly, conditionally, reusably, an
   assertPromptRules('governed-test.md', {
     'case first and mcp': /When Option B or C selects semi-automated testing, derive structured positive and negative test cases before execution and require Playwright MCP/,
     'missing mcp blocks': /missing MCP blocks required semi-automated verification while deterministic checks continue/,
+    'testing-only draft input': /When the draft contains `## Testing Strategy`, read and apply it for this run as the approved strategy without persisting it/,
   });
+  for (const file of ['governed-test.md', 'workflow.md']) {
+    const rendered = materialized(file, 'openspec');
+    assert.match(rendered, /On the testing-only route from discovery, when no persisted `testing` block exists, use the Discovery Summary Draft's `## Testing Strategy` as the approved decision for this run without persisting it/, `${file} must apply the draft testing strategy on the testing-only route`);
+  }
 
   const legacyDiscover = fs.readFileSync(path.join(repoRoot, 'commands', 'governed-discover.md'), 'utf8');
   assertRules('legacy governed-discover', legacyDiscover, {
@@ -8096,7 +8106,10 @@ test('discovery selects testing strategy explicitly, conditionally, reusably, an
     'options and ci': /options A automated E2E, B semi-automated Playwright MCP, C both, and D not applicable[\s\S]*Should automated E2E tests be integrated into the CI\/CD pipeline\?/,
     'never silent': /never silently select/,
     'draft section': /## Testing Strategy/,
+    'legacy template path': /\.architecture-guard\/templates\/testing_strategy\.md[\s\S]*?\.specify\/extensions\/architecture-guard\/templates\/testing_strategy\.md/,
+    'option d validity': /Option D records `browser: not-applicable` with `strategy: none` and imposes no browser testing/,
   });
+  assert.doesNotMatch(legacyDiscover, /architecture-guard resolve template testing_strategy/, 'legacy discovery must not require the standalone CLI');
   for (const [file, rule] of [
     ['governed-spec.md', /Step 4\.5[\s\S]*?Testing Strategy[\s\S]*?Write Approval Gate preview[\s\S]*?Persist the approved project-level testing block and feature override reference only after that approval/],
     ['governed-delivery-team.md', /approved testing-strategy configuration[\s\S]*?Testing Strategy[\s\S]*?Write Approval Gate preview and persist them only after approval/],
@@ -8104,4 +8117,8 @@ test('discovery selects testing strategy explicitly, conditionally, reusably, an
   ] as const) {
     assert.match(fs.readFileSync(path.join(repoRoot, 'commands', file), 'utf8'), rule, `legacy commands/${file} must carry the testing strategy parity rule`);
   }
+  const legacyWorkflow = fs.readFileSync(path.join(repoRoot, 'commands', 'workflow.md'), 'utf8');
+  assert.match(legacyWorkflow, /\.architecture-guard\/templates\/testing_strategy\.md[\s\S]*?\.specify\/extensions\/architecture-guard\/templates\/testing_strategy\.md/);
+  assert.doesNotMatch(legacyWorkflow, /architecture-guard resolve template testing_strategy/, 'legacy workflow must not require the standalone CLI');
+  assert.match(legacyWorkflow, /On the testing-only route from discovery, when no persisted `testing` block exists, use the Discovery Summary Draft's `## Testing Strategy` as the approved decision for this run without persisting it/);
 });

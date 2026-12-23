@@ -49,7 +49,7 @@ Resolve and apply the `repository_context` template with `architecture-guard res
 
 ## Testing Strategy Consumption
 
-Read the persisted project testing strategy from `.architecture-guard/config.yml` (`testing`) and any approved feature-level override in the active change artifacts, and resolve `testing_strategy` with `architecture-guard resolve template testing_strategy`. Follow the selected strategy, automated E2E CI/CD decision, semi-automated CI exclusion, required capabilities, and quality-gate/revision policy without independently reinterpreting or silently overriding the approved decision. If no `testing` block exists, preserve existing behavior and do not invent a strategy.
+Read the persisted project testing strategy from `.architecture-guard/config.yml` (`testing`) and any approved feature-level override in the active change artifacts, and resolve `testing_strategy` with `architecture-guard resolve template testing_strategy`. On the testing-only route from discovery, when no persisted `testing` block exists, use the Discovery Summary Draft's `## Testing Strategy` as the approved decision for this run without persisting it. Follow the selected strategy, automated E2E CI/CD decision, semi-automated CI exclusion, required capabilities, and quality-gate/revision policy without independently reinterpreting or silently overriding the approved decision. If no `testing` block exists, preserve existing behavior and do not invent a strategy.
 
 ## Execution Activation
 
