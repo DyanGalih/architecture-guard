@@ -8121,4 +8121,8 @@ test('discovery selects testing strategy explicitly, conditionally, reusably, an
   assert.match(legacyWorkflow, /\.architecture-guard\/templates\/testing_strategy\.md[\s\S]*?\.specify\/extensions\/architecture-guard\/templates\/testing_strategy\.md/);
   assert.doesNotMatch(legacyWorkflow, /architecture-guard resolve template testing_strategy/, 'legacy workflow must not require the standalone CLI');
   assert.match(legacyWorkflow, /On the testing-only route from discovery, when no persisted `testing` block exists, use the Discovery Summary Draft's `## Testing Strategy` as the approved decision for this run without persisting it/);
+  const functionalAudit = orchestrationPrompt('functional-audit.md');
+  assert.match(functionalAudit, /Never derive authorization-denial attacks, access-control bypasses, abuse, exploit, fuzzing, or scanner cases/);
+  assert.match(functionalAudit, /Requirement-named permission, role, and tenant-isolation behavior may be derived as functional negative cases using authorized test accounts/);
+  assert.doesNotMatch(functionalAudit, /Never derive authorization-denial, access-control, abuse, exploit, fuzzing, or scanner cases/);
 });
