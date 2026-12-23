@@ -55,7 +55,7 @@ Before any configuration write or test execution, preview the exact targets, con
 ### 3. Configure Missing Test Targets
 
 1. Read `test_targets` from `.architecture-guard/config.yml`. Safe targets are reported by name and URL; validation failures name the invalid target without echoing credentials.
-2. When `test_targets` is empty or absent and the session is interactive, prompt for named targets using the `name=URL` entry pattern, validate them with the same owner rules (reject non-HTTP(S), malformed URLs, embedded credentials, production-labeled names or hosts, and control characters), show the proposed `test_targets` map, and require explicit human approval before writing `.architecture-guard/config.yml`. Store nothing without that approval.
+2. When `test_targets` is empty or absent and the session is interactive, prompt for named targets using the `name=URL` entry pattern, validate them with the same owner rules (reject non-HTTP(S), malformed URLs, embedded credentials, common credential/token query parameters, production-labeled names or hosts, and control characters), show the proposed `test_targets` map, and require explicit human approval before writing `.architecture-guard/config.yml`. Store nothing without that approval.
 3. When the session is non-interactive or `--yes` was supplied, do not prompt and leave `test_targets` empty; never auto-write targets.
 4. Never store credentials or tokens in configuration, the catalog, artifacts, or prompts. Credentials and tokens are supplied at run time through environment variables.
 5. Report any configuration write the user declined as not written; continue only with already configured targets or stop when no safe target is available.
