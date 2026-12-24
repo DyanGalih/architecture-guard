@@ -40,6 +40,10 @@ Provide a single command that ensures:
 4. Non-blocking architecture concerns are recorded as risks and alternatives; only explicitly blocking or P0 rules should stop the discovery path.
 5. The final, agreed-upon idea is drafted into a clean format ready to be passed to `/speckit.architecture-guard.ag-governed-spec`.
 
+## Testing Strategy Discovery
+
+Read and apply `.architecture-guard/templates/testing_strategy.md` (or `.specify/extensions/architecture-guard/templates/testing_strategy.md` in a SpecKit extension install, or `templates/testing_strategy.md` in the source checkout) as the authoritative testing strategy contract; do not restate or weaken it. Determine whether the project or feature has a browser-accessible interface; do not impose browser testing on backend-only, library, or CLI scopes. Read any approved project-level `testing` configuration from `.architecture-guard/config.yml`; reuse it when sufficient, record an explicitly approved feature-level override instead of silently overriding it, request clarification when insufficient or conflicting, and preserve existing CI/CD behavior unless a change is approved. When browser testing is applicable and no approved strategy exists, ask **“Which browser testing strategy should be used for this project or feature?”** with options A automated E2E, B semi-automated Playwright MCP, C both, and D not applicable, including purpose, advantages, limitations, maintenance implications, execution costs, and a recommendation; never silently select. Ask **“Should automated E2E tests be integrated into the CI/CD pipeline?”** only for A or C; Option B never asks for MCP CI and records semi-automated testing excluded from CI/CD by default. Option D records `browser: not-applicable` with `strategy: none` and imposes no browser testing. Record browser applicability, selected strategy, enablement, E2E CI decision, semi-automated enablement/CI exclusion, scope, capabilities, environment, quality gates, exceptions, override, and decision source under `## Testing Strategy` in the Discovery Summary Draft. Discovery remains read-only; specification or team delivery persists approved decisions only at its Write Approval Gate. When Option B or C is selected, ensure the draft's scenarios carry detailed structured positive and negative test cases from user stories before execution and note Playwright MCP is required; follow the `testing_strategy` security-negative boundary.
+
 ## Orchestration Flow
 
 ### Step 1 — Detect Optional Integrations
@@ -111,6 +115,14 @@ When the discussion is concluded and aligned, the command MUST return:
 - **Existing Patterns Reviewed**: [Relevant codebase patterns, if reviewed]
 - **Assumptions**: [Assumptions that governed-spec should verify]
 
+## Testing Strategy
+- **Browser applicability**: [applicable / not-applicable]
+- **Selected strategy**: [automated-e2e / semi-automated / both / none]
+- **Automated E2E / E2E CI/CD**: [enabled or disabled; yes / no / not applicable]
+- **Semi-automated**: [enabled or disabled; CI/CD excluded by default]
+- **Scope, capabilities, environment, quality gates, exceptions**: [or None]
+- **Feature override and decision source**: [override reference or None; reused / asked / override]
+
 ## Rejected Options
 - [Options avoided because they conflict with architecture, add drift, or over-engineer the solution]
 
@@ -143,6 +155,7 @@ The Discovery Summary Draft MUST end with an explicit request for the user's app
 ## Guardrails
 
 - **Conversational**: The goal is discussion and alignment, not outputting massive markdown files immediately.
+- **Testing strategy explicit**: Determine browser applicability, read and reuse approved persisted strategy, ask strategy and conditional E2E CI/CD questions only when needed, support explicitly approved feature overrides, never silently select a strategy or modify CI/CD configuration, and record the decision in `## Testing Strategy`; discovery writes no strategy artifact.
 - **Non-Blocking Governance**: Treat the architecture constitution as authoritative context. Clearly warn on drift, recommend compliant alternatives, and only stop the path when a rule is explicitly blocking or P0.
 - **Ponytail Pragmatism**: Advocate for the simplest, lowest-effort solution that satisfies the user's goal without over-engineering.
 - **Strictly Read-Only**: Discovery is strictly read-only. Do not create branches, commits, or SDD change artifacts, or modify, delete, install, upgrade, or format source files, dependency manifests, lockfiles, tests, specs, plans, tasks, or configuration; do not run production, migration, deployment, restart, or ingestion commands; do not include production or deployment recommendations in the draft or `Recommended Next Step`. Only inspect files, memory, and governance and discuss options. Discovery MUST stop after the Discovery Summary Draft and request explicit approval of that draft and of the transition; without that recorded approval, do not create a branch, feature directory, or artifact or write code. Implementation requires that explicit transition to governed-spec, governed-plan, or governed-implement.

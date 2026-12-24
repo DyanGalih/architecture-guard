@@ -73,7 +73,7 @@ Accept an existing caller approval only for the identical action, phase, exact t
 
 When the user supplies a Discovery Summary Draft, require recorded explicit approval of that draft before branch creation, change creation, or specification writes; invoking a workflow or citing an earlier unrelated approval does not satisfy the draft-approval gate.
 
-Before the first mutation, resolve and preview the exact branch, derived change name, and target artifacts for change creation, specification generation, clarification updates, discovery artifact persistence (`{adapter_path:discovery}` when a Discovery Summary Draft was supplied), and any fallback-index refresh, together with the planned operations. Obtain explicit user approval, then allow routine writes already previewed within this specification phase without per-file prompts. Newly discovered material scope or any new target path requires a new preview and renewed approval.
+Before the first mutation, resolve and preview the exact branch, derived change name, and target artifacts for change creation, specification generation, clarification updates, discovery artifact persistence (`{adapter_path:discovery}` when a Discovery Summary Draft was supplied), approved testing-strategy configuration or feature-override persistence when selected, and any fallback-index refresh, together with the planned operations. Obtain explicit user approval, then allow routine writes already previewed within this specification phase without per-file prompts. Newly discovered material scope or any new target path requires a new preview and renewed approval.
 
 ### Step 1 — Detect Optional Integrations
 
@@ -118,6 +118,10 @@ When a Discovery Summary Draft was supplied, persist the approved draft to `{ada
 When `{adapter_path:discovery}` already exists, compare it with the newly approved draft: reuse the existing artifact when the content matches; when the content differs, require explicit approval to replace it and mark dependent `{adapter_path:spec}`, `{adapter_path:plan}`, and `{adapter_path:tasks}` stale for re-review. If replacement is declined, leave the existing discovery and dependent specification, plan, and tasks unchanged and do not continue using the unpersisted draft. Never silently overwrite an existing artifact; report an unreadable existing target instead of overwriting it. A new change container creates the previewed discovery artifact from the approved draft.
 
 The persisted discovery artifact MUST retain its `## Source Provenance` section, including any qualified Jira or GitHub issue link (`provider`, qualified identifier, `locator` URL, observed revision, and observed time) when an external issue origin exists, or an explicit conversation/local origin with no external source when none exists. When an approved draft is supplied, record or confirm its resolved discovery path in the change's proposal or specification before continuing; if persistence is skipped or fails, retain that declaration and stop/report the failure rather than continuing as discovery-absent. After successful persistence or reuse, the declaration remains durable for later verification.
+
+### Step 4.6 — Persist Approved Testing Strategy Decisions
+
+When the approved Discovery Summary Draft includes `## Testing Strategy` or an approved feature-level override, include the exact `{adapter_path:governance-config}` `testing` block and any change-level override artifact in the Write Approval Gate preview. Persist the approved project-level testing block and feature override reference only after that approval, preserving unrelated configuration and existing CI/CD unless the user explicitly approved a change. Never persist a strategy decision from an unapproved draft, never let Discovery write it, and never independently reinterpret or override the persisted strategy. When the draft has no testing strategy decision, write no testing configuration.
 
 ### Step 5 — Orchestrate SDD Tool Specification
 

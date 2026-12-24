@@ -56,6 +56,10 @@ Resolve and apply `production_boundary` with `architecture-guard resolve templat
 
 Resolve and apply the `repository_context` template with `architecture-guard resolve template repository_context`. When `.architecture-guard/config.yml` lists `repositories`, every git, branch, test, hygiene, commit, push, and code-host step in this skill runs in the repository that owns the files it concerns, as that template defines, and paths are workspace-relative; rules, constitutions, and configuration still come from the workspace. Without `repositories`, the workspace is the only repository and nothing changes.
 
+## Testing Strategy Consumption
+
+Read the persisted project testing strategy from `.architecture-guard/config.yml` (`testing`) and any approved feature-level override in the active change artifacts, and resolve `testing_strategy` with `architecture-guard resolve template testing_strategy`. Follow the selected strategy, automated E2E CI/CD decision, semi-automated CI exclusion, required capabilities, and quality-gate/revision policy without independently reinterpreting or silently overriding the approved decision. If no `testing` block exists, preserve existing behavior and do not invent a strategy.
+
 ## Budgeted Context Contract
 
 Resolve and apply the `budgeted_context_sdd` template with `architecture-guard resolve template budgeted_context_sdd`. `{adapter_path:tasks}` is authoritative; load `{adapter_path:plan}`, `{adapter_path:spec}`, and security constraints when a task lacks context. Memory and supported fallbacks may supplement but never replace active artifacts.
