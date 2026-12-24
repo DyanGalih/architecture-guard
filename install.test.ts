@@ -8093,11 +8093,11 @@ test('discovery selects testing strategy explicitly, conditionally, reusably, an
   assertPromptRules('governed-test.md', {
     'case first and mcp': /When Option B or C selects semi-automated testing, derive structured positive and negative test cases before execution and require Playwright MCP/,
     'missing mcp blocks': /missing MCP blocks required semi-automated verification while deterministic checks continue/,
-    'testing-only draft input': /When the draft contains `## Testing Strategy`, read and apply it for this run as the approved strategy without persisting it/,
+    'testing-only draft input': /When the draft contains `## Testing Strategy`, read and apply it for this run as the approved effective strategy, including any approved override and even when project configuration exists, without persisting it/,
   });
   for (const file of ['governed-test.md', 'workflow.md']) {
     const rendered = materialized(file, 'openspec');
-    assert.match(rendered, /On the testing-only route from discovery, when no persisted `testing` block exists, use the Discovery Summary Draft's `## Testing Strategy` as the approved decision for this run without persisting it/, `${file} must apply the draft testing strategy on the testing-only route`);
+    assert.match(rendered, /On the testing-only route from discovery, apply the Discovery Summary Draft's `## Testing Strategy` \(including any approved feature-level override\) as the effective decision for this run even when a persisted `testing` block exists, without persisting it/, `${file} must apply the draft testing strategy/override on the testing-only route`);
   }
 
   const legacyDiscover = fs.readFileSync(path.join(repoRoot, 'commands', 'governed-discover.md'), 'utf8');
@@ -8120,7 +8120,7 @@ test('discovery selects testing strategy explicitly, conditionally, reusably, an
   const legacyWorkflow = fs.readFileSync(path.join(repoRoot, 'commands', 'workflow.md'), 'utf8');
   assert.match(legacyWorkflow, /\.architecture-guard\/templates\/testing_strategy\.md[\s\S]*?\.specify\/extensions\/architecture-guard\/templates\/testing_strategy\.md/);
   assert.doesNotMatch(legacyWorkflow, /architecture-guard resolve template testing_strategy/, 'legacy workflow must not require the standalone CLI');
-  assert.match(legacyWorkflow, /On the testing-only route from discovery, when no persisted `testing` block exists, use the Discovery Summary Draft's `## Testing Strategy` as the approved decision for this run without persisting it/);
+  assert.match(legacyWorkflow, /On the testing-only route from discovery, apply the Discovery Summary Draft's `## Testing Strategy` \(including any approved feature-level override\) as the effective decision for this run even when a persisted `testing` block exists, without persisting it/);
   const functionalAudit = orchestrationPrompt('functional-audit.md');
   assert.match(functionalAudit, /Never derive authorization-denial attacks, access-control bypasses, abuse, exploit, fuzzing, or scanner cases/);
   assert.match(functionalAudit, /Requirement-named permission, role, and tenant-isolation behavior may be derived as functional negative cases using authorized test accounts/);
