@@ -8125,4 +8125,12 @@ test('discovery selects testing strategy explicitly, conditionally, reusably, an
   assert.match(functionalAudit, /Never derive authorization-denial attacks, access-control bypasses, abuse, exploit, fuzzing, or scanner cases/);
   assert.match(functionalAudit, /Requirement-named permission, role, and tenant-isolation behavior may be derived as functional negative cases using authorized test accounts/);
   assert.doesNotMatch(functionalAudit, /Never derive authorization-denial, access-control, abuse, exploit, fuzzing, or scanner cases/);
+  for (const [label, content] of [
+    ['orchestration/workflow.md', orchestrationPrompt('workflow.md')],
+    ['commands/workflow.md', legacyWorkflow],
+    ['orchestration/governed-test.md', orchestrationPrompt('governed-test.md')],
+  ] as const) {
+    assert.match(content, /Before applying any persisted `testing` block, validate it through the config owner \(`architecture-guard validate-setup <workspace>`/, `${label} must require config-owner validation before consuming persisted testing settings`);
+    assert.match(content, /keep an invalid `testing` block distinct from an absent block/, `${label} must keep invalid testing blocks distinct from absent blocks`);
+  }
 });
