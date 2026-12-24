@@ -35,6 +35,17 @@ function readability(projectRoot: string, file: string): 'readable' | 'outside' 
   return ignoredByOwningRepository(projectRoot, relative) ? 'ignored' : 'readable';
 }
 
+function appendTestingStrategyChecks(projectRoot: string, add: (level: Level, message: string) => void) {
+  const testing = configuredTestingStrategy(projectRoot);
+  for (const error of testing.errors) add('fail', error);
+  if (testing.config) {
+    const e2eEnabled = testing.config.strategy === 'automated-e2e' || testing.config.strategy === 'both';
+    const semiAutomatedEnabled = testing.config.strategy === 'semi-automated' || testing.config.strategy === 'both';
+    const e2eCi = e2eEnabled ? (testing.config.e2e_ci ? 'yes' : 'no') : 'not applicable';
+    add('info', `Testing strategy: ${testing.config.strategy} (browser: ${testing.config.browser}, E2E enabled: ${e2eEnabled ? 'yes' : 'no'}, semi-automated enabled: ${semiAutomatedEnabled ? 'yes' : 'no'}, E2E CI: ${e2eCi}, semi-automated CI: excluded)`);
+  }
+}
+
 export function validateSetup(projectRoot: string, sessionRoot: string = process.cwd(), candidateTargets?: string): Check[] {
   const checks: Check[] = [];
   const add = (level: Level, message: string) => checks.push({ level, message });
@@ -43,6 +54,7 @@ export function validateSetup(projectRoot: string, sessionRoot: string = process
   const critique = configuredCritiqueLevel(projectRoot);
   if (critique.warning) add('warn', critique.warning);
   add('info', `Critique level: ${critique.level}`);
+  appendTestingStrategyChecks(projectRoot, add);
 
   const selectedPath = path.join(runtimeDir, 'selected-adapter');
   if (!fs.existsSync(selectedPath)) {
@@ -239,14 +251,6 @@ export function validateSetup(projectRoot: string, sessionRoot: string = process
     })();
   for (const error of testTargets.errors) add('fail', error);
   for (const target of testTargets.targets) add('info', `Test target: ${target.name} (${target.url})`);
-  const testing = configuredTestingStrategy(projectRoot);
-  for (const error of testing.errors) add('fail', error);
-  if (testing.config) {
-    const e2eEnabled = testing.config.strategy === 'automated-e2e' || testing.config.strategy === 'both';
-    const semiAutomatedEnabled = testing.config.strategy === 'semi-automated' || testing.config.strategy === 'both';
-    const e2eCi = e2eEnabled ? (testing.config.e2e_ci ? 'yes' : 'no') : 'not applicable';
-    add('info', `Testing strategy: ${testing.config.strategy} (browser: ${testing.config.browser}, E2E enabled: ${e2eEnabled ? 'yes' : 'no'}, semi-automated enabled: ${semiAutomatedEnabled ? 'yes' : 'no'}, E2E CI: ${e2eCi}, semi-automated CI: excluded)`);
-  }
   add('info', 'Flash-Mem and Security Review are host capabilities; skills detect callability at run time.');
   return checks;
 }

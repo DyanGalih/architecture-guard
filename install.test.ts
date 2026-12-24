@@ -8133,4 +8133,18 @@ test('discovery selects testing strategy explicitly, conditionally, reusably, an
     assert.match(content, /Before applying any persisted `testing` block, validate it through the config owner \(`architecture-guard validate-setup <workspace>`/, `${label} must require config-owner validation before consuming persisted testing settings`);
     assert.match(content, /keep an invalid `testing` block distinct from an absent block/, `${label} must keep invalid testing blocks distinct from absent blocks`);
   }
+
+  const { validateSetup } = require('./cli/validate-setup');
+  const markerlessRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-testing-markerless-'));
+  try {
+    fs.mkdirSync(path.join(markerlessRoot, '.architecture-guard'), { recursive: true });
+    fs.writeFileSync(path.join(markerlessRoot, '.architecture-guard', 'config.yml'), 'testing:\n  browser: applicable\n  strategy: semi-automated\n');
+    const validMarkerless = validateSetup(markerlessRoot);
+    assert.ok(validMarkerless.some((c: { level: string; message: string }) => c.level === 'info' && /^Testing strategy: semi-automated/.test(c.message)), 'validateSetup validates valid testing config without selected-adapter');
+    fs.writeFileSync(path.join(markerlessRoot, '.architecture-guard', 'config.yml'), 'testing:\n  browser: not-applicable\n  strategy: both\n  e2e_ci: true\n');
+    const invalidMarkerless = validateSetup(markerlessRoot);
+    assert.ok(invalidMarkerless.some((c: { level: string; message: string }) => c.level === 'fail' && /testing/i.test(c.message)), 'validateSetup reports invalid testing config even without selected-adapter');
+  } finally {
+    fs.rmSync(markerlessRoot, { recursive: true, force: true });
+  }
 });
