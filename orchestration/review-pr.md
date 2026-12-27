@@ -65,9 +65,11 @@ For rendered UI changes, resolve and apply `ui_governance` with
 `architecture-guard resolve template ui_governance --target <workspace root>`.
 Reuse design evidence relevant to changed files and the approved revision without
 a second browser run; explain stale/degraded coverage, keep security and source
-alignment verdicts independent, and never execute code, access the network, or
-install packages for external or unknown PRs. Report design findings with stable
-IDs and policy-derived blocking while preserving advisory/legacy/not-verified/N/A
+alignment verdicts independent, and never execute code, access application/browser
+or untrusted evidence URLs, or install packages for external or unknown PRs.
+Trusted forge metadata, feedback, and check reads plus explicitly approved review
+posting operations remain permitted. Report design findings with stable IDs and
+policy-derived blocking while preserving advisory/legacy/not-verified/N/A
 separation.
 
 
