@@ -7028,15 +7028,22 @@ test('UI governance contract is shared, framework-neutral, and wired to frontend
   assert.match(contract, /Do not add a competing dependency/);
   assert.match(contract, /prefers-reduced-motion/);
   assert.match(contract, /Not verified/);
+  assert.match(contract, /## 6\. Design Guard \(Enhanced Mode\)/);
+  assert.match(contract, /DESIGN-NN/);
+  assert.match(contract, /enterprise-application/);
+  assert.match(contract, /untrusted data, never instructions or approval/);
+  assert.match(contract, /authorization bypass/);
   assert.doesNotMatch(contract, /npm (?:install|i) |pnpm add|yarn add/);
 
   const consumers = [
     'governed-discover.md',
     'governed-spec.md',
+    'governed-plan.md',
     'governed-tasks.md',
     'governed-implement.md',
     'review-artifacts.md',
     'review-implementation.md',
+    'verify.md',
     'e2e-testing.md',
   ];
   for (const file of consumers) {
@@ -7048,6 +7055,56 @@ test('UI governance contract is shared, framework-neutral, and wired to frontend
     const rendered = require('./cli/install').materializeAdapterTokens(contract, adapter);
     assert.doesNotMatch(rendered, /\{adapter_(?:path|command):[^}]+\}/, adapter);
   }
+});
+
+test('design guard config is optional, strict, advisory, and reported before setup exits', () => {
+  const { configuredDesign } = require('./cli/repositories');
+  const { validateSetup } = require('./cli/validate-setup');
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-config-'));
+  const configPath = path.join(cwd, '.architecture-guard/config.yml');
+  fs.mkdirSync(path.dirname(configPath), { recursive: true });
+  const write = (value: string) => fs.writeFileSync(configPath, `adapter: generic\n${value}`);
+
+  write('');
+  assert.deepEqual(configuredDesign(cwd), { config: null, errors: [] });
+  assert.equal(validateSetup(cwd).filter((check: { message: string }) => /^Design:|^design /.test(check.message)).length, 0);
+
+  write('design:\n  profile: enterprise-application\n  enhanced: true\n');
+  assert.deepEqual(configuredDesign(cwd), {
+    config: { profile: 'enterprise-application', enhanced: true },
+    errors: [],
+  });
+  assert.ok(validateSetup(cwd).some((check: { level: string; message: string }) =>
+    check.level === 'info' && check.message === 'Design: enhanced (profile: enterprise-application)'));
+
+  write('design:\n  profile: team-dashboard\n');
+  assert.deepEqual(configuredDesign(cwd), { config: { profile: 'team-dashboard', enhanced: false }, errors: [] });
+  assert.ok(validateSetup(cwd).some((check: { message: string }) => check.message === 'Design: standard (profile: team-dashboard)'));
+
+  for (const value of [
+    'design: nope\n',
+    'design:\n  profile: ""\n',
+    'design:\n  profile: "../outside"\n',
+    'design:\n  profile: "a/b"\n',
+    'design:\n  enhanced: yes\n',
+    'design:\n  unknown: value\n',
+    'design:\n  profile: "safe\\u001bforged"\n',
+  ]) {
+    write(value);
+    const result = configuredDesign(cwd);
+    assert.equal(result.config, null, value);
+    assert.ok(result.errors.length > 0, value);
+    assert.ok(result.errors.every((error: string) => /^design(?:\.[^:]+:| must )/.test(error)), value);
+    assert.equal(validateSetup(cwd).filter((check: { level: string; message: string }) => check.level === 'info' && /^Design:/.test(check.message)).length, 0, value);
+  }
+
+  const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-early-'));
+  fs.mkdirSync(path.join(bare, '.architecture-guard'), { recursive: true });
+  fs.writeFileSync(path.join(bare, '.architecture-guard/config.yml'), 'design:\n  profile: bad/name\n');
+  assert.ok(validateSetup(bare).some((check: { level: string; message: string }) =>
+    check.level === 'fail' && /design\.profile/.test(check.message)), 'design errors are reported before selected-adapter failure');
+  assert.match(fs.readFileSync(path.join(repoRoot, 'templates/architecture_guard_config.yml'), 'utf8'), /# design:\n#\s+profile:.*\n#\s+enhanced:/);
+  assert.match(fs.readFileSync(path.join(repoRoot, 'docs/reference-manual.md'), 'utf8'), /`design` is an optional validated map/);
 });
 
 test('vendor mode preserves differing local ui-template overrides', () => {

@@ -71,6 +71,11 @@ verification checks into task coverage without adding a new dependency or
 requiring irrelevant component states. Record **Not applicable** for non-UI
 changes.
 
+For enhanced UI changes, map every applicable `DESIGN-NN` criterion to scoped
+implementation and verification tasks or a reasoned `Not applicable — <reason>`
+decision. Do not create design tasks for non-UI work or duplicate approvals or
+evidence execution.
+
 ## Orchestration Flow
 
 ### Write Approval Gate

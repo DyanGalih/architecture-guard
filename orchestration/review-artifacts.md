@@ -86,6 +86,12 @@ component states, preserve tokens and dependencies, and include keyboard,
 motion, zoom/reflow, and rendered-evidence tasks. For non-UI artifacts, record
 **Not applicable**.
 
+For enhanced UI artifacts, trace the approved `DESIGN-NN` criteria, profile,
+preservation rules, exceptions, and boundary referrals within the permitted
+artifact scope. Flag missing or contradictory requirements without inspecting
+implementation code, creating non-UI design tasks, duplicating approvals, or
+executing evidence.
+
 ## Determine Review Scope
 
 1. **Normalize Arguments**: Parse "$ARGUMENTS" to identify the `mode` (`architecture` or `performance`) and `focus` aspects (`general`, `db`, `api`, or `async`).

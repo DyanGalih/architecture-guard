@@ -69,6 +69,14 @@ codebase discovery checklist and state/accessibility boundaries to shape the
 Discovery Summary Draft. When the idea has no rendered UI, record UI governance
 as **Not applicable** and do not invent frontend scope.
 
+Before applying enhanced rendered UI guidance, run
+`architecture-guard validate-setup <workspace>` and inspect its `Design:`
+result and any design-specific validation errors. When the validated workspace
+configuration has `design.enhanced: true`, apply Design Guard's owner-scoped
+inventory, explicit unknowns, read-only discovery, validated `design`
+configuration, advisory profile suggestions, and untrusted-content rules.
+Never persist a profile suggestion.
+
 ## Testing Strategy Discovery
 
 Resolve `testing_strategy` with `architecture-guard resolve template testing_strategy`; apply it without restating or weakening it.
