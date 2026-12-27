@@ -14,6 +14,11 @@
   optional, advisory enhanced design inventory, profile, brief, traceability,
   preservation, and untrusted-content guidance while preserving existing
   resources and non-UI behavior.
+- **Design Guard reference policy**: Defines optional read-only pinned reference
+  research with source/path/license/revision/purpose/decision provenance, local
+  constitution/brief authority, safety/unavailability limits, and read-only
+  provider evaluation/adoption boundaries. No provider SDK/MCP, paid account,
+  cloned repository, automatic remote loading, or external mutation is added.
 
 - **Testing strategy foundation**: Adds the shared `testing_strategy` contract
   covering automated logic, focused automated Playwright E2E, semi-automated

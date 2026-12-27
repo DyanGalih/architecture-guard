@@ -7107,6 +7107,33 @@ test('design guard config is optional, strict, advisory, and reported before set
   assert.match(fs.readFileSync(path.join(repoRoot, 'docs/reference-manual.md'), 'utf8'), /`design` is an optional validated map/);
 });
 
+test('design guard reference policy keeps optional providers read-only', () => {
+  const read = (relative: string) => fs.readFileSync(path.join(repoRoot, relative), 'utf8');
+  const contract = read('templates/ui_governance.md');
+  for (const pattern of [
+    /Optional reference research is read-only and limited to an accepted scope at a\s+pinned revision/,
+    /source, path, license, revision, purpose, and decision/,
+    /never install, copy, or execute external\s+files or automatically load remote content/,
+    /Local constitution and approved\s+brief override reference advice; report conflicts rather than silently adopting\s+the reference preference/,
+    /Never disclose private data, redistribute\s+restricted\s+collections, or copy proprietary interfaces/,
+    /unavailable provider\s+leaves the\s+local design baseline usable/,
+    /generic reference links/,
+    /dependency, privacy, maintenance, and license/,
+    /MotionSites\/Figma SDK, MCP, paid-account, or cloned\s+reference repository requirements/,
+    /stage lifecycle, read-only permissions, and no external mutation/,
+    /adoption evidence before implementation/,
+    /adoption evidence is missing or the\s+provider is not installed\/requested, do not implement or install it or perform\s+external mutation/,
+    /keep the local baseline usable/,
+  ]) {
+    assert.match(contract, pattern, String(pattern));
+  }
+  assert.match(read('docs/reference-manual.md'), /Optional Design Guard reference research is read-only/);
+  assert.match(read('docs/reference-manual.md'), /evaluated on 2026-12-27/);
+  assert.match(read('docs/reference-manual.md'), /recommends generic reference links over integration/);
+  assert.match(read('docs/release-notes.md'), /\*\*Design Guard reference policy\*\*/);
+  assert.match(read('docs/release-notes.md'), /No provider SDK\/MCP, paid account/);
+});
+
 test('vendor mode preserves differing local ui-template overrides', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ui-vendor-override-'));
   try {
