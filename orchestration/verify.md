@@ -11,7 +11,8 @@ Resolve the project root as the directory containing `.architecture-guard/` (nor
 ## Frontend UI Governance
 
 When the implementation includes a web frontend or rendered UI, resolve and
-apply `ui_governance` with `architecture-guard resolve template ui_governance`.
+apply `ui_governance` with
+`architecture-guard resolve template ui_governance --target <workspace root>`.
 Trace each approved `DESIGN-NN` criterion to verification evidence or a reasoned
 **Not applicable** decision. Do not duplicate evidence execution, and never
 report CLI review or verification stubs as design verdicts. For non-UI work,
