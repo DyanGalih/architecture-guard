@@ -7174,6 +7174,37 @@ test('design guard evidence reuses shared owners and keeps findings honest', () 
   assert.match(read('docs/release-notes.md'), /new runner, report store, dependency, or CI workflow/);
 });
 
+test('design guard baselines bind approval and keep regression triage honest', () => {
+  const read = (relative: string) => fs.readFileSync(path.join(repoRoot, relative), 'utf8');
+  const contract = read('templates/ui_governance.md');
+  for (const pattern of [
+    /Approved visual baselines are explicit evidence/,
+    /project\/repository,\s+route\/scenario, viewport\/theme, fixture\/version, browser environment, and app\s+revision/,
+    /Reuse existing\s+project Playwright screenshot baselines or an approved local evidence location/,
+    /never add a separate image-diff engine/,
+    /New or updated baselines require\s+explicit approval with before\/after evidence/,
+    /refuse automatic baseline\s+updates, secret-containing captures, and unapproved baseline commits/,
+    /Avoid\s+committing binaries or sensitive screenshots to Git by default/,
+    /Compare visual captures only when their baseline identity is compatible/,
+    /expose\s+before\/after evidence and changed areas/,
+    /intended approved\s+changes, unintended drift, baseline absence, environment variance, and genuine\s+defects/,
+    /never apply blanket masking, hide dynamic\s+content broadly, or auto-pass mismatches/,
+    /Thresholds and masks must be documented, narrow, justified, and explicitly\s+approved/,
+    /Visual regression evidence reuses existing `testing_strategy`, report, and\s+verification owners/,
+    /required\s+policy checks remain blocked when evidence is unavailable/,
+    /missing\/stale\/incompatible evidence is never passed/,
+    /no separate report store is added/,
+    /Visual baseline\/regression \(when enhanced\):/,
+  ]) {
+    assert.match(contract, pattern, String(pattern));
+  }
+  assert.match(read('docs/reference-manual.md'), /visual baseline/i);
+  assert.match(read('docs/reference-manual.md'), /no separate image-diff engine/);
+  assert.match(read('docs/release-notes.md'), /\*\*Design Guard baselines\*\*/);
+  assert.match(read('docs/release-notes.md'), /separate image-diff engine/);
+  assert.doesNotMatch(contract, /pixelmatch|looks-same|resemble\.js|odiff/i);
+});
+
 test('vendor mode preserves differing local ui-template overrides', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ui-vendor-override-'));
   try {
