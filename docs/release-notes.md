@@ -14,6 +14,12 @@
   optional, advisory enhanced design inventory, profile, brief, traceability,
   preservation, and untrusted-content guidance while preserving existing
   resources and non-UI behavior.
+- **Design Guard evidence**: Extends the shared `ui_governance` contract with
+  visual QA planning, revision-bound rendered evidence validation, honest
+  accessibility/interaction coverage, policy-derived design findings, safe
+  verify/PR evidence reuse, and truthful documentation/evaluation. Reuses
+  existing `testing_strategy`, test, report, review, and verify owners without a
+  new runner, report store, dependency, or CI workflow.
 - **Design Guard reference policy**: Defines optional read-only pinned reference
   research with source/path/license/revision/purpose/decision provenance, local
   constitution/brief authority, safety/unavailability limits, and read-only

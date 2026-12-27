@@ -48,7 +48,7 @@ Resolve and apply the `budgeted_context_sdd` template with `architecture-guard r
 
 ## Frontend UI Governance
 
-When the audited application includes a rendered web frontend or rendered UI surface, resolve and apply `ui_governance` with `architecture-guard resolve template ui_governance` during discovery. Use its codebase discovery checklist to shape the functional inventory and coverage scope. When the audited application has no rendered UI, record UI governance as **Not applicable** and do not invent frontend scope. The Architecture Guard enhancement itself has no rendered UI.
+When the audited application includes a rendered web frontend or rendered UI surface, resolve and apply `ui_governance` with `architecture-guard resolve template ui_governance` during discovery. Use its codebase discovery checklist to shape the functional inventory and coverage scope, and apply its visual QA/evidence, accessibility honesty, design finding policy, and verify/PR reuse rules to the audit report. When the audited application has no rendered UI, record UI governance as **Not applicable** and do not invent frontend scope. The Architecture Guard enhancement itself has no rendered UI.
 
 ## Goal
 
@@ -91,7 +91,7 @@ Before the first mutation, preview the exact branch, owning repository, and targ
 1. **Read-only discovery**: Discover functionality from source code, documentation, route definitions, public APIs, interfaces, existing tests, and specifications without requiring an active change. Runtime application inspection may supplement static discovery only when explicitly authorized; otherwise record that limitation.
 2. **Inventory**: Build the inventory read-only first. After the single confirmation and write approval in Step 3, write `.architecture-guard/functional/inventory.md` with stable IDs and evidence sources. For a narrower scope than the whole application, update only the entries in the approved scope and state that the rest of the application was not assessed. Each entry MUST be classified as documented, implementation-discovered, runtime-observed, inferred, unclear, uninspectable, or excluded.
 3. **Honest gaps**: Report functionality that could not be inspected or whose expected behavior is unclear. Do not silently exclude unsupported or unread functionality. Observed behavior is never automatically approved expected behavior.
-4. **UI governance**: Apply the `ui_governance` discovery checklist only when the audited application includes a rendered UI; otherwise record UI governance as Not applicable.
+4. **UI governance**: Apply the `ui_governance` discovery checklist only when the audited application includes a rendered UI; also apply its visual evidence/finding/reuse contract to the audit report. Otherwise record UI governance as Not applicable.
 
 ## Step 3 — Scenarios and Authoritative Functional Case Records
 
