@@ -41,58 +41,58 @@
     <section class="relative pt-32 pb-12 overflow-hidden">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-semibold" style="background: var(--badge-bg); color: var(--badge-text); border-color: var(--badge-border);">
-                <i class="fa-solid fa-brain"></i> Engineering Intelligence
+                <i class="fa-solid fa-brain" aria-hidden="true"></i> Engineering Intelligence
             </div>
-            <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+            <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-strong leading-tight">
                 Pragmatic Reasoning, <span class="gradient-text">Budgeted Context</span> &amp; Evidence
             </h1>
-            <p class="text-lg text-slate-600 dark:text-slate-300 max-w-3xl leading-relaxed">
+            <p class="text-lg text-body-role max-w-3xl leading-relaxed">
                 Architecture Guard applies prompt-orchestrated engineering discipline—Ponytail Core's 7-rung decision ladder, Evidence-First completion gates, bounded Flash-Mem retrieval, and Upstream Layer Critique—so agents solve root causes without over-engineering or context bloat.
             </p>
         </div>
     </section>
 
-    <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 space-y-16">
+    <main id="main-content" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 space-y-16">
         <section class="grid md:grid-cols-2 gap-6">
             <div class="glass-card rounded-2xl p-6 space-y-3 border-l-4 border-l-cyan-500">
-                <span class="text-xs font-mono uppercase tracking-wider text-cyan-600 dark:text-cyan-400">AG-CAP-ENG-01</span>
-                <h2 class="text-xl font-bold text-slate-900 dark:text-white">Ponytail Core &amp; 7-Rung Decision Ladder</h2>
-                <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                <span class="text-xs font-mono uppercase tracking-wider accent-text">AG-CAP-ENG-01</span>
+                <h2 class="text-xl font-bold text-strong">Ponytail Core &amp; 7-Rung Decision Ladder</h2>
+                <p class="text-sm text-muted-role leading-relaxed">
                     Instructs agents to stop at the simplest complete solution: (1) YAGNI, (2) reuse existing code, (3) standard library, (4) native framework, (5) installed dependency, (6) one-line readable fix, and only then (7) minimal new code.
                 </p>
             </div>
             <div class="glass-card rounded-2xl p-6 space-y-3 border-l-4 border-l-blue-500">
-                <span class="text-xs font-mono uppercase tracking-wider text-blue-600 dark:text-blue-400">AG-CAP-ENG-02</span>
-                <h2 class="text-xl font-bold text-slate-900 dark:text-white">Safety, Verification &amp; Evidence-First Floors</h2>
-                <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                <span class="text-xs font-mono uppercase tracking-wider accent-secondary">AG-CAP-ENG-02</span>
+                <h2 class="text-xl font-bold text-strong">Safety, Verification &amp; Evidence-First Floors</h2>
+                <p class="text-sm text-muted-role leading-relaxed">
                     Non-trivial changes must leave a focused runnable check. Agents must cite observed commands and outputs rather than guessing or claiming unverified passes.
                 </p>
             </div>
             <div class="glass-card rounded-2xl p-6 space-y-3 border-l-4 border-l-purple-500">
-                <span class="text-xs font-mono uppercase tracking-wider text-purple-600 dark:text-purple-400">AG-CAP-CTX-01 &amp; CTX-04</span>
-                <h2 class="text-xl font-bold text-slate-900 dark:text-white">Budgeted Context &amp; Flash-Mem Fallback</h2>
-                <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                <span class="text-xs font-mono uppercase tracking-wider accent-purple">AG-CAP-CTX-01 &amp; CTX-04</span>
+                <h2 class="text-xl font-bold text-strong">Budgeted Context &amp; Flash-Mem Fallback</h2>
+                <p class="text-sm text-muted-role leading-relaxed">
                     Queries at most 5 Flash-Mem summaries and expands at most 3 full entries initially. When Flash-Mem MCP is absent, workflows degrade cleanly to local constitutions and <code>specs/system_context.md</code>.
                 </p>
             </div>
             <div class="glass-card rounded-2xl p-6 space-y-3 border-l-4 border-l-amber-500">
                 <span class="text-xs font-mono uppercase tracking-wider text-amber-600 dark:text-amber-400">AG-CAP-ENG-04</span>
-                <h2 class="text-xl font-bold text-slate-900 dark:text-white">Upstream Layer Critique (<code>critique.level: high</code>)</h2>
-                <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                <h2 class="text-xl font-bold text-strong">Upstream Layer Critique (<code>critique.level: high</code>)</h2>
+                <p class="text-sm text-muted-role leading-relaxed">
                     Critiques upstream artifacts once per SDLC phase for <code>over-building</code> and <code>unsafe gap</code> risks, pausing at the layer's human gate before downstream work amplifies drift.
                 </p>
             </div>
         </section>
 
         <section class="glass-card rounded-2xl p-6 space-y-3">
-            <h2 class="text-lg font-bold text-slate-900 dark:text-white">Transparency &amp; Measurement Status</h2>
-            <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+            <h2 class="text-lg font-bold text-strong">Transparency &amp; Measurement Status</h2>
+            <p class="text-sm text-muted-role leading-relaxed">
                 Context-budget and layer-critique benchmarks exist as evaluation templates (<code>docs/context-budget-benchmark.md</code>, <code>docs/layer-critique-measurement.md</code>) with <strong>0 recorded empirical runs</strong>. Behavioral contracts are prompt-orchestrated and paired with deterministic CLI tools where available.
             </p>
             <div class="pt-2 flex flex-wrap gap-4 text-xs font-semibold">
-                <a href="https://github.com/DyanGalih/architecture-guard/blob/main/docs/engineering-intelligence.md" target="_blank" rel="noopener noreferrer" class="text-cyan-600 dark:text-cyan-400 hover:underline">Engineering Intelligence Guide →</a>
-                <a href="https://github.com/DyanGalih/architecture-guard/blob/main/docs/research-agenda.md" target="_blank" rel="noopener noreferrer" class="text-cyan-600 dark:text-cyan-400 hover:underline">Research &amp; Evaluation Agenda →</a>
-                <a href="agent-loops.html" class="text-blue-600 dark:text-blue-400 hover:underline">Explore Agent Loops →</a>
+                <a href="https://github.com/DyanGalih/architecture-guard/blob/main/docs/engineering-intelligence.md" target="_blank" rel="noopener noreferrer" class="accent-text hover:underline">Engineering Intelligence Guide →</a>
+                <a href="https://github.com/DyanGalih/architecture-guard/blob/main/docs/research-agenda.md" target="_blank" rel="noopener noreferrer" class="accent-text hover:underline">Research &amp; Evaluation Agenda →</a>
+                <a href="agent-loops.html" class="accent-secondary hover:underline">Explore Agent Loops →</a>
             </div>
         </section>
     </main>

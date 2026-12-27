@@ -12,6 +12,13 @@ Thumbs.db
 .specify/tmp/
 *.log
 
+# Local visual evidence and Playwright outputs
+e2e/evidence/
+test-results/
+playwright-report/
+blob-report/
+playwright/.auth/
+
 # Repo context
 .agents/
 .agent/

@@ -41,37 +41,37 @@
     <section class="relative pt-32 pb-12 overflow-hidden">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-semibold" style="background: var(--badge-bg); color: var(--badge-text); border-color: var(--badge-border);">
-                <i class="fa-solid fa-clipboard-check"></i> Engineering Assurance &amp; PR Engineering
+                <i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> Engineering Assurance &amp; PR Engineering
             </div>
-            <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+            <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-strong leading-tight">
                 Multi-Layer Review, <span class="gradient-text">Hygiene</span> &amp; PR Workflows
             </h1>
-            <p class="text-lg text-slate-600 dark:text-slate-300 max-w-3xl leading-relaxed">
+            <p class="text-lg text-body-role max-w-3xl leading-relaxed">
                 Catch architectural drift before code is written, run deterministic 14-rule hygiene scans in CI, generate non-blocking refactor tasks, verify against the destination base, and govern teammate and own-PR review loops.
             </p>
         </div>
     </section>
 
-    <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 space-y-16">
+    <main id="main-content" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 space-y-16">
         <section class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             <div class="glass-card rounded-2xl p-6 space-y-2">
-                <span class="text-xs font-mono text-cyan-700 dark:text-cyan-400 font-bold">GUARD RANGER · REVIEWER · AG-CAP-ASR-01 &amp; ASR-02</span>
-                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Artifact &amp; Code Reviews</h2>
-                <p class="text-sm text-slate-600 dark:text-slate-400">
+                <span class="text-xs font-mono accent-text font-bold">GUARD RANGER · REVIEWER · AG-CAP-ASR-01 &amp; ASR-02</span>
+                <h2 class="text-lg font-bold text-strong">Artifact &amp; Code Reviews</h2>
+                <p class="text-sm text-muted-role">
                     <code>ag-review-artifacts</code> grounds spec/plan premises on the base branch; <code>ag-review-implementation</code> checks correctness, boundaries, and 37 static heuristic Sonar-inspired patterns.
                 </p>
             </div>
             <div class="glass-card rounded-2xl p-6 space-y-2">
                 <span class="text-xs font-mono text-blue-700 dark:text-blue-400 font-bold">GUARD RANGER · INSPECTOR · AG-CAP-ASR-07</span>
-                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Deterministic Hygiene (14 Rules)</h2>
-                <p class="text-sm text-slate-600 dark:text-slate-400">
+                <h2 class="text-lg font-bold text-strong">Deterministic Hygiene (14 Rules)</h2>
+                <p class="text-sm text-muted-role">
                     <code>architecture-guard hygiene</code> runs deterministic detectors for stray drafts, debug artifacts, merge markers, and unresolved governance citations; Markdown-only rules report <code>manual</code> (<code>degraded</code>).
                 </p>
             </div>
             <div class="glass-card rounded-2xl p-6 space-y-2">
                 <span class="text-xs font-mono text-purple-700 dark:text-purple-400 font-bold">GUARD RANGER · SENTINEL · AG-CAP-ASR-03, ASR-05, ASR-09</span>
-                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Refactor, Verify, Test &amp; Audit</h2>
-                <p class="text-sm text-slate-600 dark:text-slate-400">
+                <h2 class="text-lg font-bold text-strong">Refactor, Verify, Test &amp; Audit</h2>
+                <p class="text-sm text-muted-role">
                     Convert non-blocking drift via <code>ag-refactor-generator</code>, run 4-tier verification with <code>ag-verify</code> (paired with <code>sr-branch</code>), and author Playwright tests plus a narrated demo scene via <code>ag-governed-test</code> (with <code>ag-test-guide</code> for the manual rendition). Workflow-bound <code>ag-e2e-testing</code> dispatch is read-only verification; <code>ag-audit</code> audits whole codebases read-only.
                 </p>
             </div>
@@ -83,21 +83,21 @@
                     </svg>
                     TESTING ROADMAP · GUARD RANGER
                 </span>
-                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Risk-Based Continuous Testing</h2>
-                <p class="text-sm text-slate-600 dark:text-slate-400">
+                <h2 class="text-lg font-bold text-strong">Risk-Based Continuous Testing</h2>
+                <p class="text-sm text-muted-role">
                     The existing test lane provides acceptance-criterion-to-case-to-result traceability for in-scope functional criteria. The roadmap extends that foundation with lightweight risk and priority selection, broader lifecycle traceability, and risk-based smoke/regression choices across development, CI, release, and deployment verification. Existing Playwright coverage, manual guides, test plans, test tasks, evidence, and the test catalog remain the foundation. ISTQB remains optional reference material, not a training or certification target.
                 </p>
             </div>
         </section>
 
         <section class="glass-card rounded-2xl p-6 space-y-4">
-            <h2 class="text-xl font-bold text-slate-900 dark:text-white">Pull Request Engineering (<code>AG-CAP-PR-01..04</code>)</h2>
-            <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+            <h2 class="text-xl font-bold text-strong">Pull Request Engineering (<code>AG-CAP-PR-01..04</code>)</h2>
+            <p class="text-sm text-muted-role leading-relaxed">
                 <code>ag-pr-queue</code> routes teammate PRs to <code>ag-review-pr</code> (6-condition approval gate) and own PRs to <code>ag-pr-feedback</code> (3-source collection, triage, separate commit/push/reply/resolve approvals), backed by <code>architecture-guard pr</code> GraphQL/REST helpers.
             </p>
             <div class="pt-2 flex flex-wrap gap-4 text-xs font-semibold">
-                <a href="https://github.com/DyanGalih/architecture-guard/blob/main/docs/engineering-assurance.md" target="_blank" rel="noopener noreferrer" class="text-cyan-600 dark:text-cyan-400 hover:underline">Engineering Assurance Guide →</a>
-                <a href="https://github.com/DyanGalih/architecture-guard/blob/main/docs/pull-request-engineering.md" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline">Pull Request Engineering Guide →</a>
+                <a href="https://github.com/DyanGalih/architecture-guard/blob/main/docs/engineering-assurance.md" target="_blank" rel="noopener noreferrer" class="accent-text hover:underline">Engineering Assurance Guide →</a>
+                <a href="https://github.com/DyanGalih/architecture-guard/blob/main/docs/pull-request-engineering.md" target="_blank" rel="noopener noreferrer" class="accent-secondary hover:underline">Pull Request Engineering Guide →</a>
             </div>
         </section>
     </main>

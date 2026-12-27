@@ -9,6 +9,7 @@
     "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc",
     "test": "npm run build && node --test dist/install.test.js dist/archive.test.js dist/resolve.test.js dist/hygiene.test.js dist/pr.test.js dist/queue.test.js dist/cleanup.test.js",
     "lint": "eslint .",
+    "test:e2e": "playwright test -c e2e/playwright.config.mjs",
     "prepublishOnly": "npm run lint && npm run build && node --test dist/install.test.js dist/archive.test.js dist/resolve.test.js dist/hygiene.test.js dist/pr.test.js dist/queue.test.js dist/cleanup.test.js"
   },
   "keywords": [
@@ -63,6 +64,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.66.1",
     "@types/node": "^26.1.2",
     "eslint": "^10.8.0",
     "globals": "^17.9.0",

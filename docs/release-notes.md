@@ -1,5 +1,11 @@
 ## Unreleased
 
+- **Landing professional-portfolio design audit**: Refines the static landing
+  website with shared semantic light/dark tokens, consistent typography and
+  section hierarchy, accessible theme/menu/modal/icon/reduced-motion behavior,
+  responsive overflow handling, and local before/after automated Playwright plus
+  manual verification. Preserves existing content, version, brand palette,
+  zero-build static delivery, runtime dependencies, and CI behavior.
 - **Strategy-aware testing lanes**: Existing test, audit, catalog, verification,
   release, and production-boundary owners now carry the shared
   `testing_strategy` contract through independent mechanism gates and

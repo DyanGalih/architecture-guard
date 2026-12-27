@@ -7351,6 +7351,61 @@ test('S4 governance page lists new delivery skills and 13 presets', () => {
   assert.match(html, /Test Lane &amp; Housekeeping[\s\S]{0,200}ag-governed-test[\s\S]{0,200}ag-housekeeping/);
 });
 
+test('landing professional-portfolio design contract preserves content and accessibility', () => {
+  const dir = path.join(__dirname, '..', 'landing');
+  const read = (file: string) => fs.readFileSync(path.join(dir, file), 'utf8');
+  const css = read('styles.css');
+  const components = read('components.js');
+  const script = read('script.js');
+  const index = read('index.html');
+  const pages = ['index.html', 'agent-loops.html', 'engineering-assurance.html', 'engineering-intelligence.html', 'ecosystem.html', 'governance-delivery.html'];
+
+  for (const pattern of [
+    /--bg-section:/,
+    /--text-strong:/,
+    /--accent-primary:/,
+    /--accent-secondary:/,
+    /--accent-purple:/,
+    /--status-success:/,
+    /--focus-ring:/,
+    /--font-display:/,
+    /:focus-visible/,
+    /prefers-reduced-motion:\s*reduce/,
+    /\.skip-link\s*\{/,
+  ]) {
+    assert.match(css, pattern, String(pattern));
+  }
+  assert.match(components, /href="#main-content" class="skip-link"/);
+  assert.match(components, /hidden lg:flex items-center gap-3/);
+  assert.doesNotMatch(components, /hidden md:flex items-center gap-3/);
+  assert.match(components, /aria-expanded="false" aria-controls="mobile-menu"/);
+  assert.match(components, /aria-pressed="false"/);
+  assert.match(script, /setAttribute\('aria-expanded'/);
+  assert.match(script, /setAttribute\('aria-pressed'/);
+  assert.match(index, /id="get-started-modal" role="dialog" aria-modal="true"/);
+  assert.match(index, /id="docs-modal" role="dialog" aria-modal="true"/);
+  assert.match(index, /id="toast" role="status" aria-live="polite"/);
+
+  for (const page of pages) {
+    const html = read(page);
+    assert.match(html, /<main id="main-content"/, `${page} needs main landmark`);
+    const headingLevels = [...html.matchAll(/<h([1-6])\b/g)].map((match) => Number(match[1]));
+    for (let i = 1; i < headingLevels.length; i += 1) {
+      assert.ok(headingLevels[i] <= headingLevels[i - 1] + 1, `${page} skips heading level ${headingLevels[i - 1]}->${headingLevels[i]}`);
+    }
+    for (let level = 1; level <= 6; level += 1) {
+      const openings = (html.match(new RegExp(`<h${level}\\b`, 'g')) ?? []).length;
+      const closings = (html.match(new RegExp(`</h${level}>`, 'g')) ?? []).length;
+      assert.equal(openings, closings, `${page} has mismatched h${level} tags`);
+    }
+    const icons = [...html.matchAll(/<i\b[^>]*class="[^"]*\bfa-[^"]*"[^>]*>/g)].map((match) => match[0]);
+    assert.equal(icons.filter((tag) => !tag.includes('aria-hidden=')).length, 0, `${page} has decorative icons without aria-hidden`);
+  }
+  const componentIcons = [...components.matchAll(/<i\b[^>]*class="[^"]*\bfa-[^"]*"[^>]*>/g)].map((match) => match[0]);
+  assert.equal(componentIcons.filter((tag) => !tag.includes('aria-hidden=')).length, 0, 'components.js has decorative icons without aria-hidden');
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'docs', 'release-notes.md'), 'utf8'), /Landing professional-portfolio design audit/);
+});
+
 test('functional audit entry presents plain-language goals and requires no mode arguments', () => {
   const commands = require('./cli/install').COMMANDS;
   assert.ok(commands.includes('functional-audit'));
