@@ -25,6 +25,12 @@
   constitution/brief authority, safety/unavailability limits, and read-only
   provider evaluation/adoption boundaries. No provider SDK/MCP, paid account,
   cloned repository, automatic remote loading, or external mutation is added.
+- **Design Guard baselines**: Extends the shared `ui_governance` contract with
+  approved visual-baseline identity/reuse, compatible before/after comparison
+  and regression triage classes, documented narrow threshold/mask approval, and
+  honest report/verification reuse. Reuses existing project Playwright baselines
+  and report/verification owners without a separate image-diff engine, report
+  store, dependency, or CI workflow.
 
 - **Testing strategy foundation**: Adds the shared `testing_strategy` contract
   covering automated logic, focused automated Playwright E2E, semi-automated
