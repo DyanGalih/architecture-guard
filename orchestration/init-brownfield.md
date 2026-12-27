@@ -60,6 +60,7 @@ Create a reliable current-state baseline before any architectural or delivery gu
 7. Use {adapter_command:list-specs} to count and estimate active `{adapter_path:spec}` artifacts, excluding generated or explicitly archived artifacts.
 8. Offer Budgeted Architecture Context Retrieval when repeated historical-spec loading is likely to be material.
 9. When a web frontend stack is detected and the selected adapter's constitution set contains no layout constitution, note available UI templates from `architecture-guard resolve ui-template --list` (e.g., `ant`) in the `Brownfield Recommendation Outline` for `ag-init` to scaffold.
+10. When a web frontend stack is detected, you may note in the `Brownfield Recommendation Outline` that enhanced Design Guard profiles are configured through standalone `architecture-guard init` or `.architecture-guard/config.yml` and remain independent from UI template scaffolding. Do not write or rewrite Design Guard configuration during this read-only review; any profile recommendation requires explicit user approval through the CLI/manual config path.
 
 ## Good outputs
 

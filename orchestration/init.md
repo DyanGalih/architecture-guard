@@ -590,6 +590,10 @@ Should ag-housekeeping stay local-only, or also include remote `git origin`?
 
 Write the answer as `housekeeping.include_origin` (`false` for Local only, `true` for Include `git origin`) in `.architecture-guard/config.yml`. Merge into the existing file and keep its other keys; write `false` when the user gives no answer.
 
+### Design Guard Configuration (Read-Only Awareness)
+
+CLI `architecture-guard init` owns interactive Design Guard prompts and persistence (`--design-enhanced`, `--no-design-enhanced`, `--design-profile <profile>`). During agent-driven init, read any existing validated `design` configuration from `.architecture-guard/config.yml` read-only; you may recommend a Standard/Enhanced or profile change only as a suggestion with explicit user approval, and you must not duplicate the CLI Design Guard interview or automatically rewrite `design` settings. Point the user to the CLI flags or supported manual YAML when they want to change it. Enhanced Design Guard is advisory and applies only to rendered UI work; UI-template scaffolding remains independent.
+
 ---
 
 # Architecture-Aware Branching

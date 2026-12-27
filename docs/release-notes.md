@@ -1,5 +1,15 @@
 ## Unreleased
 
+- **Design Guard initialization and MotionSites attribution**:
+  `architecture-guard init` now configures Design Guard interactively or via
+  `--design-enhanced`, `--no-design-enhanced`, and `--design-profile <profile>`
+  while preserving Standard as the backward-compatible default, existing valid
+  settings/unrelated configuration, UI-template independence, and non-UI
+  neutrality. Invalid/conflicting input fails before workspace writes, init
+  summary and `validate-setup` report effective mode/profile, and docs add
+  onboarding/profile/upgrade examples. README credits acknowledge MotionSites AI
+  as an external creative design reference without embedding or bundling
+  upstream material or adding a dependency/provider.
 - **Strategy-aware testing lanes**: Existing test, audit, catalog, verification,
   release, and production-boundary owners now carry the shared
   `testing_strategy` contract through independent mechanism gates and
