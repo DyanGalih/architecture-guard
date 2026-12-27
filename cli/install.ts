@@ -1808,6 +1808,8 @@ async function runInit(targetDir: string, opts: Record<string, any>) {
     throw new Error("No commands selected. Use a canonical command name, index, or alias: all, review, pr.");
   }
 
+  const designConfig = await configureDesignGuard(targetDir, opts, workspaceRepositories);
+
   for (const agent of selectedAgents) {
     const isAgy = agent === 'antigravity';
     const cmdDir = isAgy ? path.join(targetDir, '.agent/skills') : path.join(targetDir, AGENT_CONFIGS[agent].dir);
@@ -1822,7 +1824,6 @@ async function runInit(targetDir: string, opts: Record<string, any>) {
   const critiqueLevel = await configureCritiqueLevel(targetDir, opts);
   const housekeepingIncludeOrigin = await configureHousekeepingOrigin(targetDir, opts);
   const testTargets = await configureTestTargets(targetDir, opts);
-  const designConfig = await configureDesignGuard(targetDir, opts, workspaceRepositories);
   await finalizeWorkspaceInstall(targetDir, selectedAgents, framework, forge, workspaceRepositories, agentTeamsConfig, autopilotConfig, critiqueLevel, housekeepingIncludeOrigin, testTargets, selectedCommands, opts, designConfig);
 }
 

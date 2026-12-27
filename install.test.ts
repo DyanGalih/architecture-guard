@@ -5201,7 +5201,7 @@ test('interactive CLI interviews for an optional Codex roster and model', () => 
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-codex-interview-'));
   try {
     const args = ['init', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init'];
-    const result = spawnSync(process.execPath, [installer, ...args], { cwd, input: 'y\nanalyst_creator,code_reviewer\ncustom-model\ny\n', encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [installer, ...args], { cwd, input: '\ny\nanalyst_creator,code_reviewer\ncustom-model\ny\n', encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     const profile = require('yaml').parse(fs.readFileSync(path.join(cwd, '.architecture-guard/codex-agents.yml'), 'utf8'));
     assert.deepEqual(Object.keys(profile.roles), ['analyst_creator', 'code_reviewer']);
@@ -5209,7 +5209,7 @@ test('interactive CLI interviews for an optional Codex roster and model', () => 
     assert.equal(fs.readdirSync(path.join(cwd, '.codex/agents')).length, 2);
     assert.match(result.stdout, /create: .*agteam-analyst-creator\.toml/);
     const original = fs.readFileSync(path.join(cwd, '.architecture-guard/codex-agents.yml'), 'utf8');
-    const again = spawnSync(process.execPath, [installer, ...args], { cwd, input: 'y\ny\n', encoding: 'utf8' });
+    const again = spawnSync(process.execPath, [installer, ...args], { cwd, input: '\ny\ny\n', encoding: 'utf8' });
     assert.equal(again.status, 0, again.stderr);
     assert.equal(fs.readFileSync(path.join(cwd, '.architecture-guard/codex-agents.yml'), 'utf8'), original);
   } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
@@ -5232,12 +5232,12 @@ test('interactive Codex setup previews removals and preflights before profile wr
     runArgs(['init', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init', '--codex-agents'], cwd);
     const dir = path.join(cwd, '.codex/agents');
     const profile = path.join(cwd, '.architecture-guard/codex-agents.yml');
-    const decline = spawnSync(process.execPath, [installer, ...args], { cwd, input: 'y\nanalyst_creator\n\nn\n', encoding: 'utf8' });
+    const decline = spawnSync(process.execPath, [installer, ...args], { cwd, input: '\ny\nanalyst_creator\n\nn\n', encoding: 'utf8' });
     assert.equal(decline.status, 0, decline.stderr);
     assert.match(decline.stdout, /remove: .*agteam-code-reviewer\.toml/);
     assert.equal(fs.existsSync(profile), false);
     assert.equal(fs.readdirSync(dir).length, 7);
-    const accept = spawnSync(process.execPath, [installer, ...args], { cwd, input: 'y\nanalyst_creator\n\ny\n', encoding: 'utf8' });
+    const accept = spawnSync(process.execPath, [installer, ...args], { cwd, input: '\ny\nanalyst_creator\n\ny\n', encoding: 'utf8' });
     assert.equal(accept.status, 0, accept.stderr);
     assert.deepEqual(fs.readdirSync(dir), ['agteam-analyst-creator.toml']);
   } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
@@ -5255,7 +5255,7 @@ test('interactive Codex setup rejects invalid template and output conflict witho
         fs.mkdirSync(path.join(cwd, '.codex/agents'), { recursive: true });
         fs.writeFileSync(path.join(cwd, '.codex/agents/agteam-analyst-creator.toml'), 'user content');
       }
-      const result = spawnSync(process.execPath, [installer, 'init', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init'], { cwd, input: 'y\n', encoding: 'utf8' });
+      const result = spawnSync(process.execPath, [installer, 'init', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init'], { cwd, input: '\ny\n', encoding: 'utf8' });
       assert.notEqual(result.status, 0);
       assert.equal(fs.existsSync(path.join(base, 'codex-agents.yml')), false);
       if (kind === 'conflict') assert.equal(fs.readFileSync(path.join(cwd, '.codex/agents/agteam-analyst-creator.toml'), 'utf8'), 'user content');
@@ -5270,7 +5270,7 @@ test('interactive Codex setup permits a roster that omits a conflicting user-own
     fs.mkdirSync(dir, { recursive: true });
     const conflict = path.join(dir, 'agteam-implementor-fe.toml');
     fs.writeFileSync(conflict, 'user role');
-    const result = spawnSync(process.execPath, [installer, 'init', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init'], { cwd, input: 'y\nanalyst_creator\n\ny\n', encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [installer, 'init', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init'], { cwd, input: '\ny\nanalyst_creator\n\ny\n', encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(fs.readFileSync(conflict, 'utf8'), 'user role');
     assert.ok(fs.existsSync(path.join(dir, 'agteam-analyst-creator.toml')));
@@ -7840,7 +7840,7 @@ test('test-catalog target configuration contract', () => {
     const cwd = makeTemp('architecture-guard-targets-');
     const accepted = spawnSync(process.execPath, [installer, ...initArgs], {
       cwd,
-      input: '1\n1\n1\nlocal=http://localhost:3000, dev=https://dev.example.test\ny\n',
+      input: '\n1\n1\n1\nlocal=http://localhost:3000, dev=https://dev.example.test\ny\n',
       encoding: 'utf8',
     });
     assert.equal(accepted.status, 0, accepted.stderr);
@@ -7853,7 +7853,7 @@ test('test-catalog target configuration contract', () => {
     const declinedCwd = makeTemp('architecture-guard-targets-declined-');
     const declined = spawnSync(process.execPath, [installer, ...initArgs], {
       cwd: declinedCwd,
-      input: '1\n1\n1\nlocal=http://localhost:3000\nn\n',
+      input: '\n1\n1\n1\nlocal=http://localhost:3000\nn\n',
       encoding: 'utf8',
     });
     assert.equal(declined.status, 0, declined.stderr);
@@ -7861,7 +7861,7 @@ test('test-catalog target configuration contract', () => {
     assert.equal(Object.prototype.hasOwnProperty.call(configOf(declinedCwd), 'test_targets'), false, 'a declined write stores no targets');
 
     const skippedCwd = makeTemp('architecture-guard-targets-skipped-');
-    const skipped = spawnSync(process.execPath, [installer, ...initArgs], { cwd: skippedCwd, input: '1\n1\n1\n\n', encoding: 'utf8' });
+    const skipped = spawnSync(process.execPath, [installer, ...initArgs], { cwd: skippedCwd, input: '\n1\n1\n1\n\n', encoding: 'utf8' });
     assert.equal(skipped.status, 0, skipped.stderr);
     assert.equal(Object.prototype.hasOwnProperty.call(configOf(skippedCwd), 'test_targets'), false, 'a blank answer skips targets');
 
@@ -8412,28 +8412,28 @@ test('design guard init preserves existing configuration', () => {
 
 test('design guard interactive configuration', () => {
   const fresh = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-interactive-'));
-  let result = designTestInteractive(fresh, ['', '', '', '', '1']);
+  let result = designTestInteractive(fresh, ['1']);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /No frontend evidence found; recommending Standard\./);
   assert.deepEqual(designTestConfig(fresh).design, { enhanced: false }, 'explicit interactive standard writes standard');
 
   const enhanced = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-interactive-enhanced-'));
-  result = designTestInteractive(enhanced, ['', '', '', '', '2', '4']);
+  result = designTestInteractive(enhanced, ['2', '4']);
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(designTestConfig(enhanced).design, { profile: 'professional-portfolio', enhanced: true });
 
   const custom = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-interactive-custom-'));
-  result = designTestInteractive(custom, ['', '', '', '', '2', '8', 'team-dashboard']);
+  result = designTestInteractive(custom, ['2', '8', 'team-dashboard']);
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(designTestConfig(custom).design, { profile: 'team-dashboard', enhanced: true });
 
   const existing = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-interactive-existing-'));
   runArgs(['init', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init', '--design-enhanced', '--design-profile', 'enterprise-application'], existing);
-  result = designTestInteractive(existing, ['', '', '', '', '1']);
+  result = designTestInteractive(existing, ['1']);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Existing Design Guard configuration:/);
   assert.deepEqual(designTestConfig(existing).design, { profile: 'enterprise-application', enhanced: true }, 'interactive keep preserves existing');
-  result = designTestInteractive(existing, ['', '', '', '', '2', '2', '4']);
+  result = designTestInteractive(existing, ['2', '2', '4']);
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(designTestConfig(existing).design, { profile: 'professional-portfolio', enhanced: true }, 'interactive change applies explicit selection');
 });
@@ -8499,6 +8499,16 @@ test('design guard init rejects invalid profile and conflicting flags atomically
   assert.equal(fs.readFileSync(configPath, 'utf8'), snapshot);
   runArgs([...base, '--design-profile', 'valid-custom'], cwd);
   assert.deepEqual(designTestConfig(cwd).design, { profile: 'valid-custom', enhanced: true });
+
+  const interactiveCwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-invalid-interactive-'));
+  const commandPath = path.join(interactiveCwd, '.augment/commands/ag-init.md');
+  fs.mkdirSync(path.dirname(commandPath), { recursive: true });
+  fs.writeFileSync(commandPath, 'original command');
+  const interactiveInvalid = designTestInteractive(interactiveCwd, ['2', '8', '../bad']);
+  assert.notEqual(interactiveInvalid.status, 0);
+  assert.match(interactiveInvalid.stderr, /Invalid design profile|safe profile identifier/);
+  assert.equal(fs.readFileSync(commandPath, 'utf8'), 'original command', 'invalid interactive profile aborts before command installation writes');
+  assert.equal(fs.existsSync(path.join(interactiveCwd, '.architecture-guard/config.yml')), false, 'invalid interactive profile creates no configuration');
 });
 
 test('design guard init reports invalid existing configuration', () => {
@@ -8513,7 +8523,19 @@ test('design guard init reports invalid existing configuration', () => {
   assert.match(blocked.stderr, /Invalid existing Design Guard configuration/);
   assert.match(blocked.stderr, /design must be a map/);
   assert.equal(fs.readFileSync(configPath, 'utf8'), snapshot, 'invalid existing config is not silently rewritten');
-  const interactive = designTestInteractive(cwd, ['', '', '', '', 'y', '1']);
+  const declineCwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-existing-invalid-decline-'));
+  fs.mkdirSync(path.join(declineCwd, '.architecture-guard'), { recursive: true });
+  fs.writeFileSync(path.join(declineCwd, '.architecture-guard/config.yml'), 'adapter: openspec\ndesign: nope\n');
+  const declineCommand = path.join(declineCwd, '.augment/commands/ag-init.md');
+  fs.mkdirSync(path.dirname(declineCommand), { recursive: true });
+  fs.writeFileSync(declineCommand, 'original command');
+  const declineSnapshot = fs.readFileSync(path.join(declineCwd, '.architecture-guard/config.yml'), 'utf8');
+  const decline = designTestInteractive(declineCwd, ['n']);
+  assert.notEqual(decline.status, 0);
+  assert.equal(fs.readFileSync(path.join(declineCwd, '.architecture-guard/config.yml'), 'utf8'), declineSnapshot, 'declining invalid repair leaves config unchanged');
+  assert.equal(fs.readFileSync(declineCommand, 'utf8'), 'original command', 'declining invalid repair aborts before command installation writes');
+
+  const interactive = designTestInteractive(cwd, ['y', '1']);
   assert.equal(interactive.status, 0, interactive.stderr);
   assert.match(interactive.stdout, /Existing Design Guard configuration is invalid/);
   assert.deepEqual(designTestConfig(cwd).design, { enhanced: false }, 'explicit interactive repair replaces invalid config');
@@ -8529,7 +8551,7 @@ test('design guard init reports invalid existing configuration', () => {
 test('design guard init independence and neutral recommendation', () => {
   const backend = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-backend-'));
   fs.writeFileSync(path.join(backend, 'package.json'), JSON.stringify({ dependencies: { express: '^5.0.0' } }));
-  let result = designTestInteractive(backend, ['', '', '', '', '']);
+  let result = designTestInteractive(backend, []);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /No frontend evidence found; recommending Standard\./);
   assert.equal(Object.prototype.hasOwnProperty.call(designTestConfig(backend), 'design'), false, 'missing design answer preserves absent config');
@@ -8538,7 +8560,7 @@ test('design guard init independence and neutral recommendation', () => {
   const frontend = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-frontend-'));
   fs.writeFileSync(path.join(frontend, 'package.json'), JSON.stringify({ dependencies: { react: '^18.0.0' } }));
   fs.mkdirSync(path.join(frontend, 'components'));
-  result = designTestInteractive(frontend, ['', '', '', '', '']);
+  result = designTestInteractive(frontend, []);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Frontend evidence found \(dependency:react, directory:components\); recommending Enhanced with neutral profile guidance\./);
   assert.equal(Object.prototype.hasOwnProperty.call(designTestConfig(frontend), 'design'), false, 'recommendation does not auto-activate');

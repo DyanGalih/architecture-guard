@@ -162,7 +162,7 @@ The target argument specifies which directory to install into (default: current 
 
 ## Design Guard Configuration
 
-Design Guard has two modes: **Standard** (existing UI governance, the backward-compatible default) and **Enhanced** (advisory design profiles, visual evidence, design acceptance criteria, and enhanced UI verification for rendered UI work only; non-UI tasks remain unaffected). Interactive `architecture-guard init` asks for this after existing configuration prompts and explains both modes; existing valid configuration shows a Keep/Change choice, and invalid existing configuration is reported rather than silently replaced.
+Design Guard has two modes: **Standard** (existing UI governance, the backward-compatible default) and **Enhanced** (advisory design profiles, visual evidence, design acceptance criteria, and enhanced UI verification for rendered UI work only; non-UI tasks remain unaffected). Interactive `architecture-guard init` asks for this before performing installation writes and explains both modes; existing valid configuration shows a Keep/Change choice, and invalid existing configuration is reported rather than silently replaced.
 
 Non-interactive examples:
 
