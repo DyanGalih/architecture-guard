@@ -271,6 +271,12 @@ Before reporting completion, perform an internal read-only test review pass over
 - **Secrets**: no credentials, tokens, or sensitive data are committed in tests, fixtures, auth state, or scenes.
 - **Case-record boundary**: execution results never modify the reusable case record.
 
+## Strategy-Aware Gate Evidence
+
+When the resolved strategy enables more than one testing mechanism, the run summary and any persisted `test-report.md` MUST keep these mechanisms as separate rows and outcomes: automated logic, automated E2E, structured semi-automated, and exploratory. A pass in one row never satisfies another row. For every row and case, record the code revision/commit, relevant specification revision, test-case revision, environment, configuration, dependency versions, timestamp, capability or performer, and outcome. Required `failed`, `BLOCKED`, `PARTIAL`, `skipped`, or `unexecuted` work is never a pass; missing Playwright MCP remains `Unmet`/`BLOCKED` while deterministic checks continue separately.
+
+When code, requirements, configuration, or test-case content changes, compare the new revision with the recorded evidence and mark affected approval stale for reassessment when impact is known or uncertain. Do not force unrelated reruns when no impact is established. A confirmed defect entry MUST include numbered manual reproduction actions, inputs, environment, expected result, actual result, evidence, and affected revision; a suspected defect remains a separate classification. These additions extend the shared `testing_strategy` contract and do not create a second report schema or verdict engine.
+
 Fix in-scope findings in test artifacts, test code, fixtures, or the demo scene only after the required write approval, then rerun affected checks. Report out-of-scope product defects separately and leave application feature code unchanged. Record the review result in the summary. Do not introduce a separate test-review skill.
 
 ## Step 11 — Report
@@ -330,6 +336,8 @@ Return a `Governed Test Summary`:
 - **Test Review**: [Clean / Findings fixed / Report-only findings, with details]
 - **Product Defects**: [reported defects for separate approval or backlog handling, or None]
 - **Defect Triage & Discovered Scenarios**: [Confirmed Defect / Suspected Defect / Undocumented Requirement with evidence, console/network errors, and promoted regression test references, or None]
+- **Mechanism Gates**: [automated logic status + revision; automated E2E status + revision; structured semi-automated status + revision; exploratory status + revision; each independent]
+- **Approval Freshness**: [Current / Stale — affected revisions and reassessment required / Unavailable]
 - **Verdict**: [Passed / Passed with risks / Unmet]
 
 ## Discovered Bugs

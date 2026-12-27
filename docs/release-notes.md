@@ -1,5 +1,16 @@
 ## Unreleased
 
+- **Strategy-aware testing lanes**: Existing test, audit, catalog, verification,
+  release, and production-boundary owners now carry the shared
+  `testing_strategy` contract through independent mechanism gates and
+  revision-bound evidence. Required missing Playwright MCP is reported
+  `Unmet`/`BLOCKED` while deterministic checks continue separately; confirmed
+  defects retain numbered manual reproduction and suspected findings stay
+  distinct. Related revisions stale affected approvals conservatively,
+  semi-automated/exploratory work remains outside CI by default, and release or
+  deployment consumes matching approved evidence without running MCP. No new
+  runner, schema, dependency, testing config block, or CI workflow is added.
+
 - **Testing strategy foundation**: Adds the shared `testing_strategy` contract
   covering automated logic, focused automated Playwright E2E, semi-automated
   Playwright MCP functional testing, and AI-assisted exploratory testing.
