@@ -195,7 +195,10 @@ implementation. Verify the implementation reuses discovered tokens and
 primitives, covers only applicable states, preserves native keyboard and
 accessibility behavior, honors reduced motion and zoom/reflow, and has honest
 rendered evidence. Keep unverified browser or assistive-technology checks
-explicitly unverified. For non-UI changes, record **Not applicable**.
+explicitly unverified. Report design findings with stable identity and
+policy-derived blocking, keeping advisory/legacy/not-verified/N/A separate and
+security, architecture, and correctness verdicts independent; review stays
+read-only. For non-UI changes, record **Not applicable**.
 
 For enhanced UI changes, verify evidenced reuse of tokens, themes, primitives,
 states, and approved exceptions. Flag only evidenced duplicate dependencies,

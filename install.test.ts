@@ -7107,6 +7107,37 @@ test('design guard config is optional, strict, advisory, and reported before set
   assert.match(fs.readFileSync(path.join(repoRoot, 'docs/reference-manual.md'), 'utf8'), /`design` is an optional validated map/);
 });
 
+test('design guard evidence reuses shared owners and keeps findings honest', () => {
+  const read = (relative: string) => fs.readFileSync(path.join(repoRoot, relative), 'utf8');
+  const contract = read('templates/ui_governance.md');
+  for (const pattern of [
+    /visual QA/i,
+    /approved `testing_strategy`/,
+    /target, revision,\s+route, viewport, theme, state, test data, evidence/,
+    /Error\s+pages, wrong\/stale revisions, incompatible targets, and browser failures must\s+not pass/,
+    /exact missing-tooling or target limits/,
+    /never add a mandatory runner or report a\s+missing target\/tooling check as passed/,
+    /Separate automated audit results from manual\s+or AI observations/,
+    /whole-WCAG conformance/,
+    /stable ID/,
+    /policy sets blocking/,
+    /security, architecture, and correctness verdicts stay\s+independent/,
+    /Verify\/PR reports reuse matching design evidence/,
+    /external\/unknown PRs never trigger code\s+execution, network access, or package installation/,
+    /Revision-bound evidence and\s+report semantics remain owned by `testing_strategy`/,
+  ]) {
+    assert.match(contract, pattern, String(pattern));
+  }
+  assert.match(read('orchestration/governed-test.md'), /visual QA evidence metadata, rendered-evidence validation/);
+  assert.match(read('orchestration/verify.md'), /Reuse matching design evidence/);
+  assert.match(read('orchestration/review-implementation.md'), /policy-derived blocking/);
+  assert.match(read('orchestration/review-pr.md'), /Design Evidence Reuse[\s\S]*without\s+a second browser run/);
+  assert.match(read('orchestration/functional-audit.md'), /visual QA\/evidence/);
+  assert.match(read('docs/reference-manual.md'), /Enhanced Design Guard evidence reuses existing `testing_strategy`/);
+  assert.match(read('docs/release-notes.md'), /\*\*Design Guard evidence\*\*/);
+  assert.match(read('docs/release-notes.md'), /new runner, report store, dependency, or CI workflow/);
+});
+
 test('vendor mode preserves differing local ui-template overrides', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ui-vendor-override-'));
   try {
