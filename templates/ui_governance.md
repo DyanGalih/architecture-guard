@@ -168,7 +168,9 @@ For an applicable UI change:
 - Verify/PR reports reuse matching design evidence for changed files and
   approved revisions without a second browser run. Material changes or stale
   diffs invalidate or qualify coverage; external/unknown PRs never trigger code
-  execution, network access, or package installation. Revision-bound evidence and
+  execution, package installation, or application/browser or untrusted evidence
+  network access. Trusted forge metadata/feedback/check reads and explicitly
+  approved posting operations remain permitted. Revision-bound evidence and
   report semantics remain owned by `testing_strategy`; this section adds
   design-specific evidence and reuse rules without duplicating them.
 
@@ -184,10 +186,11 @@ Return:
   automated audit results, each marked observed or not verified.
 - **Rendered checks:** viewports, overflow, console/runtime result, and
   evidence paths or an explicit unavailable reason.
-- **Visual QA evidence:** target, revision, route, viewport/theme/state, capture
-  metadata, stale/not-verified status, and reuse scope.
-- **Design findings:** stable IDs, policy-derived blocking, separated
-  drift/advisory/legacy/not-verified/N/A classes, and independent verdicts.
 - **Design Guard (when enhanced):** profile/rationale/fallback, applicable
-  `DESIGN-NN` criteria and mappings, preservation/boundary findings, approval
-  state, and untrusted-content handling. Otherwise record **Not applicable**.
+  `DESIGN-NN` criteria and mappings, preservation/boundary findings, visual QA
+  evidence (target, revision, route, viewport/theme/state, capture metadata,
+  stale/not-verified status, reuse scope), design findings (stable IDs,
+  policy-derived blocking, separated drift/advisory/legacy/not-verified/N/A
+  classes, independent verdicts), approval state, and untrusted-content
+  handling. Otherwise record **Not applicable** and preserve the baseline
+  summary without requiring enhanced fields.

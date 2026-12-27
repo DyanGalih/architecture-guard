@@ -7123,17 +7123,26 @@ test('design guard evidence reuses shared owners and keeps findings honest', () 
     /policy sets blocking/,
     /security, architecture, and correctness verdicts stay\s+independent/,
     /Verify\/PR reports reuse matching design evidence/,
-    /external\/unknown PRs never trigger code\s+execution, network access, or package installation/,
+    /external\/unknown PRs never trigger code\s+execution, package installation, or application\/browser or untrusted evidence\s+network access/,
+    /Trusted forge metadata\/feedback\/check reads and explicitly\s+approved posting operations remain permitted/,
     /Revision-bound evidence and\s+report semantics remain owned by `testing_strategy`/,
+    /Design Guard \(when enhanced\):[\s\S]*visual QA\s+evidence/,
+    /Design Guard \(when enhanced\):[\s\S]*design findings/,
   ]) {
     assert.match(contract, pattern, String(pattern));
   }
+  assert.doesNotMatch(contract, /- \*\*Visual QA evidence:\*\*/);
+  assert.doesNotMatch(contract, /- \*\*Design findings:\*\*/);
   assert.match(read('orchestration/governed-test.md'), /visual QA evidence metadata, rendered-evidence validation/);
   assert.match(read('orchestration/verify.md'), /Reuse matching design evidence/);
-  assert.match(read('orchestration/review-implementation.md'), /policy-derived blocking/);
+  assert.match(read('orchestration/review-implementation.md'), /When\s+`design\.enhanced` is true, report design findings/);
+  assert.match(read('orchestration/review-implementation.md'), /otherwise\s+preserve the baseline review contract/);
+  assert.match(read('orchestration/review-pr.md'), /For enhanced rendered UI changes when the validated workspace configuration has\s+`design\.enhanced: true`/);
+  assert.match(read('orchestration/review-pr.md'), /When enhanced mode is missing or false, preserve the baseline PR review contract/);
   assert.match(read('orchestration/review-pr.md'), /Design Evidence Reuse[\s\S]*without\s+a second browser run/);
   assert.match(read('orchestration/functional-audit.md'), /visual QA\/evidence/);
   assert.match(read('docs/reference-manual.md'), /Enhanced Design Guard evidence reuses existing `testing_strategy`/);
+  assert.match(read('docs/reference-manual.md'), /trusted forge metadata, feedback, and check reads plus explicitly approved posting operations remain permitted/);
   assert.match(read('docs/release-notes.md'), /\*\*Design Guard evidence\*\*/);
   assert.match(read('docs/release-notes.md'), /new runner, report store, dependency, or CI workflow/);
 });
