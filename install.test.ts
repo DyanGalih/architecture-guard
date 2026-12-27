@@ -7107,6 +7107,46 @@ test('design guard config is optional, strict, advisory, and reported before set
   assert.match(fs.readFileSync(path.join(repoRoot, 'docs/reference-manual.md'), 'utf8'), /`design` is an optional validated map/);
 });
 
+test('design guard evidence reuses shared owners and keeps findings honest', () => {
+  const read = (relative: string) => fs.readFileSync(path.join(repoRoot, relative), 'utf8');
+  const contract = read('templates/ui_governance.md');
+  for (const pattern of [
+    /visual QA/i,
+    /approved `testing_strategy`/,
+    /target, revision,\s+route, viewport, theme, state, test data, evidence/,
+    /Error\s+pages, wrong\/stale revisions, incompatible targets, and browser failures must\s+not pass/,
+    /exact missing-tooling or target limits/,
+    /never add a mandatory runner or report a\s+missing target\/tooling check as passed/,
+    /Separate automated audit results from manual\s+or AI observations/,
+    /whole-WCAG conformance/,
+    /stable ID/,
+    /policy sets blocking/,
+    /security, architecture, and correctness verdicts stay\s+independent/,
+    /Verify\/PR reports reuse matching design evidence/,
+    /external\/unknown PRs never trigger code\s+execution, package installation, or application\/browser or untrusted evidence\s+network access/,
+    /Trusted forge metadata\/feedback\/check reads and explicitly\s+approved posting operations remain permitted/,
+    /Revision-bound evidence and\s+report semantics remain owned by `testing_strategy`/,
+    /Design Guard \(when enhanced\):[\s\S]*visual QA\s+evidence/,
+    /Design Guard \(when enhanced\):[\s\S]*design findings/,
+  ]) {
+    assert.match(contract, pattern, String(pattern));
+  }
+  assert.doesNotMatch(contract, /- \*\*Visual QA evidence:\*\*/);
+  assert.doesNotMatch(contract, /- \*\*Design findings:\*\*/);
+  assert.match(read('orchestration/governed-test.md'), /visual QA evidence metadata, rendered-evidence validation/);
+  assert.match(read('orchestration/verify.md'), /Reuse matching design evidence/);
+  assert.match(read('orchestration/review-implementation.md'), /When\s+`design\.enhanced` is true, report design findings/);
+  assert.match(read('orchestration/review-implementation.md'), /otherwise\s+preserve the baseline review contract/);
+  assert.match(read('orchestration/review-pr.md'), /For enhanced rendered UI changes when the validated workspace configuration has\s+`design\.enhanced: true`/);
+  assert.match(read('orchestration/review-pr.md'), /When enhanced mode is missing or false, preserve the baseline PR review contract/);
+  assert.match(read('orchestration/review-pr.md'), /Design Evidence Reuse[\s\S]*without\s+a second browser run/);
+  assert.match(read('orchestration/functional-audit.md'), /visual QA\/evidence/);
+  assert.match(read('docs/reference-manual.md'), /Enhanced Design Guard evidence reuses existing `testing_strategy`/);
+  assert.match(read('docs/reference-manual.md'), /trusted forge metadata, feedback, and check reads plus explicitly approved posting operations remain permitted/);
+  assert.match(read('docs/release-notes.md'), /\*\*Design Guard evidence\*\*/);
+  assert.match(read('docs/release-notes.md'), /new runner, report store, dependency, or CI workflow/);
+});
+
 test('vendor mode preserves differing local ui-template overrides', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ui-vendor-override-'));
   try {

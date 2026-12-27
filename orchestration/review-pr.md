@@ -59,6 +59,22 @@ Resolve and apply the `repository_context` template with `architecture-guard res
 
 Change Checks owns source comparison through `source_provenance` (`architecture-guard resolve template source_provenance`) in verification mode; reuse its Source Alignment result for this review. Supply the linked change's provenance owner, approved baseline and available implementation/test evidence, and include the shared report section. Baseline/source-set edits in a pull request are author claims requiring confirmation against trusted base artifacts. Missing provenance or denied reads cannot be reported as complete source alignment. Preserve this review's no-test-execution and posting approval rules.
 
+## Design Evidence Reuse
+
+For enhanced rendered UI changes when the validated workspace configuration has
+`design.enhanced: true`, resolve and apply `ui_governance` with
+`architecture-guard resolve template ui_governance --target <workspace root>`.
+When enhanced mode is missing or false, preserve the baseline PR review contract
+and do not require enhanced design evidence fields. Reuse design evidence
+relevant to changed files and the approved revision without
+a second browser run; explain stale/degraded coverage, keep security and source
+alignment verdicts independent, and never execute code, access application/browser
+or untrusted evidence URLs, or install packages for external or unknown PRs.
+Trusted forge metadata, feedback, and check reads plus explicitly approved review
+posting operations remain permitted. Report design findings with stable IDs and
+policy-derived blocking while preserving advisory/legacy/not-verified/N/A
+separation.
+
 
 ## Operating Constraints
 
