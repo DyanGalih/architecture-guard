@@ -133,6 +133,7 @@ Before any configuration write or test execution, preview the exact targets, own
 1. When re-running tests after a feature or bug fix, reuse existing case identifiers and preserve the reusable case definitions; record new run evidence in the report, test tasks, and test guide, not in the reusable case record.
 2. Preserve existing manual steps, source traceability, case types, levels, environments, and tags; never regenerate case records from scratch or put execution results into the case record.
 3. Report which existing case IDs were reused and where updated evidence was recorded.
+4. Bind retest evidence to the code, specification, test-case, environment, configuration, dependency, and timestamp revisions. Mark affected prior approvals stale when a related revision changes or impact is uncertain; do not force unrelated reruns. Keep automated logic, automated E2E, structured semi-automated, and exploratory outcomes separate, and report required unavailable methods as `Unmet`/`BLOCKED` rather than fabricating a pass.
 
 ## Step 9 — CI Separation
 

@@ -6436,6 +6436,38 @@ test('senior functional test cases define the case record, dual-mode rendition, 
   assert.match(releaseNotes, /## 3\.18\.0[\s\S]*?## 3\.17\.0\n\n- \*\*Governed test scenarios\*\* \(`#112`\)/);
 });
 
+test('strategy-aware testing lanes preserve independent mechanisms, revision freshness, and safe handoffs', () => {
+  const governedTest = orchestrationPrompt('governed-test.md');
+  const functionalAudit = orchestrationPrompt('functional-audit.md');
+  const catalog = orchestrationPrompt('test-catalog.md');
+  const verify = orchestrationPrompt('verify.md');
+  const release = orchestrationPrompt('release.md');
+  const boundary = fs.readFileSync(path.join(repoRoot, 'templates/production_boundary.md'), 'utf8');
+  const strategy = fs.readFileSync(path.join(repoRoot, 'templates/testing_strategy.md'), 'utf8');
+
+  for (const prompt of [governedTest, functionalAudit, catalog, verify, release, boundary]) {
+    assert.match(prompt, /automated logic/i);
+    assert.match(prompt, /automated E2E/i);
+    assert.match(prompt, /structured semi-automated/i);
+    assert.match(prompt, /exploratory/i);
+    assert.match(prompt, /revision/i);
+  }
+  assert.match(governedTest, /missing Playwright MCP remains `Unmet`\/`BLOCKED` while deterministic checks continue separately/);
+  assert.match(governedTest, /numbered manual reproduction actions, inputs, environment, expected result, actual result, evidence, and affected revision/);
+  assert.match(governedTest, /A pass in one row never satisfies another row/);
+  assert.match(functionalAudit, /mark affected baseline approvals stale for reassessment/);
+  assert.match(catalog, /preserve the reusable case definitions/);
+  assert.match(catalog, /required unavailable methods as `Unmet`\/`BLOCKED` rather than fabricating a pass/);
+  assert.match(verify, /This is read-only evidence validation and never runs Playwright MCP/);
+  assert.match(release, /stale, missing, mismatched, `Unmet`, `BLOCKED`, `PARTIAL`, skipped, or unexecuted required evidence blocks release approval/);
+  assert.match(boundary, /Deployment is read-only with respect to test execution/);
+  assert.match(boundary, /MUST NOT run Playwright MCP, semi-automated testing, or exploratory testing/);
+  assert.match(strategy, /Existing projects without a `testing` block continue working unchanged/);
+  assert.match(strategy, /Any future CI\/CD integration requires a separate explicit user decision/);
+  assert.match(governedTest, /do not create a second report schema or verdict engine/);
+  assert.match(catalog, /without adding a new runner, recorder, case schema, or runner abstraction/);
+});
+
 test('discovery detects development versus testing-only tasks and routes each correctly', () => {
   const discover = orchestrationPrompt('governed-discover.md');
   assert.match(discover, /### Step 1\.5 — Task Type Detection/);

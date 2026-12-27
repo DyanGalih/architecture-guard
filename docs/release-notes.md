@@ -1,5 +1,15 @@
 ## Unreleased
 
+- **Strategy-aware testing lanes**: Existing test, audit, catalog, verification,
+  release, and production-boundary owners now carry the shared
+  `testing_strategy` contract through independent mechanism gates and
+  revision-bound evidence. Required missing Playwright MCP is reported
+  `Unmet`/`BLOCKED` while deterministic checks continue separately; confirmed
+  defects retain numbered manual reproduction and suspected findings stay
+  distinct. Related revisions stale affected approvals conservatively,
+  semi-automated/exploratory work remains outside CI by default, and release or
+  deployment consumes matching approved evidence without running MCP. No new
+  runner, schema, dependency, testing config block, or CI workflow is added.
 - **Design Guard core**: Extends the shared `ui_governance` contract with
   optional, advisory enhanced design inventory, profile, brief, traceability,
   preservation, and untrusted-content guidance while preserving existing
