@@ -452,6 +452,12 @@ export function configuredDesign(workspace: string): { config: DesignConfig | nu
   return { config: parsed.data, errors: [] };
 }
 
+export function parseDesignProfileInput(value: unknown): { profile: string | null; error: string | null } {
+  const parsed = designProfileSchema.safeParse(value);
+  if (!parsed.success) return { profile: null, error: 'design.profile: must be a safe profile identifier' };
+  return { profile: parsed.data, error: null };
+}
+
 export function parseTestTargetsInput(input: string): { targets: Record<string, string>; errors: string[] } {
   const targets: Record<string, string> = {};
   const errors: string[] = [];

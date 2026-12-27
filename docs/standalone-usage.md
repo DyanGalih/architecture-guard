@@ -148,6 +148,9 @@ Flags:
 | `--claude-agent-teams` | (none) | Enable Claude Code Agent Teams (Beta / Experimental): sets `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` in `.claude/settings.json` and generates one agent type per role in `.claude/agents/agteam-<role>.md`. |
 | `--team-activation` | `auto \| ask \| manual` | Coordinated execution activation mode (default: `auto` when team roles are enabled). |
 | `--team-isolation` | `auto \| worktree \| shared` | Workspace isolation for concurrent writer implementors (default: `auto`). |
+| `--design-enhanced` | (none) | Enable Enhanced Design Guard for rendered UI work. |
+| `--no-design-enhanced` | (none) | Select Standard Design Guard mode while retaining a valid existing profile. |
+| `--design-profile <profile>` | `professional-portfolio`, `enterprise-application`, … | Set the advisory Design Guard profile; alone it does not activate Enhanced mode. |
 
 Positional target:
 
@@ -156,6 +159,37 @@ architecture-guard init /path/to/project --yes --agent claude --framework opensp
 ```
 
 The target argument specifies which directory to install into (default: current directory).
+
+## Design Guard Configuration
+
+Design Guard has two modes: **Standard** (existing UI governance, the backward-compatible default) and **Enhanced** (advisory design profiles, visual evidence, design acceptance criteria, and enhanced UI verification for rendered UI work only; non-UI tasks remain unaffected). Interactive `architecture-guard init` asks for this after existing configuration prompts and explains both modes; existing valid configuration shows a Keep/Change choice, and invalid existing configuration is reported rather than silently replaced.
+
+Non-interactive examples:
+
+```bash
+# Standard mode remains the default and preserves existing valid settings
+architecture-guard init . --yes --agent codex --framework openspec --commands init
+
+# Enable Enhanced with a supported profile
+architecture-guard init . --yes --agent codex --framework openspec --commands init \
+  --design-enhanced --design-profile professional-portfolio
+
+# Disable Enhanced while retaining a valid profile preference
+architecture-guard init . --yes --agent codex --framework openspec --commands init \
+  --no-design-enhanced
+```
+
+Precedence is explicit CLI options > explicit interactive selection > existing valid workspace configuration > effective Standard default. `--design-profile` alone updates the profile preference without activating Enhanced; Enhanced without a profile leaves `profile` unset; simultaneous `--design-enhanced` and `--no-design-enhanced` is rejected before writes; repeated same options follow Commander last-value behavior; invalid profile identifiers fail with actionable errors before workspace changes. `--yes` never prompts and preserves existing valid Design Guard settings when no design option is supplied.
+
+Supported profile identifiers (all advisory; existing project conventions remain authoritative): `enterprise-application`, `mobile-first-application`, `marketing-website`, `professional-portfolio`, `immersive-experience`, `ecommerce`, and `custom`; safe custom identifiers matching letters, numbers, `_` or `-` (max 64 characters, no control characters) are also accepted. Manual YAML configuration in `.architecture-guard/config.yml` is supported:
+
+```yaml
+design:
+  enhanced: true
+  profile: professional-portfolio
+```
+
+Design Guard configuration is independent from `--ui-template` scaffolding and never overwrites an existing layout constitution. Run `architecture-guard validate-setup .` to see `Design: enhanced|standard (profile: <profile-or-unset>)` and the final init summary prints the effective `Design Guard:` value. MotionSites AI is acknowledged in README credits as an external creative design reference only, not a dependency or bundled integration; optional external design references remain read-only under the Reference Manual policy.
 
 ## 8. SDD Adapter Resolution in Practice
 

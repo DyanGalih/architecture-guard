@@ -10,7 +10,7 @@ import { listCategoryResources, resolveResource } from './resolve';
 
 const ROOT_DIR = path.join(__dirname, '..', '..');
 const { resolveForge, installForges, materializeForgeTokens } = require('./forge');
-import { CritiqueLevel, configuredCritiqueLevel, configuredRepositories, configuredTestTargets, detectNestedRepositories, isCritiqueLevel, isGitRepository, parseTestTargetsInput, readWorkspaceConfig } from './repositories';
+import { CritiqueLevel, DesignConfig, DESIGN_PROFILES, configuredCritiqueLevel, configuredDesign, configuredRepositories, configuredTestTargets, detectNestedRepositories, isCritiqueLevel, isGitRepository, parseDesignProfileInput, parseTestTargetsInput, readWorkspaceConfig } from './repositories';
 
 // ponytail: stdin detection is the trickiest part of a prompt-style installer.
 // Node has no synchronous peek on stdin, so we distinguish three cases:
@@ -331,7 +331,13 @@ function setNestedConfigBoolean(doc: any, YAML: any, section: string, key: strin
   doc.set(section, { [key]: value });
 }
 
-function writeInstallerConfig(configPath: string, adapter: string, repositories: unknown = null, agentTeams: TeamConfiguration | null = null, autopilot: boolean | null = null, critiqueLevel: CritiqueLevel | null = null, housekeepingIncludeOrigin: boolean | null = null, testTargets: Record<string, string> | null = null) {
+function designConfigRecord(design: DesignConfig) {
+  return design.profile !== undefined
+    ? { profile: design.profile, enhanced: design.enhanced }
+    : { enhanced: design.enhanced };
+}
+
+function writeInstallerConfig(configPath: string, adapter: string, repositories: unknown = null, agentTeams: TeamConfiguration | null = null, autopilot: boolean | null = null, critiqueLevel: CritiqueLevel | null = null, housekeepingIncludeOrigin: boolean | null = null, testTargets: Record<string, string> | null = null, design: DesignConfig | null = null) {
   const YAML = require('yaml');
   let cleanAgentTeams = null;
   if (agentTeams) {
@@ -347,7 +353,8 @@ function writeInstallerConfig(configPath: string, adapter: string, repositories:
       ...(autopilot !== null ? { approvals: { autopilot } } : { approvals: { autopilot: false } }),
       ...(housekeepingIncludeOrigin !== null ? { housekeeping: { include_origin: housekeepingIncludeOrigin } } : { housekeeping: { include_origin: false } }),
       ...(critiqueLevel ? { critique: { level: critiqueLevel } } : {}),
-      ...(testTargets && Object.keys(testTargets).length ? { test_targets: testTargets } : {})
+      ...(testTargets && Object.keys(testTargets).length ? { test_targets: testTargets } : {}),
+      ...(design ? { design: designConfigRecord(design) } : {})
     };
     fs.writeFileSync(configPath, YAML.stringify(initial));
     return;
@@ -392,6 +399,21 @@ function writeInstallerConfig(configPath: string, adapter: string, repositories:
     else doc.set('critique', { level: critiqueLevel });
   }
   if (testTargets && Object.keys(testTargets).length) doc.set('test_targets', testTargets);
+  if (design) {
+    const existingDesign: any = doc.get('design');
+    const existingDesignRead = configuredDesign(path.dirname(path.dirname(configPath)));
+    const existingConfigValid = existingDesignRead.errors.length === 0 && existingDesignRead.config !== null;
+    const isDesignMap = existingConfigValid && YAML.isMap(existingDesign) && existingDesign.items.every((pair: any) => {
+      const key = pair.key && typeof pair.key === 'object' && 'value' in pair.key ? pair.key.value : pair.key;
+      return key === 'profile' || key === 'enhanced';
+    });
+    if (isDesignMap) {
+      existingDesign.set('enhanced', design.enhanced);
+      if (design.profile !== undefined) existingDesign.set('profile', design.profile);
+    } else {
+      doc.set('design', designConfigRecord(design));
+    }
+  }
   fs.writeFileSync(configPath, String(doc));
 }
 
@@ -1459,6 +1481,163 @@ function scaffoldUiTemplate(targetDir: string, adapter: string, templateName: st
   console.log(`  + Scaffolded ${relDest} from ui-template "${templateName}"`);
 }
 
+const DESIGN_PROFILE_DESCRIPTIONS: Record<string, string> = {
+  'enterprise-application': 'Enterprise application',
+  'mobile-first-application': 'Mobile-first application',
+  'marketing-website': 'Marketing website',
+  'professional-portfolio': 'Professional portfolio',
+  'immersive-experience': 'Immersive experience',
+  'ecommerce': 'E-commerce',
+  'custom': 'Custom or unspecified design direction',
+};
+
+const FRONTEND_DEPENDENCIES = new Set([
+  'react', 'react-dom', 'next', 'vue', 'nuxt', '@angular/core', 'svelte',
+  'react-native', 'expo', '@remix-run/react', 'astro', 'solid-js', 'preact',
+]);
+
+function detectFrontendEvidence(targetDir: string, codeDirectory: string | null): string[] {
+  const roots = [...new Set(([codeDirectory, targetDir] as Array<string | null>).filter((dir): dir is string => typeof dir === 'string' && dir.length > 0 && fs.existsSync(dir)))];
+  const evidence = new Set<string>();
+  for (const root of roots) {
+    const pkgPath = path.join(root, 'package.json');
+    if (fs.existsSync(pkgPath)) {
+      try {
+        const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+        for (const section of ['dependencies', 'devDependencies', 'peerDependencies']) {
+          const deps = pkg && typeof pkg[section] === 'object' && pkg[section] ? Object.keys(pkg[section]) : [];
+          for (const dep of deps) {
+            if (FRONTEND_DEPENDENCIES.has(dep)) evidence.add(`dependency:${dep}`);
+          }
+        }
+      } catch {
+        // Advisory hint only; malformed package metadata is ignored.
+      }
+    }
+    for (const name of ['components', 'pages', 'views', 'templates', 'public']) {
+      for (const candidate of [path.join(root, name), path.join(root, 'src', name)]) {
+        try {
+          if (fs.statSync(candidate).isDirectory()) {
+            evidence.add(`directory:${path.relative(root, candidate).replace(/\\/g, '/')}`);
+          }
+        } catch {
+          // Directory is absent; continue checking evidence.
+        }
+      }
+    }
+  }
+  return [...evidence].sort().slice(0, 8);
+}
+
+function validateDesignCliOptions(opts: Record<string, any>): { profile?: string } {
+  const rawArgs = Array.isArray(opts.rawArgs) ? opts.rawArgs.map(String) : [];
+  if (rawArgs.includes('--design-enhanced') && rawArgs.includes('--no-design-enhanced')) {
+    throw new Error('--design-enhanced and --no-design-enhanced cannot be used together');
+  }
+  if (opts.designProfile !== undefined) {
+    if (typeof opts.designProfile !== 'string') {
+      throw new Error('--design-profile requires a safe profile identifier');
+    }
+    const parsed = parseDesignProfileInput(opts.designProfile);
+    if (parsed.error || !parsed.profile) {
+      throw new Error('--design-profile must be a safe profile identifier using letters, numbers, "_" or "-" (max 64 characters, no control characters)');
+    }
+    return { profile: parsed.profile };
+  }
+  return {};
+}
+
+async function configureDesignGuard(targetDir: string, opts: Record<string, any>, workspaceRepositories: any): Promise<DesignConfig | null> {
+  const existingRead = configuredDesign(targetDir);
+  const existing = existingRead.config;
+  const explicitEnabled = typeof opts.designEnhanced === 'boolean' ? opts.designEnhanced : undefined;
+  const profileFlag = typeof opts.designProfile === 'string' ? opts.designProfile : undefined;
+  const hasFlag = explicitEnabled !== undefined || profileFlag !== undefined;
+
+  if (existingRead.errors.length) {
+    const message = existingRead.errors.join('; ');
+    if (hasFlag) {
+      console.log(`  ! Existing Design Guard configuration is invalid; replacing with explicit options: ${message}`);
+    } else if (opts.yes) {
+      throw new Error(`Invalid existing Design Guard configuration: ${message}`);
+    } else {
+      console.log(`\nExisting Design Guard configuration is invalid:\n  - ${existingRead.errors.join('\n  - ')}`);
+      const change = String(await ask('Change Design Guard configuration? (y/n): ', null)).trim().toLowerCase();
+      if (!['y', 'yes'].includes(change)) {
+        throw new Error(`Invalid existing Design Guard configuration: ${message}`);
+      }
+    }
+  }
+
+  if (hasFlag) {
+    const enhanced = explicitEnabled !== undefined ? explicitEnabled : (existing ? existing.enhanced : false);
+    const profile = profileFlag !== undefined ? profileFlag : (existing ? existing.profile : undefined);
+    return profile !== undefined ? { enhanced, profile } : { enhanced };
+  }
+
+  if (opts.yes) return null;
+
+  if (existing && !existingRead.errors.length) {
+    console.log(`\nExisting Design Guard configuration:\n\n  Mode: ${existing.enhanced ? 'Enhanced' : 'Standard'}\n  Profile: ${existing.profile ?? 'unset'}`);
+    const keep = await ask('Keep current Design Guard configuration?', [
+      { name: 'Keep existing configuration (recommended)', value: 'keep' },
+      { name: 'Change configuration', value: 'change' },
+    ]);
+    if (keep !== 'change') return null;
+  }
+
+  const evidence = detectFrontendEvidence(targetDir, workspaceRepositories.codeDirectory || null);
+  const recommendEnhanced = evidence.length > 0;
+  if (evidence.length) {
+    console.log(`  Frontend evidence found (${evidence.join(', ')}); recommending Enhanced with neutral profile guidance.`);
+  } else {
+    console.log('  No frontend evidence found; recommending Standard.');
+  }
+  const standardChoice = { name: 'Standard — existing UI governance (compatible default)', value: 'standard' };
+  const enhancedChoice = { name: 'Enhanced — design profiles, visual evidence, design acceptance criteria and enhanced UI verification', value: 'enhanced' };
+  const modeChoices = recommendEnhanced
+    ? [
+        { ...enhancedChoice, name: `${enhancedChoice.name} (recommended)` },
+        standardChoice,
+      ]
+    : [
+        { ...standardChoice, name: `${standardChoice.name} (recommended)` },
+        enhancedChoice,
+      ];
+  const modeAnswer = await ask('Select design governance mode:', modeChoices);
+  if (modeAnswer === null || modeAnswer === undefined) return null;
+  if (modeAnswer !== 'enhanced') {
+    const profile = existing?.profile;
+    return profile !== undefined ? { enhanced: false, profile } : { enhanced: false };
+  }
+
+  const currentProfile = existing?.profile;
+  const profileChoices = [
+    ...DESIGN_PROFILES.map(id => ({
+      name: `${DESIGN_PROFILE_DESCRIPTIONS[id] ?? id} (${id})${id === currentProfile ? ' — current' : ''}`,
+      value: id,
+    })),
+    { name: 'Enter another safe custom profile identifier…', value: '__custom__' },
+  ];
+  const profileAnswer = await ask('Select a Design Guard profile (advisory; project conventions remain authoritative):', profileChoices);
+  let profile: string | undefined;
+  if (profileAnswer === '__custom__') {
+    const customAnswer = await ask('Enter a safe custom profile identifier:', null);
+    if (customAnswer && String(customAnswer).trim()) {
+      const parsed = parseDesignProfileInput(customAnswer);
+      if (parsed.error || !parsed.profile) throw new Error(`Invalid design profile: ${parsed.error ?? 'must be a safe profile identifier'}`);
+      profile = parsed.profile;
+    } else {
+      profile = currentProfile;
+    }
+  } else if (profileAnswer) {
+    profile = profileAnswer;
+  } else {
+    profile = currentProfile;
+  }
+  return profile !== undefined ? { enhanced: true, profile } : { enhanced: true };
+}
+
 async function finalizeWorkspaceInstall(
   targetDir: string,
   selectedAgents: string[],
@@ -1471,7 +1650,8 @@ async function finalizeWorkspaceInstall(
   housekeepingIncludeOrigin: boolean | null,
   testTargets: Record<string, string> | null,
   selectedCommands: string[],
-  opts: Record<string, any>
+  opts: Record<string, any>,
+  designConfig: DesignConfig | null = null
 ) {
   const runtimeDir = path.join(targetDir, '.architecture-guard');
   fs.mkdirSync(runtimeDir, { recursive: true });
@@ -1486,7 +1666,7 @@ async function finalizeWorkspaceInstall(
   const adapter = framework === "none" ? "generic" : framework;
   installAdapters(targetDir, opts.overwrite === "skip" || opts.overwrite === "keep-both", adapter);
 
-  writeInstallerConfig(path.join(runtimeDir, 'config.yml'), adapter, workspaceRepositories.record, agentTeamsConfig, autopilotConfig, critiqueLevel, housekeepingIncludeOrigin, testTargets);
+  writeInstallerConfig(path.join(runtimeDir, 'config.yml'), adapter, workspaceRepositories.record, agentTeamsConfig, autopilotConfig, critiqueLevel, housekeepingIncludeOrigin, testTargets, designConfig);
   for (const message of workspaceRepositories.messages) console.log(message);
   fs.writeFileSync(path.join(runtimeDir, 'selected-adapter'), `${adapter}\n`);
   installForges(targetDir, opts.overwrite === "skip" || opts.overwrite === "keep-both");
@@ -1518,6 +1698,8 @@ async function finalizeWorkspaceInstall(
   console.log(`Adapter: .architecture-guard/adapters/${adapter}.md`);
   console.log(`Forge: .architecture-guard/forges/${forge}.md`);
   console.log('Resolution: .architecture-guard/adapters/resolve.md');
+  const effectiveDesign = designConfig ?? configuredDesign(targetDir).config ?? { enhanced: false };
+  console.log(`Design Guard: ${effectiveDesign.enhanced ? 'enhanced' : 'standard'} (profile: ${effectiveDesign.profile ?? 'unset'})`);
 }
 
 async function configureBooleanConfigOption(
@@ -1640,7 +1822,8 @@ async function runInit(targetDir: string, opts: Record<string, any>) {
   const critiqueLevel = await configureCritiqueLevel(targetDir, opts);
   const housekeepingIncludeOrigin = await configureHousekeepingOrigin(targetDir, opts);
   const testTargets = await configureTestTargets(targetDir, opts);
-  await finalizeWorkspaceInstall(targetDir, selectedAgents, framework, forge, workspaceRepositories, agentTeamsConfig, autopilotConfig, critiqueLevel, housekeepingIncludeOrigin, testTargets, selectedCommands, opts);
+  const designConfig = await configureDesignGuard(targetDir, opts, workspaceRepositories);
+  await finalizeWorkspaceInstall(targetDir, selectedAgents, framework, forge, workspaceRepositories, agentTeamsConfig, autopilotConfig, critiqueLevel, housekeepingIncludeOrigin, testTargets, selectedCommands, opts, designConfig);
 }
 
 export async function runInstallCommand(target: any, opts: any) {
@@ -1650,6 +1833,15 @@ export async function runInstallCommand(target: any, opts: any) {
   // Checked before anything is read or written, so an invalid level changes nothing.
   if (opts.critique !== undefined && !isCritiqueLevel(opts.critique)) {
     throw new Error(`--critique must be standard or high (got "${opts.critique}")`);
+  }
+  const designOptions = validateDesignCliOptions(opts);
+  if (designOptions.profile !== undefined) opts.designProfile = designOptions.profile;
+  const hasExplicitDesignOption = typeof opts.designEnhanced === 'boolean' || opts.designProfile !== undefined;
+  if (opts.yes && !hasExplicitDesignOption) {
+    const existingDesign = configuredDesign(targetDir);
+    if (existingDesign.errors.length) {
+      throw new Error(`Invalid existing Design Guard configuration: ${existingDesign.errors.join('; ')}`);
+    }
   }
   if (opts.uiTemplate !== undefined) {
     validateUiTemplateOption(targetDir, opts.uiTemplate);

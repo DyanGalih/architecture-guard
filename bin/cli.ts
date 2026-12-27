@@ -52,12 +52,16 @@ program
   .option('--housekeeping-origin', 'Include remote git origin in ag-housekeeping inventory (default: local only)')
   .option('--no-housekeeping-origin', 'Keep ag-housekeeping local-only and never touch git origin (default)')
   .option('--critique <level>', 'standard | high: how critically each phase reviews the work it receives (default: standard)')
+  .option('--design-enhanced', 'Enable enhanced Design Guard for rendered UI work')
+  .option('--no-design-enhanced', 'Disable enhanced Design Guard (Standard mode)')
+  .option('--design-profile <profile>', 'Design Guard profile identifier (advisory; supports known or safe custom identifiers)')
   .option('--ui-template <name>', 'Scaffold frontend layout.md from a ui-template (e.g., ant)')
   .action(async (target, options) => {
     try {
       if (options.claudeTeams) {
         options.claudeAgentTeams = true;
       }
+      options.rawArgs = process.argv.slice(2);
       await runInstallCommand(target, options);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
