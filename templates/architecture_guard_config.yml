@@ -62,6 +62,13 @@ context:
 #   exceptions: []
 #   feature_overrides: []
 
+# Optional Design Guard settings. This map is advisory and opt-in; discovery never persists profile suggestions.
+# `profile` accepts a known or custom safe identifier. `enhanced: true` enables enhanced Design Guard behavior
+# only for rendered UI work. Validation is owned by cli/repositories.ts and reported by validate-setup.
+# design:
+#   profile: enterprise-application
+#   enhanced: true
+
 # How critically each phase reviews the work it receives: standard (default) or high. `high` only adds checks; no level
 # removes a safety rule or an approval gate. A single run can use `--critique high` without changing it.
 # critique:

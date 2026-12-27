@@ -1,5 +1,10 @@
 ## Unreleased
 
+- **Design Guard core**: Extends the shared `ui_governance` contract with
+  optional, advisory enhanced design inventory, profile, brief, traceability,
+  preservation, and untrusted-content guidance while preserving existing
+  resources and non-UI behavior.
+
 - **Testing strategy foundation**: Adds the shared `testing_strategy` contract
   covering automated logic, focused automated Playwright E2E, semi-automated
   Playwright MCP functional testing, and AI-assisted exploratory testing.

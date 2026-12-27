@@ -65,6 +65,12 @@ specification. Carry forward its discovered project conventions, applicable
 state matrix, accessibility obligations, and rendered-evidence requirements.
 For non-UI work, record the contract as **Not applicable**.
 
+For enhanced UI work, keep the approved design brief in the existing discovery
+and specification artifacts. Carry stable `DESIGN-NN` criteria, Source
+Provenance, approval/decline behavior, stale-dependent handling, unmet
+references, and rejection of unsupported or fabricated claims forward without
+creating an unapproved artifact path.
+
 ## Orchestration Flow
 
 ### Write Approval Gate

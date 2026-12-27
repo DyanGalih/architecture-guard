@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 import { missingAdapterKeys } from './install';
 import { listCategoryResources, resolveResource } from './resolve';
 import { detectForge, missingForgeKeys } from './forge';
-import { REPOSITORY_NAME, configuredCritiqueLevel, configuredE2eEvidence, configuredE2eLocation, configuredRepositories, configuredTestingStrategy, configuredTestTargets, detectNestedRepositories, insideWorkspace, isGitRepository, parseTestTargetsInput, rawRepositoryEntries, resolvesInsideOwningRepository } from './repositories';
+import { REPOSITORY_NAME, configuredCritiqueLevel, configuredDesign, configuredE2eEvidence, configuredE2eLocation, configuredRepositories, configuredTestingStrategy, configuredTestTargets, detectNestedRepositories, insideWorkspace, isGitRepository, parseTestTargetsInput, rawRepositoryEntries, resolvesInsideOwningRepository } from './repositories';
 import { spawnSync } from 'node:child_process';
 import { ignoredByOwningRepository } from './hygiene';
 
@@ -46,6 +46,14 @@ function appendTestingStrategyChecks(projectRoot: string, add: (level: Level, me
   }
 }
 
+function appendDesignChecks(projectRoot: string, add: (level: Level, message: string) => void) {
+  const design = configuredDesign(projectRoot);
+  for (const error of design.errors) add('fail', error);
+  if (design.config) {
+    add('info', `Design: ${design.config.enhanced ? 'enhanced' : 'standard'} (profile: ${design.config.profile ?? 'unset'})`);
+  }
+}
+
 export function validateSetup(projectRoot: string, sessionRoot: string = process.cwd(), candidateTargets?: string): Check[] {
   const checks: Check[] = [];
   const add = (level: Level, message: string) => checks.push({ level, message });
@@ -55,6 +63,7 @@ export function validateSetup(projectRoot: string, sessionRoot: string = process
   if (critique.warning) add('warn', critique.warning);
   add('info', `Critique level: ${critique.level}`);
   appendTestingStrategyChecks(projectRoot, add);
+  appendDesignChecks(projectRoot, add);
 
   const selectedPath = path.join(runtimeDir, 'selected-adapter');
   if (!fs.existsSync(selectedPath)) {

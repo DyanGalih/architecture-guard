@@ -399,6 +399,59 @@ export function configuredTestingStrategy(workspace: string): { config: TestingS
   return { config, errors: [] };
 }
 
+// `design`: optional advisory UI governance settings. Read and validated only here, the owner of config.yml.
+export const DESIGN_PROFILES = [
+  'enterprise-application',
+  'mobile-first-application',
+  'marketing-website',
+  'professional-portfolio',
+  'immersive-experience',
+  'ecommerce',
+  'custom',
+] as const;
+const designProfileSchema = z.string()
+  .trim()
+  .min(1, 'must be a non-empty profile identifier')
+  .max(64, 'must be at most 64 characters')
+  .regex(/^[a-z0-9][a-z0-9_-]*$/i, 'must use only letters, numbers, "_" or "-"')
+  .refine(value => !hasUnsafeControlCharacter(value), 'must not contain control characters');
+const designSchema = z.object({
+  profile: designProfileSchema.optional(),
+  enhanced: z.boolean().optional().default(false),
+}).strict();
+export type DesignConfig = z.infer<typeof designSchema>;
+
+function safeDesignPathSegment(segment: unknown): string {
+  const value = String(segment);
+  return /^[a-zA-Z0-9_.-]+$/.test(value) ? value : '(invalid field name)';
+}
+
+function designIssueErrors(issues: Array<{ code: string; path: PropertyKey[]; keys?: string[] }>): string[] {
+  return issues.flatMap(issue => {
+    if (issue.code === 'unrecognized_keys' && issue.keys?.length) {
+      return issue.keys.map(key => `design.${safeDesignPathSegment(key)}: unknown field`);
+    }
+    const field = issue.path.length ? issue.path.map(safeDesignPathSegment).join('.') : '(root)';
+    const message = field === 'profile'
+      ? 'must be a safe profile identifier'
+      : field === 'enhanced'
+        ? 'must be true or false'
+        : 'invalid value';
+    return [`design.${field}: ${message}`];
+  });
+}
+
+export function configuredDesign(workspace: string): { config: DesignConfig | null; errors: string[] } {
+  const value = readWorkspaceConfig(workspace)?.design;
+  if (value === undefined || value === null) return { config: null, errors: [] };
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    return { config: null, errors: ['design must be a map containing optional profile and enhanced fields'] };
+  }
+  const parsed = designSchema.safeParse(value);
+  if (!parsed.success) return { config: null, errors: designIssueErrors(parsed.error.issues) };
+  return { config: parsed.data, errors: [] };
+}
+
 export function parseTestTargetsInput(input: string): { targets: Record<string, string>; errors: string[] } {
   const targets: Record<string, string> = {};
   const errors: string[] = [];

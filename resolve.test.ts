@@ -300,3 +300,21 @@ test('lists and resolves bundled ui-template ant with local override and travers
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('resolves ui_governance with local override precedence', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ui-governance-'));
+  try {
+    const bundled = resolveResource('template', 'ui_governance', { target: root });
+    assert.strictEqual(bundled.source, 'bundled');
+    assert.match(bundled.content, /# UI Governance Contract/);
+    const localDir = path.join(root, '.architecture-guard', 'templates');
+    fs.mkdirSync(localDir, { recursive: true });
+    fs.writeFileSync(path.join(localDir, 'ui_governance.md'), '# Local UI Governance');
+    const overridden = resolveResource('template', 'ui_governance', { target: root });
+    assert.strictEqual(overridden.source, 'local');
+    assert.strictEqual(overridden.content, '# Local UI Governance');
+    assert.throws(() => resolveResource('template', '../ui_governance', { target: root }), /path traversal detected/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
