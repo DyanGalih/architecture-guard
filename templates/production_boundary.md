@@ -25,6 +25,10 @@ Before the separate production workflow may deploy a merged revision, require:
    - the intended deployment commit equals `landed_revision`.
 7. If any item is missing, unverified, `Unavailable`, or `Degraded`, report `Blocked`, name the missing evidence, and emit no production action or recommendation. Never guess a landed revision or substitute the pull request head SHA except under the confirmed fast-forward exception.
 
+## Testing Strategy Handoff
+
+Before deployment authorization, consume the existing governed-test summary/report and final verification evidence through `testing_strategy`. Automated logic, automated E2E, structured semi-automated, and exploratory obligations MUST remain independent and carry code, specification, test-case, environment, configuration, dependency, timestamp, and per-case/per-mechanism outcome metadata. Required stale, missing, mismatched, `Unmet`, `BLOCKED`, `PARTIAL`, skipped, or unexecuted evidence blocks authorization. Deployment is read-only with respect to test execution: it MUST NOT run Playwright MCP, semi-automated testing, or exploratory testing, and it MUST NOT treat one passing mechanism as another mechanism's approval.
+
 ## Post-deployment Verification Evidence
 
 After the separate production workflow deploys the revision, require:
