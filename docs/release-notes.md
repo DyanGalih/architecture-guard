@@ -42,6 +42,14 @@
   and report/verification owners without a separate image-diff engine, report
   store, dependency, or CI workflow.
 
+- **Design Guard baseline revision compatibility**: Clarifies that an approved
+  baseline may come from an earlier revision while current-run evidence must
+  match the reviewed revision and other baseline identity fields must remain
+  compatible; incompatible identity or reviewed-revision mismatches are
+  non-comparable and never drift or regression verdicts. Reuses existing
+  project Playwright baselines and report/verification owners without a new
+  dependency, runner, image-diff engine, report store, or CI workflow.
+
 - **Testing strategy foundation**: Adds the shared `testing_strategy` contract
   covering automated logic, focused automated Playwright E2E, semi-automated
   Playwright MCP functional testing, and AI-assisted exploratory testing.
