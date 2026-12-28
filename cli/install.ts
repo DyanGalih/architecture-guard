@@ -7,6 +7,7 @@ import type { HostRoleDescriptor } from './role-setup';
 import { roleAgentName, installCodexRoles, planCodexRoles, validateProfile, assertRolePath, CODEX_ROLES, AGY_ROLES, OPENCODE_ROLES, planRoles, installRoles } from './role-setup';
 import { planCodexConfig, applyCodexConfig } from './codex-config';
 import { listCategoryResources, resolveResource } from './resolve';
+import { installResourceTransaction } from './resource-integrity';
 
 const ROOT_DIR = path.join(__dirname, '..', '..');
 const { resolveForge, installForges, materializeForgeTokens } = require('./forge');
@@ -742,18 +743,16 @@ ${sectionEnd}`;
 
 async function installRuntimeResources(runtimeDir: string, opts: any = {}) {
   const overwrite = typeof opts === 'object' && opts !== null ? opts.overwrite : (opts ? 'replace' : null);
-  for (const dir of REQUIRED_RESOURCES) {
-    const destination = path.join(runtimeDir, dir);
-    if (overwrite === 'skip') {
-      if (fs.existsSync(destination)) {
-        continue;
-      }
-    }
-    fs.cpSync(path.join(ROOT_DIR, dir), destination, {
-      recursive: true,
-      force: dir !== 'ui-templates' || overwrite === 'replace',
-    });
-  }
+  const packageMetadata = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8')) as { version?: string };
+  if (!packageMetadata.version) throw new Error('Package metadata has no version; cannot publish the resource revision marker.');
+  installResourceTransaction({
+    resourceRoot: runtimeDir,
+    sourceRoot: ROOT_DIR,
+    resourceDirs: REQUIRED_RESOURCES,
+    overwrite,
+    packageVersion: packageMetadata.version,
+    publishMarker: true,
+  });
 }
 
 function validateRuntimeResources() {
@@ -1657,9 +1656,7 @@ async function finalizeWorkspaceInstall(
   fs.mkdirSync(runtimeDir, { recursive: true });
 
   const isVendor = Boolean(opts.vendor || opts.full);
-  if (isVendor) {
-    await installRuntimeResources(runtimeDir, opts);
-  } else {
+  if (!isVendor) {
     pruneVendoredCopies(runtimeDir, opts.overwrite);
   }
 
@@ -1689,6 +1686,9 @@ async function finalizeWorkspaceInstall(
 
   if (opts.uiTemplate) {
     scaffoldUiTemplate(targetDir, adapter, opts.uiTemplate, opts.overwrite);
+  }
+  if (isVendor) {
+    await installRuntimeResources(runtimeDir, opts);
   }
 
   console.log('\nInstallation complete!');
