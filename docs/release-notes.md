@@ -41,6 +41,13 @@
   honest report/verification reuse. Reuses existing project Playwright baselines
   and report/verification owners without a separate image-diff engine, report
   store, dependency, or CI workflow.
+- **Design Guard initial-baseline approval**: Clarifies that initial visual
+  baselines accept recorded baseline absence plus the proposed capture as
+  approval evidence while baseline updates keep explicit before/after approval
+  and automatic updates, secret-containing captures, and unapproved baseline
+  commits remain refused. Reuses existing project Playwright baselines and
+  report/verification owners without a new dependency, runner, image-diff
+  engine, report store, or CI workflow.
 
 - **Testing strategy foundation**: Adds the shared `testing_strategy` contract
   covering automated logic, focused automated Playwright E2E, semi-automated
