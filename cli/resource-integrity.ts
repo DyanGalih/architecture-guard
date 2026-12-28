@@ -885,7 +885,15 @@ export function installResourceTransaction(options: {
       previous.set(relative, Boolean(destinationStat));
       if (destinationStat) fs.cpSync(destination, path.join(backup, ...relative.split('/')), { recursive: true, force: true });
       if (options.overwrite === 'skip' && destinationStat) continue;
-      fs.cpSync(source, destination, { recursive: true, force: relative !== 'ui-templates' || options.overwrite === 'replace' });
+      // Design Guard's contract is a supported local override; only explicit
+      // replace may overwrite it during an upgrade.
+      const preserveDesignOverride = options.overwrite !== 'replace' && relative === 'templates'
+        && fs.existsSync(path.join(destination, 'ui_governance.md'));
+      fs.cpSync(source, destination, {
+        recursive: true,
+        force: relative !== 'ui-templates' || options.overwrite === 'replace',
+        filter: sourcePath => !preserveDesignOverride || path.relative(source, sourcePath) !== 'ui_governance.md',
+      });
     }
     if (options.publishMarker === false) return null;
     return publishRevisionMarker({
