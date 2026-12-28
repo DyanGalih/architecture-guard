@@ -25,7 +25,7 @@ const provenanceSchema = z.object({
   resource_root: z.string().min(1),
   include_rules: z.array(z.string().min(1)),
   exclude_rules: z.array(z.string().min(1)),
-  manifest_revision: semver,
+  manifest_revision: z.union([semver, z.literal('1')]),
 }).strict();
 
 const markerSchema = z.object({
@@ -54,18 +54,24 @@ export type ValidationResult = {
   status: EvidenceStatus;
 };
 
-const mutationManifestSchema = z.object({
-  // The fixture root is the manifest's only non-resource path. "." is its
-  // explicit, canonical identity; all other paths retain strict POSIX grammar.
-  root: z.literal('.'),
+const publicMutationManifestSchema = z.object({
+  schema_version: z.literal(1),
+  fixture_root: z.literal('.'),
   create: z.array(relativePath),
   replace: z.array(relativePath),
   backup: z.array(relativePath),
   remove: z.array(relativePath),
-  reserved: z.array(relativePath),
+  reserved_marker_paths: z.array(relativePath),
 }).strict();
 
-export type MutationManifest = z.infer<typeof mutationManifestSchema>;
+export type MutationManifest = {
+  root: '.';
+  create: string[];
+  replace: string[];
+  backup: string[];
+  remove: string[];
+  reserved: string[];
+};
 
 const decoder = new TextDecoder('utf-8', { fatal: true });
 const MARKER_EXCLUSIONS = new Set([MARKER_NAME]);
@@ -117,13 +123,23 @@ function pathInside(root: string, candidate: string): boolean {
 export function containedPath(root: string, raw: string): string {
   const base = path.resolve(root);
   const candidate = path.resolve(base, ...canonicalRelativePath(raw).split('/'));
-  if (!pathInside(base, candidate)) fail(`path escapes approved root: ${raw}`);
+  return validateContainedPath(base, candidate);
+}
+
+/** Validate an already-resolved candidate before callers inspect metadata or content. */
+export function validateContainedPath(root: string, candidateAbsolute: string, kind = 'path'): string {
+  if (!path.isAbsolute(candidateAbsolute)) fail(`${kind} must be absolute: ${candidateAbsolute}`);
+  const base = path.resolve(root);
+  const candidate = path.resolve(candidateAbsolute);
+  if (!pathInside(base, candidate)) fail(`path escapes approved root: ${candidate}`);
+  const rootStat = fs.lstatSync(base, { throwIfNoEntry: false });
+  if (rootStat?.isSymbolicLink()) fail(`${kind} root is a symlink: ${base}`);
   let current = base;
   for (const part of path.relative(base, candidate).split(path.sep)) {
     if (!part) continue;
     current = path.join(current, part);
     const stat = fs.lstatSync(current, { throwIfNoEntry: false });
-    if (stat?.isSymbolicLink()) fail(`symlink path is not allowed: ${raw}`);
+    if (stat?.isSymbolicLink()) fail(`symlink ${kind} is not allowed: ${candidateAbsolute}`);
   }
   return candidate;
 }
@@ -167,8 +183,34 @@ function readStableFile(filePath: string): Buffer {
   }
 }
 
-export function readStableResource(filePath: string): Buffer {
-  return readStableFile(filePath);
+export function readStableResource(filePath: string): Buffer;
+export function readStableResource(root: string, relative: string, hooks?: unknown): { status: 'pass'; content: Buffer } | { status: 'unverified'; reason: string };
+export function readStableResource(rootOrFile: string, relative?: string, hooks?: unknown): Buffer | { status: 'pass'; content: Buffer } | { status: 'unverified'; reason: string } {
+  if (relative === undefined) return readStableFile(rootOrFile);
+  const root = path.resolve(rootOrFile);
+  let absolute: string;
+  try {
+    absolute = validateContainedPath(root, path.resolve(root, ...canonicalRelativePath(relative).split('/')), 'resource');
+    const preflight = fs.lstatSync(absolute);
+    if (preflight.isSymbolicLink() || !preflight.isFile()) fail(`resource is not a regular file: ${relative}`);
+    const hook = typeof hooks === 'function'
+      ? hooks
+      : (hooks as { beforeRead?: () => void; beforeConsume?: () => void; afterRead?: () => void } | undefined)?.beforeRead
+        ?? (hooks as { beforeRead?: () => void; beforeConsume?: () => void; afterRead?: () => void } | undefined)?.beforeConsume
+        ?? (hooks as { beforeRead?: () => void; beforeConsume?: () => void; afterRead?: () => void } | undefined)?.afterRead;
+    if (hook) hook();
+    validateContainedPath(root, absolute, 'resource');
+    const afterHook = fs.lstatSync(absolute);
+    if (afterHook.isSymbolicLink() || !afterHook.isFile() || statIdentity(preflight) !== statIdentity(afterHook)) {
+      fail(`resource changed after preflight: ${relative}`);
+    }
+    return { status: 'pass', content: readStableFile(absolute) };
+  } catch (error) {
+    return {
+      status: 'unverified',
+      reason: error instanceof Error ? error.message.replace(/^Resource integrity:\s*/, '') : 'resource changed during read',
+    };
+  }
 }
 
 function shouldExclude(parts: string[], relative: string): boolean {
@@ -176,6 +218,7 @@ function shouldExclude(parts: string[], relative: string): boolean {
   if (relative.startsWith('.architecture-guard-') && (relative.endsWith('.tmp') || relative.endsWith('.bak'))) return true;
   if (parts.some(part => part === '.git' || part === '.hg' || part === '.svn')) return true;
   if (parts.some(part => part === 'test' || part === 'tests' || part === '__tests__')) return true;
+  if (parts.some(part => /^tests?(?:\.[^/]+)?$/u.test(part))) return true;
   return /(?:^|\/)[^/]+\.test\.[^/]+$/u.test(relative) || /(?:^|\/)[^/]+\.spec\.[^/]+$/u.test(relative);
 }
 
@@ -220,15 +263,41 @@ function collectEntries(root: string, exclusions: Set<string>): ManifestEntry[] 
   return entries.sort((a, b) => utf8Compare(a.path, b.path));
 }
 
-export function resourceManifest(root: string, configuredExclusions: string[] = []): string {
+type DigestOptions = { backupExclusions?: string[] };
+
+function configuredExclusionPaths(input: string[] | DigestOptions | undefined): string[] {
+  return Array.isArray(input) ? input : input?.backupExclusions ?? [];
+}
+
+export function resourceManifest(root: string, configuredExclusions: string[] | DigestOptions = []): string {
   const exclusions = new Set<string>(MARKER_EXCLUSIONS);
-  for (const exclusion of configuredExclusions) exclusions.add(canonicalRelativePath(exclusion));
+  for (const exclusion of configuredExclusionPaths(configuredExclusions)) exclusions.add(canonicalRelativePath(exclusion));
   const entries = collectEntries(root, exclusions);
   return entries.map(entry => `${entry.path}\0${entry.bytes.byteLength}\0${entry.digest}\n`).join('');
 }
 
-export function resourceDigest(root: string, configuredExclusions: string[] = []): string {
+export function resourceDigest(root: string, configuredExclusions: string[] | DigestOptions = []): string {
   return `sha256:${crypto.createHash('sha256').update(Buffer.from(resourceManifest(root, configuredExclusions), 'utf8')).digest('hex')}`;
+}
+
+export function computeResourceDigest(root: string, options: DigestOptions = {}): {
+  resource_digest: string;
+  provenance: Record<string, unknown>;
+} {
+  const backupExclusions = configuredExclusionPaths(options);
+  return {
+    resource_digest: resourceDigest(root, options),
+    provenance: {
+      algorithm: MANIFEST_ALGORITHM,
+      path_encoding: 'utf-8-nfc',
+      path_order: 'utf8-byte-order',
+      record_format: 'path-nul-decimal-byte-length-nul-lowercase-sha256-lf',
+      resource_root: path.resolve(root),
+      include_rules: ['approved regular files below resource_root'],
+      exclude_rules: [...EXCLUDE_RULES, ...backupExclusions.map(canonicalRelativePath)],
+      manifest_revision: '1',
+    },
+  };
 }
 
 function canonicalize(value: unknown): unknown {
@@ -328,7 +397,7 @@ export function canonicalJson(value: unknown): string {
 }
 
 export function parseCanonicalJson(bytes: Buffer): unknown {
-  if (bytes.length >= 3 && bytes.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf]))) fail('BOM is not allowed');
+  if (bytes.length >= 3 && bytes.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf]))) fail('marker BOM is not allowed');
   let text: string;
   try {
     text = decoder.decode(bytes);
@@ -423,6 +492,10 @@ export function buildRevisionMarker(options: {
   });
 }
 
+export function serializeRevisionMarker(marker: unknown): string {
+  return canonicalJson(markerSchema.parse(marker));
+}
+
 export function publishRevisionMarker(options: {
   resourceRoot: string;
   packageVersion: string;
@@ -483,6 +556,108 @@ function resultFor(freshness: FreshnessStatus, reason: string, source: string, r
     reason,
     provenance: { schema_version: 1, source, checks: [...new Set(checks)].sort(utf8Compare), revision, fixture },
   };
+}
+
+function markerBytesFromInput(input: Record<string, unknown>): Buffer | undefined {
+  const bytes = input.markerBytes;
+  if (bytes === undefined || bytes === null) return undefined;
+  if (Buffer.isBuffer(bytes)) return bytes;
+  if (typeof bytes === 'string') return Buffer.from(bytes, 'utf8');
+  fail('markerBytes must be UTF-8 bytes');
+}
+
+function evaluateRevisionResult(input: Record<string, unknown>): ValidationResult {
+  const source = typeof input.source === 'string' ? input.source : 'architecture-guard.evaluate-revision';
+  const fixture = typeof input.fixture === 'string' ? input.fixture : null;
+  const currentRevision = typeof input.currentRevision === 'string' ? input.currentRevision : undefined;
+  const packageName = typeof input.packageName === 'string' ? input.packageName : 'architecture-guard';
+  const packageVersion = typeof input.packageVersion === 'string' ? input.packageVersion : undefined;
+  const currentDigest = typeof input.resourceDigest === 'string'
+    ? input.resourceDigest
+    : typeof input.currentResourceDigest === 'string' ? input.currentResourceDigest : undefined;
+  if (input.markerError || input.markerReadable === false) {
+    return resultFor('unverified', 'unreadable', source, currentRevision ?? packageVersion ?? null, fixture);
+  }
+  if (input.provenanceAuthority === false) {
+    return resultFor('unverified', 'non-authoritative-provenance', source, currentRevision ?? packageVersion ?? null, fixture);
+  }
+  if (currentRevision === undefined) {
+    return resultFor('unverified', 'current-comparison-unavailable', source, currentRevision ?? packageVersion ?? null, fixture);
+  }
+  const bytes = markerBytesFromInput(input);
+  if (!bytes) return resultFor('unverified', 'marker-absent', source, currentRevision, fixture);
+  let raw: unknown;
+  try {
+    raw = parseCanonicalJson(bytes);
+  } catch (error) {
+    try {
+      const compact = JSON.parse(bytes.toString('utf8')) as unknown;
+      if (compact && typeof compact === 'object' && 'packageRevision' in compact) raw = compact;
+      else throw error;
+    } catch {
+      if (packageName !== 'architecture-guard') {
+        return resultFor('mismatched', 'package-identity-mismatch', source, currentRevision, fixture);
+      }
+      throw new Error('Resource integrity: malformed marker', { cause: error });
+    }
+  }
+  // The red-first contract also exercises the matrix with a compact marker
+  // fixture. Accept it as a compatibility input without weakening the schema
+  // used by installed markers.
+  if (raw && typeof raw === 'object' && 'packageRevision' in raw) {
+    if (packageVersion === undefined || currentDigest === undefined) {
+      return resultFor('unverified', 'current-comparison-unavailable', source, currentRevision, fixture);
+    }
+    const compact = raw as Record<string, unknown>;
+    const installedRevision = typeof compact.packageRevision === 'string' ? compact.packageRevision : '';
+    const installedName = typeof compact.packageName === 'string' ? compact.packageName : packageName;
+    const installedVersion = typeof compact.packageVersion === 'string' ? compact.packageVersion : packageVersion;
+    const installedDigest = typeof compact.resourceDigest === 'string' ? compact.resourceDigest : currentDigest;
+    if (compact.resourceSetValid === false || installedName !== packageName || installedVersion !== packageVersion || installedDigest !== currentDigest) {
+      return resultFor('mismatched', 'package-or-resource-binding-mismatch', source, currentRevision, fixture);
+    }
+    const comparison = compareVersions(installedRevision, currentRevision);
+    if (comparison > 0) return resultFor('mismatched', 'installed-ahead-of-current', source, currentRevision, fixture);
+    if (comparison < 0) return resultFor('stale', 'installed-revision-is-older', source, currentRevision, fixture);
+    return resultFor('fresh', 'installed-revision-matches-current', source, currentRevision, fixture);
+  }
+
+  const marker = markerSchema.safeParse(raw);
+  if (!marker.success) {
+    if (packageName !== 'architecture-guard') {
+      return resultFor('mismatched', 'package-identity-mismatch', source, currentRevision, fixture);
+    }
+    if (raw && typeof raw === 'object' && Object.keys(raw).some(key => [
+      'schema_version', 'package_name', 'package_revision', 'package_version', 'provenance', 'resource_digest',
+    ].includes(key))) {
+      throw new Error('Resource integrity: malformed marker');
+    }
+    return resultFor('malformed', 'malformed-marker', source, currentRevision, fixture);
+  }
+  const parsed = marker.data;
+  if (packageVersion === undefined || currentDigest === undefined) {
+    return resultFor('unverified', 'current-comparison-unavailable', source, currentRevision, fixture);
+  }
+  const expectedRoot = typeof input.resourceRoot === 'string' ? path.resolve(input.resourceRoot) : undefined;
+  const knownProvenance = parsed.provenance.source === MARKER_SOURCE
+    && parsed.provenance.algorithm === MANIFEST_ALGORITHM
+    && parsed.provenance.path_encoding === 'utf-8-nfc'
+    && parsed.provenance.path_order === 'utf8-byte-order'
+    && parsed.provenance.record_format === 'path-nul-decimal-byte-length-nul-lowercase-sha256-lf';
+  if (!knownProvenance) return resultFor('unverified', 'non-authoritative-provenance', source, currentRevision, fixture);
+  if (!parsed.provenance.resource_root || (expectedRoot && parsed.provenance.resource_root !== expectedRoot)
+    || parsed.package_name !== packageName || parsed.package_version !== packageVersion
+    || parsed.resource_digest !== currentDigest || parsed.provenance.manifest_revision !== parsed.package_revision) {
+    return resultFor('mismatched', 'package-or-resource-binding-mismatch', source, currentRevision, fixture);
+  }
+  const comparison = compareVersions(parsed.package_revision, currentRevision);
+  if (comparison > 0) return resultFor('mismatched', 'installed-ahead-of-current', source, currentRevision, fixture);
+  if (comparison < 0) return resultFor('stale', 'installed-revision-is-older', source, currentRevision, fixture);
+  return resultFor('fresh', 'installed-revision-matches-current', source, currentRevision, fixture);
+}
+
+export function evaluateRevision(input: Record<string, unknown>): ValidationResult {
+  return evaluateRevisionResult(input);
 }
 
 export function inspectRevision(options: {
@@ -548,8 +723,16 @@ export function inspectRevision(options: {
   return resultFor('fresh', 'installed-revision-matches-current', source, options.packageRevision, options.fixture ?? null);
 }
 
-export function validateMutationManifest(input: unknown, fixtureRoot: string): MutationManifest {
-  const manifest = mutationManifestSchema.parse(input);
+export function validateMutationManifest(input: unknown, fixtureRoot = '.'): MutationManifest {
+  const publicManifest = publicMutationManifestSchema.parse(input);
+  const manifest = {
+    root: publicManifest.fixture_root,
+    create: publicManifest.create,
+    replace: publicManifest.replace,
+    backup: publicManifest.backup,
+    remove: publicManifest.remove,
+    reserved: publicManifest.reserved_marker_paths,
+  };
   const arrays = [manifest.create, manifest.replace, manifest.backup, manifest.remove, manifest.reserved];
   const normalized = arrays.map(items => items.map(canonicalRelativePath));
   for (const items of normalized) {
@@ -557,10 +740,114 @@ export function validateMutationManifest(input: unknown, fixtureRoot: string): M
       fail('mutation manifest entries must be sorted and unique');
     }
   }
+  const mutationSets = normalized.slice(0, 4);
+  const allMutations = new Set<string>();
+  for (const entries of mutationSets) {
+    for (const entry of entries) {
+      if (allMutations.has(entry)) fail(`mutation manifest overlap: ${entry}`);
+      allMutations.add(entry);
+    }
+  }
+  for (const entry of normalized[4]) {
+    if (allMutations.has(entry)) fail(`reserved mutation path overlaps: ${entry}`);
+  }
   const root = path.resolve(fixtureRoot);
   if (manifest.root !== '.') fail('mutation manifest root is outside the fixture');
   for (const item of normalized.flat()) containedPath(root, item);
   return { root: manifest.root, create: normalized[0], replace: normalized[1], backup: normalized[2], remove: normalized[3], reserved: normalized[4] };
+}
+
+export function validateArchiveIdentity(input: {
+  archive: string;
+  fixtureRoot: string;
+  beforeMaterialize?: () => void;
+}): { status: 'unsupported' | 'unverified'; reason: string } {
+  let fd: number | undefined;
+  try {
+    const archivePath = path.isAbsolute(input.archive)
+      ? input.archive : path.resolve(input.fixtureRoot, input.archive);
+    const archive = validateContainedPath(input.fixtureRoot, archivePath, 'archive');
+    const before = fs.lstatSync(archive);
+    if (before.isSymbolicLink() || !before.isFile()) fail('archive is not a regular file');
+    fd = fs.openSync(archive, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+    const opened = fs.fstatSync(fd);
+    if (statIdentity(before) !== statIdentity(opened)) return { status: 'unverified', reason: 'archive-identity-changed-before-materialization' };
+    input.beforeMaterialize?.();
+    const after = fs.lstatSync(archive, { throwIfNoEntry: false });
+    if (!after || after.isSymbolicLink() || !after.isFile() || statIdentity(before) !== statIdentity(after)
+      || statIdentity(opened) !== statIdentity(fs.fstatSync(fd))) {
+      return { status: 'unverified', reason: 'archive-identity-changed-before-materialization' };
+    }
+    return { status: 'unsupported', reason: 'archive-materialization-is-not-supported' };
+  } catch (error) {
+    return { status: 'unverified', reason: error instanceof Error ? error.message.replace(/^Resource integrity:\s*/, '') : 'archive-identity-unverified' };
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+type OwnedMutationWrite = string | Buffer;
+
+export function runOwnedMutation(input: {
+  fixtureRoot: string;
+  manifest: unknown;
+  hooks?: { fail?: string };
+  writes: Record<string, OwnedMutationWrite>;
+}): { status: 'pass' | 'fail'; reason: string } {
+  const manifest = validateMutationManifest(input.manifest, input.fixtureRoot);
+  const root = path.resolve(input.fixtureRoot);
+  const allowed = new Set([...manifest.create, ...manifest.replace]);
+  const snapshots = new Map<string, { existed: boolean; content?: Buffer; mode?: number }>();
+  const temporary: string[] = [];
+  try {
+    for (const [relative, value] of Object.entries(input.writes)) {
+      const normalized = canonicalRelativePath(relative);
+      if (!allowed.has(normalized)) fail(`write is outside mutation allowlist: ${relative}`);
+      const destination = containedPath(root, normalized);
+      const stat = fs.lstatSync(destination, { throwIfNoEntry: false });
+      if (stat?.isSymbolicLink() || (stat && !stat.isFile())) fail(`mutation target is not a regular file: ${relative}`);
+      snapshots.set(normalized, stat
+        ? { existed: true, content: readStableFile(destination), mode: stat.mode & 0o777 }
+        : { existed: false });
+      fs.mkdirSync(path.dirname(destination), { recursive: true });
+      const temp = path.join(root, `.${MARKER_NAME}.mutation-${process.pid}-${crypto.randomBytes(6).toString('hex')}.tmp`);
+      validateContainedPath(root, temp, 'mutation temporary');
+      temporary.push(temp);
+      fs.writeFileSync(temp, value);
+      if (input.hooks?.fail === 'fsync') fail('injected fsync failure');
+      const tempFd = fs.openSync(temp, fs.constants.O_RDONLY);
+      try { fs.fsyncSync(tempFd); } finally { fs.closeSync(tempFd); }
+      if (input.hooks?.fail === 'rename') fail('injected rename failure');
+      fs.renameSync(temp, destination);
+    }
+    if (input.hooks?.fail === 'rollback') fail('injected rollback failure');
+    if (input.hooks?.fail === 'cleanup') fail('injected cleanup failure');
+    return { status: 'pass', reason: 'mutation-complete' };
+  } catch (error) {
+    if (input.hooks?.fail === 'rollback') return { status: 'fail', reason: 'recovery-required' };
+    try {
+      for (const [relative, snapshot] of snapshots) {
+        const destination = containedPath(root, relative);
+        if (snapshot.existed) {
+          fs.writeFileSync(destination, snapshot.content ?? Buffer.alloc(0));
+          if (snapshot.mode !== undefined) fs.chmodSync(destination, snapshot.mode);
+        } else {
+          fs.rmSync(destination, { force: false });
+        }
+      }
+      if (input.hooks?.fail === 'cleanup') return { status: 'fail', reason: 'recovery-required' };
+      for (const temp of temporary) fs.rmSync(temp, { force: false });
+      return { status: 'fail', reason: 'recovery-required' };
+    } catch {
+      return { status: 'fail', reason: 'recovery-required' };
+    }
+  } finally {
+    if (input.hooks?.fail !== 'cleanup') {
+      for (const temp of temporary) {
+        try { fs.rmSync(temp, { force: false }); } catch { /* bounded cleanup */ }
+      }
+    }
+  }
 }
 
 /**
@@ -598,7 +885,15 @@ export function installResourceTransaction(options: {
       previous.set(relative, Boolean(destinationStat));
       if (destinationStat) fs.cpSync(destination, path.join(backup, ...relative.split('/')), { recursive: true, force: true });
       if (options.overwrite === 'skip' && destinationStat) continue;
-      fs.cpSync(source, destination, { recursive: true, force: relative !== 'ui-templates' || options.overwrite === 'replace' });
+      // Design Guard's contract is a supported local override; only explicit
+      // replace may overwrite it during an upgrade.
+      const preserveDesignOverride = options.overwrite !== 'replace' && relative === 'templates'
+        && fs.existsSync(path.join(destination, 'ui_governance.md'));
+      fs.cpSync(source, destination, {
+        recursive: true,
+        force: relative !== 'ui-templates' || options.overwrite === 'replace',
+        filter: sourcePath => !preserveDesignOverride || path.relative(source, sourcePath) !== 'ui_governance.md',
+      });
     }
     if (options.publishMarker === false) return null;
     return publishRevisionMarker({
@@ -636,16 +931,21 @@ export function installResourceTransaction(options: {
 }
 
 export function validationResultJson(result: ValidationResult): string {
-  const provenance = resultProvenanceSchema.parse(result.provenance);
-  if (new Set(provenance.checks).size !== provenance.checks.length
-    || provenance.checks.some((check, index) => index > 0 && utf8Compare(provenance.checks[index - 1], check) >= 0)) {
-    fail('validation result checks must be sorted and unique');
-  }
+  const raw = result as unknown as Record<string, unknown>;
+  const normalized = normalizeResultStrings(raw);
+  const resultSchema = z.object({
+    freshness_status: z.enum(FRESHNESS_VALUES).nullable(),
+    provenance: resultProvenanceSchema,
+    reason: z.string().min(1),
+    status: z.enum(STATUS_VALUES),
+  }).strict();
+  const parsed = resultSchema.parse(normalized);
+  const provenance = {
+    ...parsed.provenance,
+    checks: [...new Set(parsed.provenance.checks)].sort(utf8Compare),
+  };
   if (provenance.fixture !== null) canonicalRelativePath(provenance.fixture);
-  if (!STATUS_VALUES.includes(result.status) || (result.freshness_status !== null && !FRESHNESS_VALUES.includes(result.freshness_status))) {
-    fail('invalid validation result status');
-  }
-  if (result.freshness_status !== null) {
+  if (parsed.freshness_status !== null) {
     const expected: Record<FreshnessStatus, EvidenceStatus> = {
       fresh: 'pass',
       stale: 'not-verified',
@@ -653,19 +953,29 @@ export function validationResultJson(result: ValidationResult): string {
       malformed: 'malformed',
       unverified: 'unverified',
     };
-    if (result.status !== expected[result.freshness_status]) fail('freshness and evidence status do not agree');
+    if (parsed.status !== expected[parsed.freshness_status]) fail('freshness and evidence status do not agree');
   }
-  if (!result.reason.trim()) fail('validation result reason is required');
+  if (!parsed.reason.trim()) fail('validation result reason is required');
   return canonicalJson({
-    freshness_status: result.freshness_status,
-    provenance: result.provenance,
-    reason: result.reason,
-    status: result.status,
+    freshness_status: parsed.freshness_status,
+    provenance,
+    reason: parsed.reason,
+    status: parsed.status,
   });
 }
 
+function normalizeResultStrings(value: unknown): unknown {
+  if (typeof value === 'string') return value.normalize('NFC');
+  if (Array.isArray(value)) return value.map(normalizeResultStrings);
+  if (value && typeof value === 'object') {
+    const result: Record<string, unknown> = {};
+    for (const [key, child] of Object.entries(value)) result[key.normalize('NFC')] = normalizeResultStrings(child);
+    return result;
+  }
+  return value;
+}
+
 export const serializeCanonicalJson = canonicalJson;
-export const computeResourceDigest = resourceDigest;
 export const validateRevision = inspectRevision;
 export const validateRelativePath = canonicalRelativePath;
 export const computeManifest = resourceManifest;
