@@ -7,7 +7,7 @@ import type { HostRoleDescriptor } from './role-setup';
 import { roleAgentName, installCodexRoles, planCodexRoles, validateProfile, assertRolePath, CODEX_ROLES, AGY_ROLES, OPENCODE_ROLES, planRoles, installRoles } from './role-setup';
 import { planCodexConfig, applyCodexConfig } from './codex-config';
 import { listCategoryResources, resolveResource } from './resolve';
-import { installResourceTransaction } from './resource-integrity';
+import { installResourceTransaction, publishRevisionMarker } from './resource-integrity';
 
 const ROOT_DIR = path.join(__dirname, '..', '..');
 const { resolveForge, installForges, materializeForgeTokens } = require('./forge');
@@ -1689,6 +1689,10 @@ async function finalizeWorkspaceInstall(
   }
   if (isVendor) {
     await installRuntimeResources(runtimeDir, opts);
+  } else {
+    const packageMetadata = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8')) as { version?: string };
+    if (!packageMetadata.version) throw new Error('Package metadata has no version; cannot publish the resource revision marker.');
+    publishRevisionMarker({ resourceRoot: runtimeDir, packageVersion: packageMetadata.version });
   }
 
   console.log('\nInstallation complete!');
