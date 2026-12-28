@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { canonicalRelativePath, readStableResource } from './resource-integrity';
 
 export interface ResolveOptions {
   path?: boolean;
@@ -47,8 +48,10 @@ function sanitizeIdentifier(input: string): string {
   if (input.includes('..') || path.isAbsolute(input)) {
     throw new Error(`Invalid identifier: path traversal detected in "${input}"`);
   }
-  const normalized = path.normalize(input);
-  if (normalized.includes('..') || path.isAbsolute(normalized)) {
+  let normalized: string;
+  try {
+    normalized = canonicalRelativePath(input);
+  } catch {
     throw new Error(`Invalid identifier: path traversal detected in "${input}"`);
   }
   return normalized;
@@ -136,7 +139,7 @@ function resolveManifestResource(targetDir: string): ResolvedResource {
           name: path.basename(candidate),
           source: 'local',
           path: candidate,
-          content: fs.readFileSync(candidate, 'utf8'),
+          content: readStableResource(candidate).toString('utf8'),
         };
       }
     }
@@ -222,7 +225,7 @@ export function resolveResource(
       name: path.basename(localCandidate),
       source: 'local',
       path: localCandidate,
-      content: fs.readFileSync(localCandidate, 'utf8'),
+      content: readStableResource(localCandidate).toString('utf8'),
     };
   }
 
@@ -234,7 +237,7 @@ export function resolveResource(
       name: path.basename(bundledCandidate),
       source: 'bundled',
       path: bundledCandidate,
-      content: fs.readFileSync(bundledCandidate, 'utf8'),
+      content: readStableResource(bundledCandidate).toString('utf8'),
     };
   }
 
