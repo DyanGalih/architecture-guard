@@ -401,6 +401,8 @@ function canonicalMarker(
     packageVersion?: string;
     resourceRoot?: string;
     resourceDigest?: string;
+    includeRules?: string[];
+    excludeRules?: string[];
     source?: string;
     algorithm?: string;
     pathEncoding?: string;
@@ -415,8 +417,17 @@ function canonicalMarker(
     package_version: options.packageVersion ?? '3.21.0',
     provenance: {
       algorithm: options.algorithm ?? 'sha256-manifest-v1',
-      exclude_rules: ['.git', 'tests'],
-      include_rules: ['regular-files'],
+      exclude_rules: options.excludeRules ?? [
+        '.architecture-guard-revision.json',
+        '.architecture-guard-*.tmp',
+        '.architecture-guard-*.bak',
+        'VCS components (.git, .hg, .svn)',
+        'compiled tests under test, tests, or __tests__',
+        'paths ending in .test.* or .spec.*',
+        'top-level config.yml',
+        'mutable workspace state (queue.yml, queue/**, pr-queue.yml, pr-queue/**)',
+      ],
+      include_rules: options.includeRules ?? ['approved regular files below resource_root'],
       manifest_revision: revision,
       path_encoding: options.pathEncoding ?? 'utf-8-nfc',
       path_order: options.pathOrder ?? 'utf8-byte-order',
@@ -697,7 +708,8 @@ test('revision evaluation follows the ordered freshness matrix and never guesses
     ['malformed wins over unavailable comparison', { markerBytes: Buffer.from('{}'), currentRevision: undefined, freshness_status: 'malformed', status: 'malformed' }],
     ['unavailable comparison', { markerBytes: validBytes, currentRevision: undefined, freshness_status: 'unverified', status: 'unverified' }],
     ['non-authoritative provenance', { markerBytes: validBytes, provenanceAuthority: false, freshness_status: 'unverified', status: 'unverified' }],
-    ['binding mismatch', { markerBytes: validBytes, packageName: 'other', freshness_status: 'mismatched', status: 'fail' }],
+    ['non-authoritative rules', { markerBytes: Buffer.from(canonicalMarker(api, { excludeRules: ['.git'] })), freshness_status: 'unverified', status: 'unverified' }],
+    ['binding mismatch', { markerBytes: Buffer.from(canonicalMarker(api, { packageName: 'other-package' })), freshness_status: 'mismatched', status: 'fail' }],
   ];
   for (const [label, overrides] of expected) {
     const result = api.evaluateRevision({ ...base, ...overrides });
@@ -741,6 +753,13 @@ test('invalid revision comparisons never report fresh', () => {
   });
   assert.notEqual(invalidCurrent.freshness_status, 'fresh');
   assert.notEqual(invalidCurrent.status, 'pass');
+  const wrongCurrentIdentity = api.evaluateRevision({
+    ...base,
+    packageName: 'other-package',
+    markerBytes: Buffer.from(canonicalMarker(api, { packageName: 'other-package' })),
+  });
+  assert.equal(wrongCurrentIdentity.freshness_status, 'unverified');
+  assert.equal(wrongCurrentIdentity.reason, 'current-package-identity-unavailable');
   temporaryRoot('ag-inspect-invalid-revision-', root => {
     fs.writeFileSync(path.join(root, 'resource.txt'), 'stable');
     api.publishRevisionMarker({ resourceRoot: root, packageVersion: '3.21.0' });
@@ -751,6 +770,44 @@ test('invalid revision comparisons never report fresh', () => {
     });
     assert.equal(inspected.freshness_status, 'unverified');
     assert.equal(inspected.status, 'unverified');
+    const serialized = JSON.parse(api.serializeValidationResult(inspected)) as { status: string };
+    assert.equal(serialized.status, 'unverified');
+  });
+});
+
+test('inspectRevision reports marker read failures as unreadable rather than malformed or absent', () => {
+  const api = integrityApi();
+  temporaryRoot('ag-inspect-read-failure-', root => {
+    fs.writeFileSync(path.join(root, 'resource.txt'), 'stable');
+    api.publishRevisionMarker({ resourceRoot: root, packageVersion: '3.21.0' });
+    const originalOpenSync = fs.openSync;
+    try {
+      fs.openSync = (() => {
+        throw Object.assign(new Error('permission denied'), { code: 'EACCES' });
+      }) as typeof fs.openSync;
+      const denied = api.inspectRevision({
+        resourceRoot: root,
+        packageVersion: '3.21.0',
+        packageRevision: '3.21.0',
+      });
+      assert.equal(denied.freshness_status, 'unverified');
+      assert.equal(denied.reason, 'unreadable');
+    } finally {
+      fs.openSync = originalOpenSync;
+    }
+    const originalReadSync = fs.readSync;
+    try {
+      fs.readSync = (() => 0) as typeof fs.readSync;
+      const short = api.inspectRevision({
+        resourceRoot: root,
+        packageVersion: '3.21.0',
+        packageRevision: '3.21.0',
+      });
+      assert.equal(short.freshness_status, 'unverified');
+      assert.equal(short.reason, 'unreadable');
+    } finally {
+      fs.readSync = originalReadSync;
+    }
   });
 });
 

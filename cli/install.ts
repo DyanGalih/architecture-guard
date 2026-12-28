@@ -741,7 +741,7 @@ ${sectionEnd}`;
   }
 }
 
-async function installRuntimeResources(runtimeDir: string, opts: any = {}) {
+async function installRuntimeResources(runtimeDir: string, opts: any = {}, beforeMarker?: () => void, ownedFiles?: string[]) {
   const overwrite = typeof opts === 'object' && opts !== null ? opts.overwrite : (opts ? 'replace' : null);
   const packageMetadata = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8')) as { version?: string };
   if (!packageMetadata.version) throw new Error('Package metadata has no version; cannot publish the resource revision marker.');
@@ -752,6 +752,8 @@ async function installRuntimeResources(runtimeDir: string, opts: any = {}) {
     overwrite,
     packageVersion: packageMetadata.version,
     publishMarker: true,
+    beforeMarker,
+    ownedFiles,
   });
 }
 
@@ -1699,13 +1701,18 @@ async function finalizeWorkspaceInstall(
 
   appendAgentsMd(targetDir, selectedAgents);
 
+  const scaffold = () => {
+    if (opts.uiTemplate) {
+      scaffoldUiTemplate(targetDir, adapter, opts.uiTemplate, opts.overwrite);
+    }
+  };
+  const layoutPath = opts.uiTemplate
+    ? resolveLayoutConstitutionPath(fs.realpathSync(targetDir), adapter)
+    : undefined;
   if (isVendor) {
-    await installRuntimeResources(runtimeDir, opts);
-  }
-  if (opts.uiTemplate) {
-    scaffoldUiTemplate(targetDir, adapter, opts.uiTemplate, opts.overwrite);
-  }
-  if (!isVendor) {
+    await installRuntimeResources(runtimeDir, opts, scaffold, layoutPath ? [layoutPath] : undefined);
+  } else {
+    scaffold();
     const packageMetadata = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8')) as { version?: string };
     if (!packageMetadata.version) throw new Error('Package metadata has no version; cannot publish the resource revision marker.');
     try {
