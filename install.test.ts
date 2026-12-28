@@ -7215,6 +7215,107 @@ test('design guard baselines bind approval and keep regression triage honest', (
   assert.doesNotMatch(contract, /pixelmatch|looks-same|resemble\.js|odiff/i);
 });
 
+test('design guard motion and animation governance contract', () => {
+  const read = (relative: string) => fs.readFileSync(path.join(repoRoot, relative), 'utf8');
+  const contract = read('templates/ui_governance.md').replace(/\s+/g, ' ');
+  for (const phrase of [
+    'evaluate whether motion is appropriate before adding it',
+    'keep profile expectations advisory',
+    'project constitutions and design tokens remain authoritative (report conflicts instead of overriding them)',
+    'expressive profiles such as `professional-portfolio` and `marketing-website`',
+    'restrained `enterprise-application` and financial contexts',
+    'entrance/exit, element/layout transitions, micro-interactions, scroll/staggered motion, navigation/page and shared-element transitions, loading/progress, gesture/hover/focus movement, ambient background motion, composition/orchestration, timing/duration/easing/spring, interruption/cancellation, responsive motion, reduced-motion alternatives, and content availability without animation',
+    'Never force motion; preserve `prefers-reduced-motion` and a usable experience without animation.',
+    'Apply this section only when the validated workspace configuration has `design.enhanced: true`. Missing, disabled, or invalid configuration preserves the existing contract.',
+    'Non-UI work remains **Not applicable** and needs no design brief, browser work, extra setup, or dependency.',
+  ]) {
+    assert.ok(contract.includes(phrase), phrase);
+  }
+  for (const section of [
+    '## 1. Codebase Discovery',
+    '## 2. Preservation Invariants',
+    '## 3. Applicable State Matrix',
+    '## 4. Accessibility Baseline',
+    '## 5. Rendered Verification',
+    '## 6. Design Guard (Enhanced Mode)',
+    '## Evidence Summary',
+  ]) {
+    assert.ok(contract.includes(section), section);
+  }
+});
+
+test('design guard animation technology assessment', () => {
+  const read = (relative: string) => fs.readFileSync(path.join(repoRoot, relative), 'utf8');
+  const contract = read('templates/ui_governance.md').replace(/\s+/g, ' ');
+  for (const phrase of [
+    'framework compatibility, existing dependencies, implementation complexity, bundle/runtime impact, accessibility, browser support, maintenance, licensing, developer experience, and functional need',
+    'Prefer existing CSS, browser, and framework-native capabilities when they satisfy the need',
+    'do not require an external animation library by default',
+    'refuse mandatory external animation libraries or any new dependency, provider, runner, skill, or template',
+  ]) {
+    assert.ok(contract.includes(phrase), phrase);
+  }
+  assert.doesNotMatch(contract, /(?:^|[^a-z])(?:must|requires?|required|always)\s+(?:use|install|installing|add|depend on)\s+(?:an?\s+)?(?:external\s+)?animation\s+librar/i);
+  const pkg = JSON.parse(read('package.json'));
+  const deps = JSON.stringify({ ...pkg.dependencies, ...pkg.devDependencies });
+  assert.doesNotMatch(deps, /framer-motion|gsap|animejs|@motionone\/|popmotion|lottie/i);
+});
+
+test('design guard UI and motion performance evidence contract', () => {
+  const read = (relative: string) => fs.readFileSync(path.join(repoRoot, relative), 'utf8');
+  const contract = read('templates/ui_governance.md').replace(/\s+/g, ' ');
+  for (const phrase of [
+    'LCP, CLS, INP where measurable, main-thread work, JavaScript and CSS bundle sizes, animation rendering cost, mobile performance, CPU/GPU and memory use, continuous-animation overhead, layout recalculation, and browser compatibility',
+    'compositor-friendly transform and opacity techniques where appropriate and record the trade-off',
+    'comparable baseline and post-implementation measurements for significant motion enhancements and rendered UI performance changes',
+    'Reject performance improvement claims lacking supporting comparable measurements (including static inspection or a single unpaired measurement)',
+    'report missing or unmeasurable evidence as `not measured` or `not verified` without inventing thresholds or metrics',
+    'apply declared project performance constraints',
+    'Reuse existing `testing_strategy`, `evidence_first`, `performance_review`, report, and verification owners without adding a separate report store, runner, dependency, or CI workflow.',
+    '**Motion/animation (when enhanced):**',
+    '**UI/motion performance (when enhanced):**',
+    'Apply this section only when the validated workspace configuration has `design.enhanced: true`. Missing, disabled, or invalid configuration preserves the existing contract.',
+    'Non-UI work remains **Not applicable** and needs no design brief, browser work, extra setup, or dependency.',
+  ]) {
+    assert.ok(contract.includes(phrase), phrase);
+  }
+  assert.doesNotMatch(contract, /(?:^|[^a-z])(?:must|requires?|always)\s+(?:add|create|introduce)\s+(?:a\s+)?(?:new\s+)?(?:separate\s+)?(?:report store|runner|benchmark)/i);
+});
+
+test('design guard motion and performance documentation/release notes', () => {
+  const read = (relative: string) => fs.readFileSync(path.join(repoRoot, relative), 'utf8');
+  const manual = read('docs/reference-manual.md').replace(/\s+/g, ' ');
+  const notes = read('docs/release-notes.md');
+  for (const phrase of [
+    'Enhanced Design Guard motion and animation guidance is context-aware and advisory',
+    'mandatory external animation libraries',
+    'LCP, CLS, INP where measurable',
+    'comparable baseline and post-implementation measurements',
+    'not measured',
+    'not verified',
+    'without inventing thresholds or metrics',
+    'testing_strategy',
+    'performance_review',
+    'no separate report store, runner, dependency, or CI workflow',
+  ]) {
+    assert.ok(manual.includes(phrase), phrase);
+  }
+  const unreleased = notes
+    .slice(notes.indexOf('## Unreleased'), notes.indexOf('\n## ', notes.indexOf('## Unreleased')))
+    .replace(/\s+/g, ' ');
+  for (const phrase of [
+    '**Design Guard motion and animation**',
+    '**Design Guard UI and motion performance**',
+    'refuses mandatory external animation libraries',
+    'Reuses existing `testing_strategy`',
+    '`not measured`/`not verified`',
+    'without a separate report store, runner, dependency, or CI workflow',
+  ]) {
+    assert.ok(unreleased.includes(phrase), phrase);
+  }
+  assert.doesNotMatch(manual + unreleased, /(?:LCP|CLS|INP|bundle|performance)[^.\n]{0,40}(?:improved|reduced|decreased|increased)\s+by\s+\d+/i);
+});
+
 test('vendor mode preserves differing local ui-template overrides', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ui-vendor-override-'));
   try {

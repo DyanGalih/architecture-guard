@@ -57,6 +57,25 @@
   project Playwright baselines and report/verification owners without a new
   dependency, runner, image-diff engine, report store, or CI workflow.
 
+- **Design Guard motion and animation**: Extends the shared `ui_governance`
+  contract with context-aware motion principles covering interaction categories,
+  orchestration, timing, interruption, responsive behavior, reduced-motion
+  alternatives, and no-animation fallbacks while keeping profiles advisory and
+  project constitutions/tokens authoritative. Adds animation technology
+  assessment preferring existing CSS, browser, and framework-native capabilities
+  and refuses mandatory external animation libraries or new dependencies,
+  providers, runners, skills, or templates.
+- **Design Guard UI and motion performance**: Adds UI performance guidance for
+  LCP, CLS, INP where measurable, main-thread work, bundle sizes, animation
+  rendering cost, mobile performance, CPU/GPU/memory use, continuous-animation
+  overhead, layout recalculation, browser compatibility, and compositor-friendly
+  techniques; requires comparable baseline and post-implementation measurements,
+  rejects claims without supporting measurements, and reports missing or
+  unmeasurable evidence as `not measured`/`not verified` without inventing
+  thresholds. Reuses existing `testing_strategy`, `evidence_first`,
+  `performance_review`, report, and verification owners without a separate
+  report store, runner, dependency, or CI workflow.
+
 - **Testing strategy foundation**: Adds the shared `testing_strategy` contract
   covering automated logic, focused automated Playwright E2E, semi-automated
   Playwright MCP functional testing, and AI-assisted exploratory testing.

@@ -158,6 +158,42 @@ For an applicable UI change:
   reduced motion, and zoom/reflow. Separate automated audit results from manual
   or AI observations, never claim whole-WCAG conformance, and leave
   policy-required unverified checks not passed.
+- Apply motion and animation guidance contextually: evaluate whether motion is
+  appropriate before adding it, keep profile expectations advisory, and let
+  project constitutions and design tokens remain authoritative (report
+  conflicts instead of overriding them). Distinguish expressive profiles such
+  as `professional-portfolio` and `marketing-website`, where polished,
+  purposeful motion may fit, from restrained `enterprise-application` and
+  financial contexts, where minimal or no motion is preferred. Cover
+  entrance/exit, element/layout transitions, micro-interactions, scroll/staggered
+  motion, navigation/page and shared-element transitions, loading/progress,
+  gesture/hover/focus movement, ambient background motion,
+  composition/orchestration, timing/duration/easing/spring,
+  interruption/cancellation, responsive motion, reduced-motion alternatives,
+  and content availability without animation. Never force motion; preserve
+  `prefers-reduced-motion` and a usable experience without animation.
+- For motion needs, record an animation technology assessment covering framework
+  compatibility, existing dependencies, implementation complexity,
+  bundle/runtime impact, accessibility, browser support, maintenance, licensing,
+  developer experience, and functional need. Prefer existing CSS, browser, and
+  framework-native capabilities when they satisfy the need; do not require an
+  external animation library by default, and refuse mandatory external animation
+  libraries or any new dependency, provider, runner, skill, or template.
+- Extend UI performance guidance to loading, stability, responsiveness, and
+  resource cost: consider LCP, CLS, INP where measurable, main-thread work,
+  JavaScript and CSS bundle sizes, animation rendering cost, mobile performance,
+  CPU/GPU and memory use, continuous-animation overhead, layout recalculation,
+  and browser compatibility. Prefer compositor-friendly transform and opacity
+  techniques where appropriate and record the trade-off.
+- Require comparable baseline and post-implementation measurements for
+  significant motion enhancements and rendered UI performance changes. Reject
+  performance improvement claims lacking supporting comparable measurements
+  (including static inspection or a single unpaired measurement), report missing
+  or unmeasurable evidence as `not measured` or `not verified` without inventing
+  thresholds or metrics, and apply declared project performance constraints.
+  Reuse existing `testing_strategy`, `evidence_first`, `performance_review`,
+  report, and verification owners without adding a separate report store,
+  runner, dependency, or CI workflow.
 - Design findings use a stable ID and name the rule/criterion, surface, severity
   and blocking status, expected/actual behavior, evidence, user impact, smallest
   fix, and verification. Separate proven drift, advisory recommendations, legacy
@@ -243,6 +279,17 @@ Return:
   reference/storage policy, compatibility/triage classification, documented
   threshold/mask approval, and reused report/verification outcome or explicit
   unavailable/degraded limit.
+- **Motion/animation (when enhanced):** appropriateness decision and
+  profile/context rationale, project-authority conflicts, motion categories and
+  interaction behaviors covered, animation technology assessment factors,
+  native-capability preference or approved library justification, responsive
+  behavior, and reduced-motion/no-animation alternatives.
+- **UI/motion performance (when enhanced):** applicable metrics and costs,
+  comparable baseline and post-implementation measurement evidence (target,
+  revision, conditions, values, or explicit `not measured`/`not verified`),
+  compositor-friendly trade-offs, declared project performance constraint
+  status, and reused `testing_strategy`, `evidence_first`, `performance_review`,
+  report, and verification outcomes.
 - **Reference/provider (when used):** accepted scope, pinned revision,
   source/path/license/revision/purpose/decision, local-authority override,
   unavailable-provider limitation, and provider lifecycle/adoption status.
