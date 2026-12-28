@@ -184,11 +184,15 @@ For an applicable UI change:
   updates, secret-containing captures, and unapproved baseline commits. Avoid
   committing binaries or sensitive screenshots to Git by default; keep
   capture/output directories ignored and redact evidence.
-- Compare visual captures only when their baseline identity is compatible; expose
+- Compare visual captures only when their baseline identity is compatible:
+  project/repository, route/scenario, viewport/theme, fixture/version, and
+  browser environment must match; the approved baseline may be from an earlier
+  revision while current-run evidence must match the reviewed revision; expose
   before/after evidence and changed areas, and classify intended approved
   changes, unintended drift, baseline absence, environment variance, and genuine
-  defects without treating incompatible captures as regression verdicts.
-  Thresholds and masks must be documented, narrow, justified, and explicitly
+  defects without treating incompatible captures as regression verdicts; report
+  incompatible identity or reviewed-revision mismatch as non-comparable rather
+  than drift. Thresholds and masks must be documented, narrow, justified, and explicitly
   approved for their route/scenario; never apply blanket masking, hide dynamic
   content broadly, or auto-pass mismatches.
 - Visual regression evidence reuses existing `testing_strategy`, report, and

@@ -7189,6 +7189,9 @@ test('design guard baselines bind approval and keep regression triage honest', (
     /refuse\s+automatic\s+baseline\s+updates,\s+secret-containing captures,\s+and\s+unapproved\s+baseline\s+commits/,
     /Avoid\s+committing binaries or sensitive screenshots to Git by default/,
     /Compare visual captures only when their baseline identity is compatible/,
+    /project\/repository, route\/scenario, viewport\/theme, fixture\/version, and\s+browser environment must match/,
+    /approved baseline may be from an earlier\s+revision while current-run evidence must match the reviewed revision/,
+    /report\s+incompatible identity or reviewed-revision mismatch as non-comparable rather\s+than drift/,
     /expose\s+before\/after evidence and changed areas/,
     /intended approved\s+changes, unintended drift, baseline absence, environment variance, and genuine\s+defects/,
     /never apply blanket masking, hide dynamic\s+content broadly, or auto-pass mismatches/,
@@ -7204,8 +7207,10 @@ test('design guard baselines bind approval and keep regression triage honest', (
   assert.match(read('docs/reference-manual.md'), /visual baseline/i);
   assert.match(read('docs/reference-manual.md'), /no separate image-diff engine/);
   assert.match(read('docs/reference-manual.md'), /Initial baselines accept recorded baseline absence plus the proposed capture as approval evidence/);
+  assert.match(read('docs/reference-manual.md'), /approved baseline may be from an earlier revision while current-run evidence must match the reviewed revision/);
   assert.match(read('docs/release-notes.md'), /\*\*Design Guard baselines\*\*/);
   assert.match(read('docs/release-notes.md'), /\*\*Design Guard initial-baseline approval\*\*/);
+  assert.match(read('docs/release-notes.md'), /\*\*Design Guard baseline revision compatibility\*\*/);
   assert.match(read('docs/release-notes.md'), /separate image-diff engine/);
   assert.doesNotMatch(contract, /pixelmatch|looks-same|resemble\.js|odiff/i);
 });
