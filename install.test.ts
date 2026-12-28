@@ -8749,3 +8749,215 @@ test('design guard agent-init read-only awareness', () => {
   assert.match(brownfieldPrompt, /Do not write or rewrite Design Guard configuration during this read-only review/);
   assert.doesNotMatch(read('commands/init.md'), /--design-enhanced/);
 });
+
+test('npm pack dry-run contains Design Guard resources and excludes compiled tests without changing dependencies', () => {
+  const packagePath = path.join(repoRoot, 'package.json');
+  const packageJson = JSON.parse(fs.readFileSync(packagePath, 'utf8')) as {
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+    files?: string[];
+  };
+  const packed = spawnSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+  });
+  assert.equal(packed.status, 0, packed.stderr);
+  const parsed = JSON.parse(packed.stdout) as { files?: Array<{ path: string }> } | Record<string, { files?: Array<{ path: string }> }> | Array<{ files?: Array<{ path: string }> }>;
+  const output = Array.isArray(parsed)
+    ? parsed
+    : ('files' in parsed ? [parsed] : Object.values(parsed));
+  const files = output.flatMap(entry => entry.files ?? []).map(entry => entry.path);
+  for (const required of [
+    'templates/ui_governance.md',
+    'templates/evidence_first.md',
+    'orchestration/governed-test.md',
+    'ui-templates/ant.md',
+    'docs/reference-manual.md',
+  ]) {
+    assert.ok(files.includes(required), `package is missing ${required}`);
+  }
+  assert.equal(files.some(file => /(?:^|\/)(?:test|tests|__tests__)\/|\.test\.[^/]+$|\.spec\.[^/]+$/.test(file)), false, 'compiled tests are not package members');
+  assert.ok(packageJson.files?.includes('!dist/**/*.test.js'), 'package ownership excludes compiled tests');
+  assert.deepEqual(Object.keys(packageJson.dependencies ?? {}).sort(), [
+    '@inquirer/prompts',
+    'commander',
+    'smol-toml',
+    'yaml',
+    'zod',
+  ], 'the package dependency set remains the approved set');
+  assert.doesNotMatch(JSON.stringify(packageJson.dependencies ?? {}), /playwright|puppeteer|framer-motion|gsap|animejs/i);
+});
+
+test('local integration documentation is filesystem-first, loopback-only, and credential-isolated', () => {
+  const reference = fs.readFileSync(path.join(repoRoot, 'docs/reference-manual.md'), 'utf8');
+  const standalone = fs.readFileSync(path.join(repoRoot, 'docs/standalone-usage.md'), 'utf8');
+  const procedure = `${reference}\n${standalone}`;
+  for (const expected of [
+    /safe local (?:website )?copy|local profile copy/i,
+    /127\.0\.0\.1|::1/,
+    /non-loopback|DNS|redirect|proxy/i,
+    /production.*(?:prohibited|forbidden|never|disabled)/is,
+    /deploy(?:ment)?|publication/i,
+    /credential.*(?:scrub|isolat|never read)/is,
+    /revision.*(?:host|tool).*version/is,
+    /evidence.*path/is,
+    /cleanup/i,
+    /limitation/i,
+    /reduced-motion/i,
+  ]) assert.match(procedure, expected);
+  assert.doesNotMatch(procedure, /(?:NPM_TOKEN|NODE_AUTH_TOKEN|AWS_SECRET_ACCESS_KEY|GITHUB_TOKEN|PRODUCTION_DATABASE_URL)/, 'credential-bearing environment names are not documented');
+});
+
+test('Design Guard motion behavior reuses native capability, refuses unjustified dependencies, and preserves no-motion paths', () => {
+  const contract = fs.readFileSync(path.join(repoRoot, 'templates/ui_governance.md'), 'utf8').replace(/\s+/g, ' ');
+  const reference = fs.readFileSync(path.join(repoRoot, 'docs/reference-manual.md'), 'utf8').replace(/\s+/g, ' ');
+  for (const expected of [
+    /existing CSS, browser, and framework-native capabilities are preferred/i,
+    /do not require an external animation library by default/i,
+    /refuse mandatory external animation libraries|refuses mandatory external animation libraries/i,
+    /purposeful motion/i,
+    /project-card|project card/i,
+    /responsive motion/i,
+    /prefers-reduced-motion/i,
+    /usable experience without animation/i,
+    /LCP.*CLS.*INP/i,
+    /Reject performance improvement claims lacking supporting comparable measurements/i,
+    /not measured.*not verified/i,
+    /Non-UI work remains \*\*Not applicable\*\*/i,
+  ]) assert.match(`${contract} ${reference}`, expected);
+  const packageJson = fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8');
+  assert.doesNotMatch(packageJson, /(?:framer-motion|gsap|animejs|@motionone|popmotion|lottie|playwright|puppeteer)/i);
+});
+
+test('clean install and upgrade preserve representative Design Guard adapter fixtures', () => {
+  const fixtures = [
+    ['ag-design-guard-openspec-lean', 'openspec', false],
+    ['ag-design-guard-openspec-vendor', 'openspec', true],
+    ['ag-design-guard-spec-kit-lean', 'spec-kit', false],
+    ['ag-design-guard-spec-kit-vendor', 'spec-kit', true],
+    ['ag-design-guard-generic-lean', 'none', false],
+    ['ag-design-guard-generic-vendor', 'none', true],
+  ] as const;
+  for (const [name, framework, vendor] of fixtures) {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), `${name}-`));
+    const initArgs = [
+      'init', '--yes', '--agent', 'opencode', '--framework', framework, '--commands', 'init',
+      '--design-enhanced', '--design-profile', 'professional-portfolio',
+      ...(vendor ? ['--vendor'] : []),
+    ];
+    runArgs(initArgs, cwd);
+    const configPath = path.join(cwd, '.architecture-guard/config.yml');
+    const selected = fs.readFileSync(path.join(cwd, '.architecture-guard/selected-adapter'), 'utf8').trim();
+    assert.equal(selected, framework === 'none' ? 'generic' : framework, `${name}: adapter`);
+    const originalConfig = require('yaml').parse(fs.readFileSync(configPath, 'utf8'));
+    fs.writeFileSync(configPath, `${fs.readFileSync(configPath, 'utf8')}custom_fixture_key: preserved\n`);
+    const overrideDir = path.join(cwd, '.architecture-guard', 'templates');
+    fs.mkdirSync(overrideDir, { recursive: true });
+    fs.writeFileSync(path.join(overrideDir, 'ui_governance.md'), `# ${name} local override`);
+    runArgs(initArgs, cwd);
+    const upgraded = require('yaml').parse(fs.readFileSync(configPath, 'utf8'));
+    assert.deepEqual(upgraded.design, originalConfig.design, `${name}: Design Guard config survives upgrade`);
+    assert.equal(upgraded.custom_fixture_key, 'preserved', `${name}: unrelated config survives upgrade`);
+    assert.equal(fs.readFileSync(path.join(overrideDir, 'ui_governance.md'), 'utf8'), `# ${name} local override`);
+    assert.ok(fs.existsSync(path.join(cwd, '.architecture-guard/adapters/resolve.md')), `${name}: resolver installed`);
+    assert.ok(fs.existsSync(path.join(cwd, '.architecture-guard/adapters', `${selected}.md`)), `${name}: selected adapter installed`);
+    assert.ok(fs.existsSync(path.join(cwd, '.architecture-guard-revision.json')) || fs.existsSync(path.join(cwd, '.architecture-guard', '.architecture-guard-revision.json')), `${name}: owned revision marker published`);
+  }
+});
+
+type InstallIntegrityApi = {
+  validateMutationManifest: (manifest: Record<string, unknown>, fixtureRoot?: string) => unknown;
+  runOwnedMutation: (input: Record<string, unknown>) => Record<string, unknown>;
+  validateArchiveIdentity: (input: Record<string, unknown>) => Record<string, unknown>;
+};
+
+function installIntegrityApi(): InstallIntegrityApi {
+  return require('./cli/resource-integrity') as InstallIntegrityApi;
+}
+
+test('mutation manifests fail closed for unknown, unsorted, duplicate, and overlapping entries', () => {
+  const api = installIntegrityApi();
+  const valid = {
+    schema_version: 1,
+    fixture_root: '.',
+    create: ['new/file.txt'],
+    replace: ['resources/file.txt'],
+    backup: ['backup/resources/file.txt'],
+    remove: ['old/file.txt'],
+    reserved_marker_paths: ['.architecture-guard-revision.json'],
+  };
+  assert.doesNotThrow(() => api.validateMutationManifest(valid, '/owned'));
+  for (const invalid of [
+    { ...valid, unknown: true },
+    { ...valid, create: ['z.txt', 'a.txt'] },
+    { ...valid, create: ['same.txt', 'same.txt'] },
+    { ...valid, backup: ['new/file.txt'] },
+    { ...valid, reserved_marker_paths: ['new/file.txt'] },
+    { ...valid, fixture_root: '../outside' },
+  ]) {
+    assert.throws(() => api.validateMutationManifest(invalid, '/owned'), /manifest|unknown|sorted|duplicate|overlap|contain|root/i);
+  }
+});
+
+test('archive replacement or size change is rejected before fixture writes', () => {
+  const api = installIntegrityApi();
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-archive-identity-'));
+  const archive = path.join(fixture, 'package.tgz');
+  const sentinel = path.join(fixture, 'sentinel.txt');
+  fs.writeFileSync(archive, 'archive-v1');
+  fs.writeFileSync(sentinel, 'untouched');
+  try {
+    for (const mutation of [
+      () => fs.writeFileSync(archive, 'archive-version-two'),
+      () => {
+        const replacement = `${archive}.replacement`;
+        fs.renameSync(archive, replacement);
+        fs.writeFileSync(archive, 'replacement');
+      },
+    ]) {
+      const result = api.validateArchiveIdentity({
+        archive,
+        fixtureRoot: fixture,
+        beforeMaterialize: mutation,
+      });
+      assert.ok(['unsupported', 'unverified', 'fail'].includes(String(result.status)));
+      assert.notEqual(result.status, 'pass');
+      assert.equal(fs.readFileSync(sentinel, 'utf8'), 'untouched');
+      assert.equal(fs.existsSync(path.join(fixture, 'package')), false, 'identity failure does not partially extract');
+    }
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('owned mutation failure injection reports recovery-required and preserves sentinels', () => {
+  const api = installIntegrityApi();
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-owned-mutation-'));
+  const sentinel = path.join(fixture, 'sentinel.txt');
+  fs.writeFileSync(sentinel, 'do not delete');
+  const manifest = {
+    schema_version: 1,
+    fixture_root: '.',
+    create: ['owned.txt'],
+    replace: [],
+    backup: ['backup/owned.txt'],
+    remove: [],
+    reserved_marker_paths: ['.architecture-guard-revision.json'],
+  };
+  try {
+    for (const hook of ['fsync', 'rename', 'rollback', 'cleanup']) {
+      const result = api.runOwnedMutation({
+        fixtureRoot: fixture,
+        manifest,
+        hooks: { fail: hook },
+        writes: { 'owned.txt': 'new state' },
+      });
+      assert.equal(result.status, 'fail', hook);
+      assert.equal(result.reason, 'recovery-required', hook);
+      assert.equal(fs.readFileSync(sentinel, 'utf8'), 'do not delete', `${hook}: sentinel preserved`);
+      assert.equal(fs.existsSync(path.join(fixture, 'outside')), false, `${hook}: no broad deletion`);
+    }
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
