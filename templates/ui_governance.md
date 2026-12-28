@@ -175,9 +175,11 @@ For an applicable UI change:
   design-specific evidence and reuse rules without duplicating them.
 - Approved visual baselines are explicit evidence: bind project/repository,
   route/scenario, viewport/theme, fixture/version, browser environment, and app
-  revision, with approved selection/date and storage policy. Reuse existing
-  project Playwright screenshot baselines or an approved local evidence location;
-  never add a separate image-diff engine. New or updated baselines require
+  revision, with explicit approval selection/date and storage policy recorded.
+  Reuse existing project Playwright screenshot baselines or an approved local evidence
+  location; never add a separate image-diff engine. Initial baselines
+  accept recorded baseline absence plus the proposed capture as approval
+  evidence; refuse initial-baseline approval missing either; updates require
   explicit approval with before/after evidence; refuse automatic baseline
   updates, secret-containing captures, and unapproved baseline commits. Avoid
   committing binaries or sensitive screenshots to Git by default; keep

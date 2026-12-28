@@ -7180,10 +7180,13 @@ test('design guard baselines bind approval and keep regression triage honest', (
   for (const pattern of [
     /Approved visual baselines are explicit evidence/,
     /project\/repository,\s+route\/scenario, viewport\/theme, fixture\/version, browser environment, and app\s+revision/,
-    /Reuse existing\s+project Playwright screenshot baselines or an approved local evidence location/,
+    /explicit approval selection\/date and storage policy recorded/,
+    /Reuse existing\s+project Playwright screenshot baselines or an approved local evidence\s+location/,
     /never add a separate image-diff engine/,
-    /New or updated baselines require\s+explicit approval with before\/after evidence/,
-    /refuse automatic baseline\s+updates, secret-containing captures, and unapproved baseline commits/,
+    /Initial baselines\s+accept recorded baseline absence plus the proposed capture as approval\s+evidence/,
+    /refuse initial-baseline approval missing either/,
+    /updates\s+require\s+explicit approval with before\/after evidence/,
+    /refuse\s+automatic\s+baseline\s+updates,\s+secret-containing captures,\s+and\s+unapproved\s+baseline\s+commits/,
     /Avoid\s+committing binaries or sensitive screenshots to Git by default/,
     /Compare visual captures only when their baseline identity is compatible/,
     /project\/repository, route\/scenario, viewport\/theme, fixture\/version, and\s+browser environment must match/,
@@ -7203,8 +7206,10 @@ test('design guard baselines bind approval and keep regression triage honest', (
   }
   assert.match(read('docs/reference-manual.md'), /visual baseline/i);
   assert.match(read('docs/reference-manual.md'), /no separate image-diff engine/);
+  assert.match(read('docs/reference-manual.md'), /Initial baselines accept recorded baseline absence plus the proposed capture as approval evidence/);
   assert.match(read('docs/reference-manual.md'), /approved baseline may be from an earlier revision while current-run evidence must match the reviewed revision/);
   assert.match(read('docs/release-notes.md'), /\*\*Design Guard baselines\*\*/);
+  assert.match(read('docs/release-notes.md'), /\*\*Design Guard initial-baseline approval\*\*/);
   assert.match(read('docs/release-notes.md'), /\*\*Design Guard baseline revision compatibility\*\*/);
   assert.match(read('docs/release-notes.md'), /separate image-diff engine/);
   assert.doesNotMatch(contract, /pixelmatch|looks-same|resemble\.js|odiff/i);
