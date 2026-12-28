@@ -730,6 +730,28 @@ test('revision evaluation follows the ordered freshness matrix and never guesses
   }
 });
 
+test('marker root identity normalizes decomposed workspace paths without changing filesystem access', () => {
+  const api = integrityApi();
+  temporaryRoot('ag-root-nfc-', root => {
+    const decomposedRoot = path.join(root, 'e\u0301');
+    fs.mkdirSync(decomposedRoot);
+    fs.writeFileSync(path.join(decomposedRoot, 'resource.txt'), 'stable');
+    api.publishRevisionMarker({ resourceRoot: decomposedRoot, packageVersion: '3.21.0' });
+    const markerPath = path.join(decomposedRoot, '.architecture-guard-revision.json');
+    const marker = JSON.parse(fs.readFileSync(markerPath, 'utf8')) as { provenance: { resource_root: string } };
+    const normalizedRoot = path.resolve(decomposedRoot).normalize('NFC');
+    assert.notEqual(path.resolve(decomposedRoot), normalizedRoot);
+    assert.equal(marker.provenance.resource_root, normalizedRoot);
+    const inspected = api.inspectRevision({
+      resourceRoot: decomposedRoot,
+      packageVersion: '3.21.0',
+      packageRevision: '3.21.0',
+    });
+    assert.equal(inspected.freshness_status, 'fresh');
+    assert.equal(api.computeResourceDigest(decomposedRoot).provenance.resource_root, normalizedRoot);
+  });
+});
+
 test('invalid revision comparisons never report fresh', () => {
   const api = integrityApi();
   const base = {

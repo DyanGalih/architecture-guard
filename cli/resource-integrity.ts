@@ -344,7 +344,7 @@ export function computeResourceDigest(root: string, options: DigestOptions = {})
       path_encoding: 'utf-8-nfc',
       path_order: 'utf8-byte-order',
       record_format: 'path-nul-decimal-byte-length-nul-lowercase-sha256-lf',
-      resource_root: path.resolve(root),
+      resource_root: path.resolve(root).normalize('NFC'),
       include_rules: ['approved regular files below resource_root'],
       exclude_rules: [...EXCLUDE_RULES, ...backupExclusions.map(canonicalRelativePath)],
       manifest_revision: '1',
@@ -525,7 +525,7 @@ export function buildRevisionMarker(options: {
   excludeRules?: string[];
 }): RevisionMarker {
   const packageRevision = options.packageRevision ?? options.packageVersion;
-  const root = path.resolve(options.resourceRoot);
+  const rootIdentity = path.resolve(options.resourceRoot).normalize('NFC');
   return markerSchema.parse({
     schema_version: 1,
     package_name: 'architecture-guard',
@@ -539,7 +539,7 @@ export function buildRevisionMarker(options: {
       path_encoding: 'utf-8-nfc',
       path_order: 'utf8-byte-order',
       record_format: 'path-nul-decimal-byte-length-nul-lowercase-sha256-lf',
-      resource_root: root,
+      resource_root: rootIdentity,
       include_rules: options.includeRules ?? ['approved regular files below resource_root'],
       exclude_rules: options.excludeRules ?? EXCLUDE_RULES,
       manifest_revision: packageRevision,
@@ -670,7 +670,7 @@ function evaluateRevisionResult(input: Record<string, unknown>): ValidationResul
     || currentDigest === undefined || typeof input.resourceRoot !== 'string') {
     return resultFor('unverified', 'current-comparison-unavailable', source, revisionForResult, fixture);
   }
-  const expectedRoot = path.resolve(input.resourceRoot);
+  const expectedRoot = path.resolve(input.resourceRoot).normalize('NFC');
   if (input.provenanceAuthority === false || !hasAuthoritativeMarkerProvenance(parsed.provenance)) {
     return resultFor('unverified', 'non-authoritative-provenance', source, currentRevision, fixture);
   }
@@ -735,7 +735,7 @@ export function inspectRevision(options: {
   if (!hasAuthoritativeMarkerProvenance(parsed.provenance)) {
     return resultFor('unverified', 'non-authoritative-provenance', source, options.packageRevision, options.fixture ?? null);
   }
-  if (parsed.provenance.resource_root !== root || parsed.provenance.manifest_revision !== parsed.package_revision) {
+  if (parsed.provenance.resource_root !== root.normalize('NFC') || parsed.provenance.manifest_revision !== parsed.package_revision) {
     return resultFor('mismatched', 'package-or-resource-root-binding-mismatch', source, options.packageRevision, options.fixture ?? null);
   }
   if (parsed.package_name !== (options.packageName ?? 'architecture-guard')
