@@ -55,7 +55,9 @@ export type ValidationResult = {
 };
 
 const mutationManifestSchema = z.object({
-  root: relativePath,
+  // The fixture root is the manifest's only non-resource path. "." is its
+  // explicit, canonical identity; all other paths retain strict POSIX grammar.
+  root: z.literal('.'),
   create: z.array(relativePath),
   replace: z.array(relativePath),
   backup: z.array(relativePath),
@@ -342,6 +344,54 @@ export function markerPath(resourceRoot: string): string {
   return path.join(path.resolve(resourceRoot), MARKER_NAME);
 }
 
+type MarkerSnapshot = { exists: boolean; bytes?: Buffer; mode?: number };
+
+function snapshotMarker(destination: string): MarkerSnapshot {
+  const stat = fs.lstatSync(destination, { throwIfNoEntry: false });
+  if (!stat) return { exists: false };
+  if (stat.isSymbolicLink() || !stat.isFile()) fail(`marker path is not a regular file: ${destination}`);
+  return { exists: true, bytes: readStableFile(destination), mode: stat.mode & 0o777 };
+}
+
+function syncDirectory(directory: string): void {
+  try {
+    const fd = fs.openSync(directory, fs.constants.O_RDONLY);
+    try {
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== 'EINVAL' && code !== 'ENOTSUP' && code !== 'EISDIR') throw error;
+  }
+}
+
+function restoreMarker(destination: string, snapshot: MarkerSnapshot): void {
+  const directory = path.dirname(destination);
+  const current = fs.lstatSync(destination, { throwIfNoEntry: false });
+  if (current) {
+    if (current.isDirectory() && !current.isSymbolicLink()) fail(`marker restore target is a directory: ${destination}`);
+    fs.unlinkSync(destination);
+  }
+  if (!snapshot.exists) return;
+  const temporary = path.join(directory, `.${MARKER_NAME}.restore-${process.pid}-${crypto.randomBytes(6).toString('hex')}.tmp`);
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(temporary, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL, snapshot.mode ?? 0o644);
+    fs.writeFileSync(fd, snapshot.bytes ?? Buffer.alloc(0));
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = undefined;
+    fs.renameSync(temporary, destination);
+    syncDirectory(directory);
+  } catch (error) {
+    if (fd !== undefined) fs.closeSync(fd);
+    try { fs.unlinkSync(temporary); } catch { /* preserve the restore failure */ }
+    throw error;
+  }
+}
+
 export function buildRevisionMarker(options: {
   resourceRoot: string;
   packageVersion: string;
@@ -388,6 +438,7 @@ export function publishRevisionMarker(options: {
   });
   const bytes = Buffer.from(canonicalJson(marker), 'utf8');
   const destination = markerPath(resourceRoot);
+  const priorMarker = snapshotMarker(destination);
   const temporary = path.join(resourceRoot, `.${MARKER_NAME}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
   let fd: number | undefined;
   try {
@@ -397,13 +448,18 @@ export function publishRevisionMarker(options: {
     fs.closeSync(fd);
     fd = undefined;
     fs.renameSync(temporary, destination);
-    try {
-      const directoryFd = fs.openSync(resourceRoot, fs.constants.O_RDONLY);
-      try { fs.fsyncSync(directoryFd); } finally { fs.closeSync(directoryFd); }
-    } catch { /* directory fsync is platform-dependent */ }
+    syncDirectory(resourceRoot);
+    if (!readStableFile(destination).equals(bytes)) fail('published marker verification failed');
   } catch (error) {
     if (fd !== undefined) fs.closeSync(fd);
     try { fs.unlinkSync(temporary); } catch { /* preserve the original failure */ }
+    try {
+      restoreMarker(destination, priorMarker);
+    } catch (restoreError) {
+      const recovery = new Error('Resource integrity: recovery-required', { cause: error }) as Error & { restoreError?: unknown };
+      recovery.restoreError = restoreError;
+      throw recovery;
+    }
     throw new Error('Resource integrity: marker publication failed', { cause: error });
   }
   return marker;
@@ -502,9 +558,7 @@ export function validateMutationManifest(input: unknown, fixtureRoot: string): M
     }
   }
   const root = path.resolve(fixtureRoot);
-  if (path.resolve(root, ...canonicalRelativePath(manifest.root).split('/')) !== root) {
-    fail('mutation manifest root is outside the fixture');
-  }
+  if (manifest.root !== '.') fail('mutation manifest root is outside the fixture');
   for (const item of normalized.flat()) containedPath(root, item);
   return { root: manifest.root, create: normalized[0], replace: normalized[1], backup: normalized[2], remove: normalized[3], reserved: normalized[4] };
 }
@@ -528,6 +582,7 @@ export function installResourceTransaction(options: {
   fs.mkdirSync(resourceRoot, { recursive: true });
   const backup = path.join(path.dirname(resourceRoot), `.${path.basename(resourceRoot)}-backup-${process.pid}-${crypto.randomBytes(6).toString('hex')}`);
   const previous = new Map<string, boolean>();
+  const priorMarker = snapshotMarker(markerPath(resourceRoot));
   let backupCreated = false;
   try {
     fs.mkdirSync(backup, { recursive: false });
@@ -552,14 +607,25 @@ export function installResourceTransaction(options: {
       packageRevision: options.packageRevision,
     });
   } catch (error) {
+    let rollbackError: unknown;
     for (const [relative, existed] of previous) {
       const destination = path.join(resourceRoot, ...relative.split('/'));
       try {
         fs.rmSync(destination, { recursive: true, force: false });
         if (existed) fs.cpSync(path.join(backup, ...relative.split('/')), destination, { recursive: true, force: false });
-      } catch (rollbackError) {
-        throw new Error('Resource integrity: recovery-required', { cause: rollbackError });
+      } catch (resourceRollbackError) {
+        rollbackError = resourceRollbackError;
       }
+    }
+    try {
+      restoreMarker(markerPath(resourceRoot), priorMarker);
+    } catch (markerRollbackError) {
+      rollbackError = markerRollbackError;
+    }
+    if (rollbackError) {
+      const recovery = new Error('Resource integrity: recovery-required', { cause: error }) as Error & { rollbackError?: unknown };
+      recovery.rollbackError = rollbackError;
+      throw recovery;
     }
     throw error;
   } finally {
