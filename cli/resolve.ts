@@ -48,21 +48,34 @@ function sanitizeIdentifier(input: string): string {
   if (input.includes('..') || path.isAbsolute(input)) {
     throw new Error(`Invalid identifier: path traversal detected in "${input}"`);
   }
-  let normalized: string;
   try {
-    normalized = canonicalRelativePath(input);
+    canonicalRelativePath(input);
   } catch {
     throw new Error(`Invalid identifier: path traversal detected in "${input}"`);
   }
-  return normalized;
+  return input;
 }
 
 function ensureWithinBounds(targetPath: string, allowedDirs: string[]): boolean {
   const resolved = path.resolve(targetPath);
   return allowedDirs.some((allowed) => {
     const allowedResolved = path.resolve(allowed);
-    return resolved === allowedResolved || resolved.startsWith(allowedResolved + path.sep);
+    if (resolved === allowedResolved || resolved.startsWith(allowedResolved + path.sep)) return true;
+    try {
+      const allowedReal = fs.realpathSync(allowed);
+      return resolved === allowedReal || resolved.startsWith(allowedReal + path.sep);
+    } catch {
+      return false;
+    }
   });
+}
+
+function readApprovedResource(candidate: string, allowedDirs: string[]): string {
+  const real = fs.realpathSync(candidate);
+  if (!ensureWithinBounds(real, allowedDirs)) {
+    throw new Error(`Resource path escapes allowed roots: ${candidate}`);
+  }
+  return readStableResource(real).toString('utf8');
 }
 
 // Treat the workspace/package root as the trusted anchor; reject links that escape it or dangle.
@@ -139,7 +152,7 @@ function resolveManifestResource(targetDir: string): ResolvedResource {
           name: path.basename(candidate),
           source: 'local',
           path: candidate,
-          content: readStableResource(candidate).toString('utf8'),
+          content: readApprovedResource(candidate, [targetDir, ROOT_DIR]),
         };
       }
     }
@@ -225,7 +238,7 @@ export function resolveResource(
       name: path.basename(localCandidate),
       source: 'local',
       path: localCandidate,
-      content: readStableResource(localCandidate).toString('utf8'),
+      content: readApprovedResource(localCandidate, allowedDirs),
     };
   }
 
@@ -237,7 +250,7 @@ export function resolveResource(
       name: path.basename(bundledCandidate),
       source: 'bundled',
       path: bundledCandidate,
-      content: readStableResource(bundledCandidate).toString('utf8'),
+      content: readApprovedResource(bundledCandidate, allowedDirs),
     };
   }
 

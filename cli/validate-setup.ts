@@ -110,8 +110,10 @@ export function validateSetup(projectRoot: string, sessionRoot: string = process
     });
     const level: Level = integrity.status === 'pass'
       ? 'pass'
-      : integrity.freshness_status === 'mismatched' || integrity.freshness_status === 'malformed'
-        ? 'fail' : 'warn';
+      : integrity.freshness_status === 'mismatched' && integrity.reason === 'installed-resources-changed'
+        ? 'warn'
+        : integrity.freshness_status === 'mismatched' || integrity.freshness_status === 'malformed'
+          ? 'fail' : 'warn';
     add(level, `Design Guard resources: ${integrity.freshness_status} (${integrity.reason})`);
     checks[checks.length - 1].result = integrity;
   } catch (error) {

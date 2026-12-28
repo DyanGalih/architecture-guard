@@ -8861,7 +8861,8 @@ test('clean install and upgrade preserve representative Design Guard adapter fix
     assert.equal(fs.readFileSync(path.join(overrideDir, 'ui_governance.md'), 'utf8'), `# ${name} local override`);
     assert.ok(fs.existsSync(path.join(cwd, '.architecture-guard/adapters/resolve.md')), `${name}: resolver installed`);
     assert.ok(fs.existsSync(path.join(cwd, '.architecture-guard/adapters', `${selected}.md`)), `${name}: selected adapter installed`);
-    assert.ok(fs.existsSync(path.join(cwd, '.architecture-guard-revision.json')) || fs.existsSync(path.join(cwd, '.architecture-guard', '.architecture-guard-revision.json')), `${name}: owned revision marker published`);
+    assert.ok(fs.existsSync(path.join(cwd, '.architecture-guard', '.architecture-guard-revision.json')), `${name}: exact owned revision marker published`);
+    assert.equal(fs.existsSync(path.join(cwd, '.architecture-guard-revision.json')), false, `${name}: no root-level marker`);
   }
 });
 
@@ -8920,8 +8921,8 @@ test('archive replacement or size change is rejected before fixture writes', () 
         fixtureRoot: fixture,
         beforeMaterialize: mutation,
       });
-      assert.ok(['unsupported', 'unverified', 'fail'].includes(String(result.status)));
-      assert.notEqual(result.status, 'pass');
+      assert.equal(result.status, 'unverified');
+      assert.equal(result.reason, 'archive-identity-changed-before-materialization');
       assert.equal(fs.readFileSync(sentinel, 'utf8'), 'untouched');
       assert.equal(fs.existsSync(path.join(fixture, 'package')), false, 'identity failure does not partially extract');
     }
@@ -8960,4 +8961,136 @@ test('owned mutation failure injection reports recovery-required and preserves s
   } finally {
     fs.rmSync(fixture, { recursive: true, force: true });
   }
+});
+
+test('validate-setup ignores mutable queue state and warns for edited local resources while package mismatches still fail', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-integrity-mutable-'));
+  try {
+    git(cwd, 'init', '-q');
+    runArgs(['init', '--yes', '--agent', 'opencode', '--framework', 'none', '--commands', 'init'], cwd);
+    fs.mkdirSync(path.join(cwd, 'docs'), { recursive: true });
+    fs.writeFileSync(path.join(cwd, 'docs/governance.md'), '# Governance\n');
+    fs.writeFileSync(path.join(cwd, '.architecture-guard/config.yml'), 'adapter: generic\ngovernance:\n  constitution: docs/governance.md\n');
+    const { validateSetup } = require('./cli/validate-setup') as {
+      validateSetup: (root: string) => Array<{ level: string; message: string; result?: { freshness_status?: string; reason?: string } }>;
+    };
+    const integrityCheck = () => validateSetup(cwd).find(check => check.message.startsWith('Design Guard resources:'));
+    fs.writeFileSync(path.join(cwd, '.architecture-guard/queue.yml'), 'groups: []\n');
+    fs.mkdirSync(path.join(cwd, '.architecture-guard/queue/archive'), { recursive: true });
+    fs.writeFileSync(path.join(cwd, '.architecture-guard/queue/archive/2026-12.yml'), 'archived: []\n');
+    fs.writeFileSync(path.join(cwd, '.architecture-guard/pr-queue.yml'), 'entries: []\n');
+    let check = integrityCheck();
+    assert.ok(check);
+    assert.equal(check.result?.freshness_status, 'fresh');
+    assert.equal(check.level, 'pass');
+    const localDir = path.join(cwd, '.architecture-guard/templates');
+    fs.mkdirSync(localDir, { recursive: true });
+    fs.writeFileSync(path.join(localDir, 'local.md'), '# local override');
+    check = integrityCheck();
+    assert.ok(check);
+    assert.equal(check.result?.freshness_status, 'mismatched');
+    assert.equal(check.result?.reason, 'installed-resources-changed');
+    assert.equal(check.level, 'warn');
+    const warned = spawnSync(process.execPath, [installer, 'validate-setup', cwd], { encoding: 'utf8' });
+    assert.equal(warned.status, 0, warned.stderr);
+    const markerPath = path.join(cwd, '.architecture-guard', '.architecture-guard-revision.json');
+    const marker = JSON.parse(fs.readFileSync(markerPath, 'utf8')) as Record<string, unknown>;
+    marker.package_name = 'other-package';
+    fs.writeFileSync(markerPath, JSON.stringify(marker));
+    check = integrityCheck();
+    assert.ok(check);
+    assert.equal(check.level, 'fail');
+    assert.match(String(check.result?.reason), /package-binding-mismatch|package-or-resource-binding-mismatch/);
+    const failed = spawnSync(process.execPath, [installer, 'validate-setup', cwd], { encoding: 'utf8' });
+    assert.notEqual(failed.status, 0);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test('vendor install upgrades UI templates before scaffolding and skip preserves symlinked resource directories', () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-vendor-integrity-'));
+  try {
+    const cwd = path.join(parent, 'project');
+    fs.mkdirSync(cwd);
+    runArgs(['init', '--vendor', '--yes', '--agent', 'opencode', '--framework', 'openspec', '--commands', 'init'], cwd);
+    const localTemplate = path.join(cwd, '.architecture-guard/ui-templates/ant.md');
+    fs.writeFileSync(localTemplate, '# Stale Ant Template');
+    runArgs(['init', '--vendor', '--yes', '--agent', 'opencode', '--framework', 'openspec', '--commands', 'init', '--ui-template', 'ant', '--overwrite', 'replace'], cwd);
+    const layout = fs.readFileSync(path.join(cwd, 'openspec/layout.md'), 'utf8');
+    assert.match(layout, /Ant Design/);
+    assert.doesNotMatch(layout, /Stale Ant Template/);
+
+    const external = path.join(parent, 'external');
+    const skipProject = path.join(parent, 'skip-project');
+    fs.mkdirSync(external);
+    fs.mkdirSync(path.join(skipProject, '.architecture-guard'), { recursive: true });
+    fs.writeFileSync(path.join(external, 'keep.txt'), 'external');
+    fs.symlinkSync(external, path.join(skipProject, '.architecture-guard/templates'), 'dir');
+    const skipped = spawnSync(process.execPath, [installer, 'init', '--vendor', '--overwrite', 'skip', '--yes', '--agent', 'opencode', '--framework', 'spec-kit'], { cwd: skipProject, encoding: 'utf8' });
+    assert.equal(skipped.status, 0, skipped.stderr);
+    assert.match(skipped.stderr, /Revision marker not published/);
+    assert.ok(fs.lstatSync(path.join(skipProject, '.architecture-guard/templates')).isSymbolicLink());
+    assert.equal(fs.readFileSync(path.join(external, 'keep.txt'), 'utf8'), 'external');
+    assert.ok(fs.existsSync(path.join(skipProject, '.architecture-guard/presets')));
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction preserves destination on backup failure and retains backup on rollback failure', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-install-transaction-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const templates = path.join(resourceRoot, 'templates');
+  fs.mkdirSync(templates, { recursive: true });
+  fs.writeFileSync(path.join(templates, 'ui_governance.md'), 'keep original');
+  const originalCpSync = fs.cpSync;
+  try {
+    fs.cpSync = ((...args: unknown[]) => {
+      const destination = String(args[1]);
+      if (destination.includes('-backup-')) throw new Error('simulated ENOSPC');
+      return (originalCpSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.cpSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /simulated ENOSPC/);
+    assert.equal(fs.readFileSync(path.join(templates, 'ui_governance.md'), 'utf8'), 'keep original');
+  } finally {
+    fs.cpSync = originalCpSync;
+  }
+  try {
+    let backupRestoreAttempted = false;
+    fs.cpSync = ((...args: unknown[]) => {
+      const source = String(args[0]);
+      const destination = String(args[1]);
+      if (source.includes('-backup-') && destination === templates) {
+        backupRestoreAttempted = true;
+        throw new Error('simulated restore failure');
+      }
+      return (originalCpSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.cpSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: ['templates', 'missing-resource-dir'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /recovery-required \(backup retained at /);
+    assert.equal(backupRestoreAttempted, true);
+    const backups = fs.readdirSync(fixture).filter(name => name.includes('-backup-'));
+    assert.equal(backups.length, 1, 'failed rollback retains its recovery backup');
+    assert.equal(fs.readFileSync(path.join(fixture, backups[0], 'templates', 'ui_governance.md'), 'utf8'), 'keep original');
+  } finally {
+    fs.cpSync = originalCpSync;
+  }
+  fs.rmSync(fixture, { recursive: true, force: true });
 });

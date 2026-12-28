@@ -130,7 +130,7 @@ architecture-guard init . --yes --agent opencode --framework openspec --commands
 ```
 
 With `--yes`:
-- Existing files: **replaced** by default (idempotent CI runs). Set `--overwrite keep-both` to preserve.
+- Existing files: **replaced** by default (idempotent CI runs). Set `--overwrite keep-both` to preserve. Exception: `templates/ui_governance.md` and differing local UI template overrides are preserved on vendor upgrades unless `--overwrite replace` is explicit.
 - `AGENTS.md` rules: the managed Architecture Guard section is updated in place; unrelated guidance is preserved.
 
 Flags:

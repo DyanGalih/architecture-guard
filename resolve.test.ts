@@ -272,6 +272,37 @@ test('resource and manifest resolution and listing reject symlink escapes', () =
   }
 });
 
+test('resolver preserves physical resource spelling and reads approved in-workspace file symlinks', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-resolve-spelling-'));
+  try {
+    const root = path.join(base, 'workspace');
+    const localDir = path.join(root, '.architecture-guard', 'templates');
+    fs.mkdirSync(localDir, { recursive: true });
+    const decomposed = path.join(localDir, 'e\u0301.md');
+    fs.writeFileSync(decomposed, '# Decomposed');
+    assert.ok(listCategoryResources('template', { target: root }).includes('e\u0301.md'));
+    const resolved = resolveResource('template', 'e\u0301.md', { target: root });
+    assert.equal(resolved.content, '# Decomposed');
+    assert.equal(resolved.path, decomposed);
+    const original = path.join(localDir, 'original.md');
+    fs.writeFileSync(original, '# Original');
+    const linked = path.join(localDir, 'linked.md');
+    fs.symlinkSync(original, linked);
+    const linkedResolved = resolveResource('template', 'linked.md', { target: root });
+    assert.equal(linkedResolved.content, '# Original');
+    assert.equal(linkedResolved.path, linked);
+    const configTarget = path.join(root, 'config-real.yml');
+    fs.writeFileSync(configTarget, 'adapter: generic\n');
+    const configLink = path.join(root, '.architecture-guard', 'config.yml');
+    fs.symlinkSync(configTarget, configLink);
+    const manifest = resolveResource('manifest', undefined, { target: root });
+    assert.equal(manifest.content, 'adapter: generic\n');
+    assert.equal(manifest.path, configLink);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
 test('lists and resolves bundled ui-template ant with local override and traversal protection', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ui-template-'));
   try {
@@ -335,6 +366,8 @@ type IntegrityApi = {
   };
   serializeRevisionMarker: (marker: Record<string, unknown>) => string;
   evaluateRevision: (input: Record<string, unknown>) => Record<string, unknown>;
+  inspectRevision: (options: Record<string, unknown>) => Record<string, unknown>;
+  publishRevisionMarker: (options: Record<string, unknown>) => unknown;
   serializeValidationResult: (result: Record<string, unknown>) => string;
   readStableResource: (
     root: string,
@@ -358,6 +391,43 @@ function temporaryRoot(prefix: string, fn: (root: string) => void): void {
 
 function sha256(bytes: Buffer | string): string {
   return crypto.createHash('sha256').update(bytes).digest('hex');
+}
+
+function canonicalMarker(
+  api: IntegrityApi,
+  options: {
+    revision?: string;
+    packageName?: string;
+    packageVersion?: string;
+    resourceRoot?: string;
+    resourceDigest?: string;
+    source?: string;
+    algorithm?: string;
+    pathEncoding?: string;
+    pathOrder?: string;
+    recordFormat?: string;
+  } = {}
+): string {
+  const revision = options.revision ?? '3.21.0';
+  return api.serializeRevisionMarker({
+    package_name: options.packageName ?? 'architecture-guard',
+    package_revision: revision,
+    package_version: options.packageVersion ?? '3.21.0',
+    provenance: {
+      algorithm: options.algorithm ?? 'sha256-manifest-v1',
+      exclude_rules: ['.git', 'tests'],
+      include_rules: ['regular-files'],
+      manifest_revision: revision,
+      path_encoding: options.pathEncoding ?? 'utf-8-nfc',
+      path_order: options.pathOrder ?? 'utf8-byte-order',
+      record_format: options.recordFormat ?? 'path-nul-decimal-byte-length-nul-lowercase-sha256-lf',
+      resource_root: options.resourceRoot ?? '/owned',
+      schema_version: 1,
+      source: options.source ?? 'architecture-guard-installer',
+    },
+    resource_digest: options.resourceDigest ?? `sha256:${'a'.repeat(64)}`,
+    schema_version: 1,
+  });
 }
 
 test('resource integrity accepts only NFC-normalized relative POSIX paths', () => {
@@ -438,6 +508,52 @@ test('empty resource manifests hash zero bytes and included symlinks fail before
       assert.throws(() => api.computeResourceDigest(root), /symlink|symbolic|regular/i);
     } finally {
       fs.rmSync(outside, { force: true });
+    }
+  });
+});
+
+test('resource digest reads raw decomposed paths and rejects normalized directory collisions', () => {
+  const api = integrityApi();
+  temporaryRoot('ag-resource-spelling-', root => {
+    fs.mkdirSync(path.join(root, 'nested'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'nested', 'e\u0301.txt'), 'decomposed');
+    const records = `nested/é.txt\0${Buffer.byteLength('decomposed')}\0${sha256('decomposed')}\n`;
+    assert.equal(api.computeResourceDigest(root).resource_digest, sha256(records));
+  });
+  temporaryRoot('ag-resource-dir-collision-', root => {
+    fs.mkdirSync(path.join(root, 'e\u0301'));
+    fs.mkdirSync(path.join(root, 'é'));
+    fs.writeFileSync(path.join(root, 'e\u0301', 'a.txt'), 'a');
+    fs.writeFileSync(path.join(root, 'é', 'b.txt'), 'b');
+    assert.throws(() => api.computeResourceDigest(root), /collision|normalized|NFC/i);
+  });
+});
+
+test('digest traversal rejects nested directory substitution during inspection', () => {
+  const api = integrityApi();
+  temporaryRoot('ag-resource-dir-race-', root => {
+    const nested = path.join(root, 'nested');
+    fs.mkdirSync(nested);
+    fs.writeFileSync(path.join(nested, 'a.txt'), 'inside');
+    const outside = path.join(path.dirname(root), `ag-resource-dir-race-outside-${process.pid}-${Date.now()}`);
+    fs.mkdirSync(outside);
+    fs.writeFileSync(path.join(outside, 'a.txt'), 'outside');
+    const originalReaddir = fs.readdirSync;
+    let swapped = false;
+    try {
+      fs.readdirSync = ((...args: unknown[]) => {
+        if (!swapped && String(args[0]) === nested) {
+          swapped = true;
+          fs.renameSync(nested, `${nested}-moved`);
+          fs.symlinkSync(outside, nested, 'dir');
+        }
+        return (originalReaddir as unknown as (...values: unknown[]) => unknown)(...args);
+      }) as unknown as typeof fs.readdirSync;
+      assert.throws(() => api.computeResourceDigest(root), /symlink|changed|substitution|escape/i);
+      assert.equal(swapped, true);
+    } finally {
+      fs.readdirSync = originalReaddir;
+      fs.rmSync(outside, { recursive: true, force: true });
     }
   });
 });
@@ -554,12 +670,12 @@ test('canonical marker serializer publishes exact UTF-8 bytes and rejects noncan
     canonical.replace('"package_name"', '"unknown"'),
     canonical.replace('"schema_version":1', '"schema_version":2'),
     `{"schema_version":1,"schema_version":1}`,
+    '{"packageRevision":"3.21.0"}',
   ]) {
-    assert.throws(
-      () => api.evaluateRevision({ resourceRoot: '/owned', markerBytes: Buffer.from(malformed), currentRevision: '3.21.0' }),
-      /marker|canonical|duplicate|schema|utf-8|malformed/i,
-      malformed.slice(0, 24),
-    );
+    const result = api.evaluateRevision({ resourceRoot: '/owned', markerBytes: Buffer.from(malformed), currentRevision: '3.21.0' });
+    assert.equal(result.freshness_status, 'malformed', malformed.slice(0, 24));
+    assert.equal(result.status, 'malformed', malformed.slice(0, 24));
+    assert.notEqual(result.status, 'pass', malformed.slice(0, 24));
   }
 });
 
@@ -572,15 +688,16 @@ test('revision evaluation follows the ordered freshness matrix and never guesses
     packageVersion: '3.21.0',
     resourceDigest: `sha256:${'a'.repeat(64)}`,
     provenanceAuthority: true,
-    resourceSetValid: true,
   };
+  const validBytes = Buffer.from(canonicalMarker(api));
   const expected: Array<[string, Record<string, unknown>]> = [
     ['absent marker', { markerBytes: undefined, freshness_status: 'unverified', status: 'unverified' }],
-    ['unreadable marker', { markerBytes: undefined, markerError: 'EACCES', freshness_status: 'unverified', status: 'unverified' }],
+    ['unreadable marker', { markerBytes: validBytes, markerError: 'EACCES', freshness_status: 'unverified', status: 'unverified' }],
     ['malformed marker', { markerBytes: Buffer.from('{}'), freshness_status: 'malformed', status: 'malformed' }],
-    ['unavailable comparison', { markerBytes: Buffer.from('{}'), currentRevision: undefined, freshness_status: 'unverified', status: 'unverified' }],
-    ['non-authoritative provenance', { markerBytes: Buffer.from('{}'), provenanceAuthority: false, freshness_status: 'unverified', status: 'unverified' }],
-    ['binding mismatch', { markerBytes: Buffer.from('{}'), packageName: 'other', freshness_status: 'mismatched', status: 'fail' }],
+    ['malformed wins over unavailable comparison', { markerBytes: Buffer.from('{}'), currentRevision: undefined, freshness_status: 'malformed', status: 'malformed' }],
+    ['unavailable comparison', { markerBytes: validBytes, currentRevision: undefined, freshness_status: 'unverified', status: 'unverified' }],
+    ['non-authoritative provenance', { markerBytes: validBytes, provenanceAuthority: false, freshness_status: 'unverified', status: 'unverified' }],
+    ['binding mismatch', { markerBytes: validBytes, packageName: 'other', freshness_status: 'mismatched', status: 'fail' }],
   ];
   for (const [label, overrides] of expected) {
     const result = api.evaluateRevision({ ...base, ...overrides });
@@ -594,11 +711,47 @@ test('revision evaluation follows the ordered freshness matrix and never guesses
     ['3.21.0', 'fresh', 'pass'],
     ['3.22.0', 'mismatched', 'fail'],
   ] as const) {
-    const marker = { ...base, markerBytes: Buffer.from(JSON.stringify({ ...base, packageRevision: installedRevision })) };
+    const marker = { ...base, markerBytes: Buffer.from(canonicalMarker(api, { revision: installedRevision })) };
     const result = api.evaluateRevision(marker);
     assert.equal(result.freshness_status, freshness, installedRevision);
     assert.equal(result.status, status, installedRevision);
   }
+});
+
+test('invalid revision comparisons never report fresh', () => {
+  const api = integrityApi();
+  const base = {
+    resourceRoot: '/owned',
+    currentRevision: '3.21.0',
+    packageName: 'architecture-guard',
+    packageVersion: '3.21.0',
+    resourceDigest: `sha256:${'a'.repeat(64)}`,
+    provenanceAuthority: true,
+  };
+  const invalidMarker = api.evaluateRevision({
+    ...base,
+    markerBytes: Buffer.from('{"packageRevision":"not-a-version"}'),
+  });
+  assert.equal(invalidMarker.freshness_status, 'malformed');
+  assert.equal(invalidMarker.status, 'malformed');
+  const invalidCurrent = api.evaluateRevision({
+    ...base,
+    currentRevision: 'not-a-version',
+    markerBytes: Buffer.from(canonicalMarker(api)),
+  });
+  assert.notEqual(invalidCurrent.freshness_status, 'fresh');
+  assert.notEqual(invalidCurrent.status, 'pass');
+  temporaryRoot('ag-inspect-invalid-revision-', root => {
+    fs.writeFileSync(path.join(root, 'resource.txt'), 'stable');
+    api.publishRevisionMarker({ resourceRoot: root, packageVersion: '3.21.0' });
+    const inspected = api.inspectRevision({
+      resourceRoot: root,
+      packageVersion: '3.21.0',
+      packageRevision: 'not-a-version',
+    });
+    assert.equal(inspected.freshness_status, 'unverified');
+    assert.equal(inspected.status, 'unverified');
+  });
 });
 
 test('canonical result serialization covers every normative status with explicit null identities', () => {

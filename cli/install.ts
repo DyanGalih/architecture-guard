@@ -7,7 +7,7 @@ import type { HostRoleDescriptor } from './role-setup';
 import { roleAgentName, installCodexRoles, planCodexRoles, validateProfile, assertRolePath, CODEX_ROLES, AGY_ROLES, OPENCODE_ROLES, planRoles, installRoles } from './role-setup';
 import { planCodexConfig, applyCodexConfig } from './codex-config';
 import { listCategoryResources, resolveResource } from './resolve';
-import { installResourceTransaction, publishRevisionMarker } from './resource-integrity';
+import { installResourceTransaction, PRESERVED_RESOURCE_SYMLINK_WARNING, publishRevisionMarker } from './resource-integrity';
 
 const ROOT_DIR = path.join(__dirname, '..', '..');
 const { resolveForge, installForges, materializeForgeTokens } = require('./forge');
@@ -1699,19 +1699,20 @@ async function finalizeWorkspaceInstall(
 
   appendAgentsMd(targetDir, selectedAgents);
 
+  if (isVendor) {
+    await installRuntimeResources(runtimeDir, opts);
+  }
   if (opts.uiTemplate) {
     scaffoldUiTemplate(targetDir, adapter, opts.uiTemplate, opts.overwrite);
   }
-  if (isVendor) {
-    await installRuntimeResources(runtimeDir, opts);
-  } else {
+  if (!isVendor) {
     const packageMetadata = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8')) as { version?: string };
     if (!packageMetadata.version) throw new Error('Package metadata has no version; cannot publish the resource revision marker.');
     try {
       publishRevisionMarker({ resourceRoot: runtimeDir, packageVersion: packageMetadata.version });
     } catch (error) {
       if (!isPreservedResourceSymlinkFailure(runtimeDir, error)) throw error;
-      console.warn('  ! Revision marker not published: a preserved resource symlink prevents a bounded integrity digest; freshness is unverified.');
+      console.warn(PRESERVED_RESOURCE_SYMLINK_WARNING);
     }
   }
 
