@@ -65,7 +65,7 @@ Optional Design Guard reference research is read-only and limited to an accepted
 
 ### Safe local Design Guard profile procedure
 
-Use this procedure for local validation only. It never accesses, deploys, publishes, or mutates a production website.
+Use this procedure for local validation only. Start with a safe local website copy (a local profile copy); it never accesses, deploys, publishes, or mutates a production website.
 
 1. From the owning source checkout, run `git rev-parse HEAD`, record the package version from `package.json`, and run the approved local build. Record the host/tool versions and the exact source revision.
 2. Create a unique fixture-owned directory and copy a safe local professional-profile fixture into it. Keep the fixture and all evidence paths inside the approved local workspace; do not copy production credentials, user data, or private assets.
