@@ -82,6 +82,7 @@ const EXCLUDE_RULES = [
   'VCS components (.git, .hg, .svn)',
   'compiled tests under test, tests, or __tests__',
   'paths ending in .test.* or .spec.*',
+  'top-level config.yml',
 ];
 
 function utf8Compare(a: string, b: string): number {
@@ -216,6 +217,7 @@ export function readStableResource(rootOrFile: string, relative?: string, hooks?
 function shouldExclude(parts: string[], relative: string): boolean {
   if (relative === MARKER_NAME || relative.startsWith(`.${MARKER_NAME}.`)) return true;
   if (relative.startsWith('.architecture-guard-') && (relative.endsWith('.tmp') || relative.endsWith('.bak'))) return true;
+  if (relative === 'config.yml') return true;
   if (parts.some(part => part === '.git' || part === '.hg' || part === '.svn')) return true;
   if (parts.some(part => part === 'test' || part === 'tests' || part === '__tests__')) return true;
   if (parts.some(part => /^tests?(?:\.[^/]+)?$/u.test(part))) return true;
@@ -286,7 +288,7 @@ export function computeResourceDigest(root: string, options: DigestOptions = {})
 } {
   const backupExclusions = configuredExclusionPaths(options);
   return {
-    resource_digest: resourceDigest(root, options),
+    resource_digest: resourceDigest(root, options).replace(/^sha256:/, ''),
     provenance: {
       algorithm: MANIFEST_ALGORITHM,
       path_encoding: 'utf-8-nfc',

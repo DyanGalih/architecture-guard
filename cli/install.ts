@@ -1173,6 +1173,21 @@ function pruneVendoredCopies(runtimeDir: string, overwrite: string | undefined) 
   }
 }
 
+function isPreservedResourceSymlinkFailure(runtimeDir: string, error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  const match = message.match(/included symlink rejected: (.+)$/);
+  if (!match) return false;
+  const relative = match[1];
+  const candidate = path.resolve(runtimeDir, ...relative.split('/'));
+  const bounded = candidate === runtimeDir || candidate.startsWith(runtimeDir + path.sep);
+  if (!bounded || !['templates', 'presets', 'ui-templates', 'hygiene-rules', 'sonar-rules'].some(dir => relative === dir || relative.startsWith(`${dir}/`))) return false;
+  try {
+    return fs.lstatSync(candidate).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
 // Preview and preflight the whole operation before creating a profile or changing roles.
 async function interviewHostRoles(desc: HostRoleDescriptor, targetDir: string, overwrite: string | undefined, codexConfig: ReturnType<typeof planCodexConfig> | null = null) {
   const root = fs.realpathSync(targetDir);
@@ -1692,7 +1707,12 @@ async function finalizeWorkspaceInstall(
   } else {
     const packageMetadata = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8')) as { version?: string };
     if (!packageMetadata.version) throw new Error('Package metadata has no version; cannot publish the resource revision marker.');
-    publishRevisionMarker({ resourceRoot: runtimeDir, packageVersion: packageMetadata.version });
+    try {
+      publishRevisionMarker({ resourceRoot: runtimeDir, packageVersion: packageMetadata.version });
+    } catch (error) {
+      if (!isPreservedResourceSymlinkFailure(runtimeDir, error)) throw error;
+      console.warn('  ! Revision marker not published: a preserved resource symlink prevents a bounded integrity digest; freshness is unverified.');
+    }
   }
 
   console.log('\nInstallation complete!');
