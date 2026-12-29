@@ -1173,6 +1173,14 @@
     <script>
         // Keep modal dialogs keyboard-accessible: move focus in, trap Tab, close on Escape, restore focus.
         (function () {
+            function canRestoreFocus(element) {
+                return element instanceof HTMLElement
+                    && element.isConnected
+                    && !element.hasAttribute('disabled')
+                    && window.getComputedStyle(element).visibility !== 'hidden'
+                    && element.getClientRects().length > 0;
+            }
+
             function setupModal(modalId, closeLabel) {
                 const modal = document.getElementById(modalId);
                 if (!modal) return { open: function () {}, close: function () {} };
@@ -1190,7 +1198,12 @@
                     close: function () {
                         modal.classList.add('hidden');
                         modal.classList.remove('flex');
-                        if (trigger) trigger.focus();
+                        if (canRestoreFocus(trigger)) {
+                            trigger.focus();
+                        } else {
+                            const menuButton = document.getElementById('mobile-menu-btn');
+                            if (canRestoreFocus(menuButton)) menuButton.focus();
+                        }
                         trigger = null;
                     }
                 };

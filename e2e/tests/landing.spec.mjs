@@ -357,6 +357,35 @@ function createCompleteManifest(overrides = {}) {
   };
 }
 
+test('S4 mobile modal focus restoration falls back to visible menu control', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto('/');
+  await waitForSharedLayout(page);
+  const menuButton = page.locator('#mobile-menu-btn');
+  const mobileMenu = page.locator('#mobile-menu');
+  const docsModal = page.locator('#docs-modal');
+  const getStartedModal = page.locator('#get-started-modal');
+
+  await menuButton.click();
+  await expect(mobileMenu).toBeVisible();
+  await mobileMenu.locator('a[onclick*="openDocsModal()"]').click();
+  await expect(docsModal).toBeVisible();
+  await expect(mobileMenu).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(docsModal).toBeHidden();
+  await expect(menuButton).toBeFocused();
+
+  await menuButton.click();
+  await expect(mobileMenu).toBeVisible();
+  await mobileMenu.locator('button[onclick="openModal()"]').click();
+  await expect(getStartedModal).toBeVisible();
+  await expect(mobileMenu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(getStartedModal).toBeHidden();
+  await expect(mobileMenu).toBeHidden();
+  await expect(menuButton).toBeFocused();
+});
+
 test('S5 verification unavailable guard and bound target', async ({ request }) => {
   const completeManifest = createCompleteManifest();
   const targetDigest = completeManifest.targetDigest;
