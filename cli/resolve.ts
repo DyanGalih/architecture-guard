@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { canonicalRelativePath, readStableFileDescriptor, readStableResource } from './resource-integrity';
+import { canonicalRelativePath, descriptorDirectoryBase, readStableFileDescriptor, readStableResource } from './resource-integrity';
 
 export interface ResolveOptions {
   path?: boolean;
@@ -68,17 +68,6 @@ function ensureWithinBounds(targetPath: string, allowedDirs: string[]): boolean 
       return false;
     }
   });
-}
-
-function descriptorDirectoryBase(): string | null {
-  for (const candidate of ['/proc/self/fd', '/dev/fd']) {
-    try {
-      if (fs.statSync(candidate).isDirectory()) return candidate;
-    } catch {
-      /* try the next descriptor path */
-    }
-  }
-  return null;
 }
 
 function openTraversedFile(candidate: string, descriptorBase: string): { fd: number; realPath: string } {

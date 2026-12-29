@@ -147,6 +147,132 @@ test('rejects path traversal attempts (CWE-22)', () => {
   }, /path traversal detected/);
 });
 
+test('fails closed when a descriptor directory exists but cannot traverse children', () => {
+  const integrity = require('./cli/resource-integrity') as {
+    descriptorDirectoryBase: () => string | null;
+  };
+  const originalLstatSync = fs.lstatSync;
+  try {
+    fs.lstatSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target.includes('/proc/self/fd/') || target.includes('/dev/fd/')) {
+        throw Object.assign(new Error('descriptor child traversal unavailable'), { code: 'ENOENT' });
+      }
+      return (originalLstatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.lstatSync;
+    assert.equal(integrity.descriptorDirectoryBase(), null);
+  } finally {
+    fs.lstatSync = originalLstatSync;
+  }
+});
+
+test('inspectRevision reports unavailable integrity when descriptor traversal cannot be used', () => {
+  const api = integrityApi();
+  temporaryRoot('ag-inspect-descriptor-unavailable-', root => {
+    fs.writeFileSync(path.join(root, 'resource.txt'), 'stable');
+    api.publishRevisionMarker({ resourceRoot: root, packageVersion: '3.21.0' });
+    const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+    const originalLstatSync = fs.lstatSync;
+    try {
+      Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
+      fs.lstatSync = ((...args: unknown[]) => {
+        const target = String(args[0]);
+        if (target.includes('/proc/self/fd/') || target.includes('/dev/fd/')) {
+          throw Object.assign(new Error('descriptor child traversal unavailable'), { code: 'ENOENT' });
+        }
+        return (originalLstatSync as unknown as (...values: unknown[]) => unknown)(...args);
+      }) as unknown as typeof fs.lstatSync;
+      const inspected = api.inspectRevision({
+        resourceRoot: root,
+        packageVersion: '3.21.0',
+        packageRevision: '3.21.0',
+      });
+      assert.equal(inspected.freshness_status, 'unverified');
+      assert.equal(inspected.reason, 'resource-inspection-unavailable');
+      assert.equal(inspected.status, 'unverified');
+    } finally {
+      fs.lstatSync = originalLstatSync;
+      if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
+    }
+  });
+});
+
+test('inspectRevision rejects a resource root pathname replacement after opening', () => {
+  const api = integrityApi();
+  temporaryRoot('ag-inspect-root-race-', root => {
+    fs.writeFileSync(path.join(root, 'resource.txt'), 'stable');
+    api.publishRevisionMarker({ resourceRoot: root, packageVersion: '3.21.0' });
+    const movedRoot = `${root}-moved`;
+    const originalOpenSync = fs.openSync;
+    let replaced = false;
+    try {
+      fs.openSync = ((...args: unknown[]) => {
+        const target = String(args[0]);
+        if (!replaced && target.endsWith('.architecture-guard-revision.json')) {
+          replaced = true;
+          fs.renameSync(root, movedRoot);
+          fs.mkdirSync(root);
+          fs.writeFileSync(path.join(root, 'resource.txt'), 'replacement');
+        }
+        return (originalOpenSync as unknown as (...values: unknown[]) => unknown)(...args);
+      }) as typeof fs.openSync;
+      const inspected = api.inspectRevision({
+        resourceRoot: root,
+        packageVersion: '3.21.0',
+        packageRevision: '3.21.0',
+      });
+      assert.equal(replaced, true);
+      assert.equal(inspected.status, 'unverified');
+      assert.equal(inspected.freshness_status, 'unverified');
+      assert.equal(inspected.reason, 'resource-root-changed-during-inspection');
+    } finally {
+      fs.openSync = originalOpenSync;
+    }
+  });
+});
+
+test('anchored revision inspection never opens a nested replacement symlink', () => {
+  const api = integrityApi();
+  temporaryRoot('ag-inspect-nested-race-', root => {
+    const nested = path.join(root, 'nested');
+    const outside = `${root}-outside`;
+    fs.mkdirSync(nested);
+    fs.mkdirSync(outside);
+    fs.writeFileSync(path.join(nested, 'a.txt'), 'inside');
+    fs.writeFileSync(path.join(outside, 'a.txt'), 'outside');
+    api.publishRevisionMarker({ resourceRoot: root, packageVersion: '3.21.0' });
+    const originalOpenSync = fs.openSync;
+    let swapped = false;
+    let externalRead = false;
+    try {
+      fs.openSync = ((...args: unknown[]) => {
+        const target = String(args[0]);
+        if (target === path.join(outside, 'a.txt')) {
+          externalRead = true;
+          throw new Error('external file must not be opened');
+        }
+        if (!swapped && target.includes('/fd/') && target.endsWith(`${path.sep}nested`)) {
+          swapped = true;
+          fs.renameSync(nested, `${nested}-moved`);
+          fs.symlinkSync(outside, nested, 'dir');
+        }
+        return (originalOpenSync as unknown as (...values: unknown[]) => unknown)(...args);
+      }) as typeof fs.openSync;
+      const inspected = api.inspectRevision({
+        resourceRoot: root,
+        packageVersion: '3.21.0',
+        packageRevision: '3.21.0',
+      });
+      assert.equal(swapped, true);
+      assert.equal(externalRead, false);
+      assert.equal(inspected.status, 'unverified');
+      assert.equal(inspected.freshness_status, 'unverified');
+    } finally {
+      fs.openSync = originalOpenSync;
+    }
+  });
+});
+
 test('lists available resources in category', () => {
   const presets = listCategoryResources('preset');
   assert(presets.length > 0);
@@ -999,8 +1125,11 @@ test('inspectRevision reports marker read failures as unreadable rather than mal
     api.publishRevisionMarker({ resourceRoot: root, packageVersion: '3.21.0' });
     const originalOpenSync = fs.openSync;
     try {
-      fs.openSync = (() => {
-        throw Object.assign(new Error('permission denied'), { code: 'EACCES' });
+      fs.openSync = ((...args: unknown[]) => {
+        if (String(args[0]).endsWith('.architecture-guard-revision.json')) {
+          throw Object.assign(new Error('permission denied'), { code: 'EACCES' });
+        }
+        return (originalOpenSync as unknown as (...values: unknown[]) => unknown)(...args);
       }) as typeof fs.openSync;
       const denied = api.inspectRevision({
         resourceRoot: root,

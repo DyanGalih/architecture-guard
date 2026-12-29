@@ -9588,8 +9588,10 @@ test('resource transaction fails closed when descriptor-relative directory handl
   fs.mkdirSync(openspec);
   const layoutPath = path.join(openspec, 'layout.md');
   fs.writeFileSync(layoutPath, 'old layout');
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
   const originalStatSync = fs.statSync;
   try {
+    Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
     fs.statSync = ((...args: unknown[]) => {
       const target = String(args[0]);
       if (target === '/proc/self/fd' || target === '/dev/fd') {
@@ -9609,6 +9611,7 @@ test('resource transaction fails closed when descriptor-relative directory handl
     assert.equal(fs.readFileSync(layoutPath, 'utf8'), 'old layout');
   } finally {
     fs.statSync = originalStatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
     fs.rmSync(fixture, { recursive: true, force: true });
   }
 });
@@ -10411,6 +10414,67 @@ test('resource integrity uses a portable fallback when Windows lacks Unix descri
     assert.equal(fs.readFileSync(layout, 'utf8'), 'new layout');
   } finally {
     fs.statSync = originalStatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('non-Windows transactions fail closed when descriptor child traversal is unavailable', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-descriptor-probe-fail-closed-'));
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalLstatSync = fs.lstatSync;
+  try {
+    Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
+    fs.lstatSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target.includes('/proc/self/fd/') || target.includes('/dev/fd/')) {
+        throw Object.assign(new Error('descriptor child traversal unavailable'), { code: 'ENOENT' });
+      }
+      return (originalLstatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.lstatSync;
+    const resourceRoot = path.join(fixture, '.architecture-guard');
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: [],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /descriptor-relative directory handles are unavailable/);
+    assert.equal(fs.existsSync(resourceRoot), false);
+  } finally {
+    fs.lstatSync = originalLstatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('CLI install preflights descriptor capability before creating workspace state', async () => {
+  const api = require('./cli/install') as {
+    runInstallCommand: (target: string, options: Record<string, unknown>) => Promise<void>;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cli-descriptor-preflight-'));
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalLstatSync = fs.lstatSync;
+  try {
+    Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
+    fs.lstatSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target.includes('/proc/self/fd/') || target.includes('/dev/fd/')) {
+        throw Object.assign(new Error('descriptor child traversal unavailable'), { code: 'ENOENT' });
+      }
+      return (originalLstatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.lstatSync;
+    await assert.rejects(
+      api.runInstallCommand(fixture, { yes: true }),
+      /descriptor-relative directory handles are unavailable/,
+    );
+    assert.equal(fs.existsSync(path.join(fixture, '.architecture-guard')), false);
+  } finally {
+    fs.lstatSync = originalLstatSync;
     if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
     fs.rmSync(fixture, { recursive: true, force: true });
   }

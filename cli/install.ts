@@ -7,7 +7,7 @@ import type { HostRoleDescriptor } from './role-setup';
 import { roleAgentName, installCodexRoles, planCodexRoles, validateProfile, assertRolePath, CODEX_ROLES, AGY_ROLES, OPENCODE_ROLES, planRoles, installRoles } from './role-setup';
 import { planCodexConfig, applyCodexConfig } from './codex-config';
 import { listCategoryResources, resolveResource } from './resolve';
-import { installResourceTransaction, PRESERVED_RESOURCE_SYMLINK_WARNING, publishRevisionMarker } from './resource-integrity';
+import { ensureInstallDescriptorCapability, installResourceTransaction, PRESERVED_RESOURCE_SYMLINK_WARNING, publishRevisionMarker } from './resource-integrity';
 
 const ROOT_DIR = path.join(__dirname, '..', '..');
 const { resolveForge, installForges, materializeForgeTokens } = require('./forge');
@@ -1883,6 +1883,7 @@ export async function runInstallCommand(target: any, opts: any) {
   if (opts.uiTemplate !== undefined) {
     validateUiTemplateOption(targetDir, opts.uiTemplate);
   }
+  ensureInstallDescriptorCapability();
   // --yes never prompts, so never wait on stdin (it may stay open in shells and CI runners).
   if (!opts.yes) await readAllStdin();
   validateRuntimeResources();

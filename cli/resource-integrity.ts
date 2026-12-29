@@ -1,5 +1,6 @@
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { z } from 'zod';
 
@@ -261,9 +262,16 @@ function shouldExclude(parts: string[], relative: string): boolean {
 }
 
 type ManifestEntry = { path: string; bytes: Buffer; digest: string };
-type AnchoredDirectoryHandle = { fd: number; descriptorBase: string; descriptorPath: string };
+type AnchoredDirectoryHandle = {
+  fd: number;
+  descriptorBase: string;
+  descriptorPath: string;
+  lexicalPath: string;
+  identity: string;
+  realPath: string;
+};
 
-function collectEntries(root: string, exclusions: Set<string>, rootHandle?: AnchoredDirectoryHandle): ManifestEntry[] {
+function collectEntries(root: string, exclusions: Set<string>, rootHandle?: AnchoredDirectoryHandle, strictAnchoredPath = false): ManifestEntry[] {
   const rootPath = path.resolve(root);
   let rootWalkPath: string;
   let rootIdentity: string;
@@ -273,7 +281,7 @@ function collectEntries(root: string, exclusions: Set<string>, rootHandle?: Anch
     if (!rootStat.isDirectory()) fail(`resource root is not a real directory: ${root}`);
     rootIdentity = statIdentity(rootStat);
     rootWalkPath = rootHandle.descriptorPath;
-    rootReal = fs.realpathSync(rootWalkPath);
+    rootReal = strictAnchoredPath ? rootHandle.realPath : fs.realpathSync(rootWalkPath);
   } else {
     const rootStat = fs.lstatSync(rootPath);
     if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) fail(`resource root is not a real directory: ${root}`);
@@ -282,49 +290,46 @@ function collectEntries(root: string, exclusions: Set<string>, rootHandle?: Anch
     rootReal = fs.realpathSync(rootPath);
   }
   const entries: ManifestEntry[] = [];
-  const verifyDirectory = (dir: string, expectedReal: string, expectedIdentity: string, label: string) => {
-    if (rootHandle && dir === rootWalkPath) {
-      let current: fs.Stats;
-      try {
-        current = fs.fstatSync(rootHandle.fd);
-      } catch (error) {
-        throw new Error(`Resource integrity: directory changed during inspection: ${label}`, { cause: error });
-      }
-      if (!current.isDirectory() || statIdentity(current) !== expectedIdentity) {
-        fail(`directory changed during inspection: ${label}`);
-      }
-      let real: string;
-      try {
-        real = fs.realpathSync(dir);
-      } catch (error) {
-        fail(`directory changed during inspection: ${label}`);
-        throw error;
-      }
-      if (real !== expectedReal) fail(`directory changed during inspection: ${label}`);
-      return;
-    }
+  const verifyDirectory = (
+    dir: string,
+    lexicalDir: string,
+    expectedReal: string,
+    expectedIdentity: string,
+    label: string,
+    directoryFd?: number,
+  ) => {
     let current: fs.Stats;
     try {
-      current = fs.lstatSync(dir);
+      current = directoryFd === undefined ? fs.lstatSync(dir) : fs.fstatSync(directoryFd);
     } catch (error) {
       throw new Error(`Resource integrity: directory changed during inspection: ${label}`, { cause: error });
     }
-    if (current.isSymbolicLink() || !current.isDirectory() || statIdentity(current) !== expectedIdentity) {
+    if ((directoryFd === undefined && current.isSymbolicLink()) || !current.isDirectory() || statIdentity(current) !== expectedIdentity) {
       fail(`directory changed during inspection: ${label}`);
     }
-    let real: string;
-    try {
-      real = fs.realpathSync(dir);
-    } catch (error) {
-      fail(`directory changed during inspection: ${label}`);
-      throw error;
+    const anchoredRoot = directoryFd !== undefined && dir === rootWalkPath;
+    if (strictAnchoredPath && !anchoredRoot) {
+      const lexical = fs.lstatSync(lexicalDir, { throwIfNoEntry: false });
+      if (!lexical || lexical.isSymbolicLink() || !lexical.isDirectory() || statIdentity(lexical) !== expectedIdentity) {
+        fail(`directory changed during inspection: ${label}`);
+      }
+      if (fs.realpathSync(lexicalDir) !== expectedReal) fail(`symlink substitution rejected: ${label}`);
     }
-    if (real !== expectedReal) fail(`symlink substitution rejected: ${label}`);
+    if (directoryFd !== undefined && fs.realpathSync(dir) !== expectedReal) {
+      fail(`directory changed during inspection: ${label}`);
+    }
   };
-  const walk = (dir: string, prefix: string, expectedReal: string, expectedIdentity: string) => {
-    verifyDirectory(dir, expectedReal, expectedIdentity, prefix || rootPath);
+  const walk = (
+    dir: string,
+    prefix: string,
+    expectedReal: string,
+    expectedIdentity: string,
+    lexicalDir: string,
+    directoryFd?: number,
+  ) => {
+    verifyDirectory(dir, lexicalDir, expectedReal, expectedIdentity, prefix || rootPath, directoryFd);
     const names = fs.readdirSync(dir).sort(utf8Compare);
-    verifyDirectory(dir, expectedReal, expectedIdentity, prefix || rootPath);
+    verifyDirectory(dir, lexicalDir, expectedReal, expectedIdentity, prefix || rootPath, directoryFd);
     const items = names.map(name => {
       const relative = prefix ? `${prefix}/${name}` : name;
       const canonical = canonicalRelativePath(relative);
@@ -338,42 +343,58 @@ function collectEntries(root: string, exclusions: Set<string>, rootHandle?: Anch
     }
     for (const item of items) {
       const absolute = path.join(dir, item.name);
-      if (!pathInside(rootWalkPath, absolute)) fail(`path escapes approved root: ${item.canonical}`);
+      const lexical = path.join(lexicalDir, item.name);
+      if (!pathInside(rootWalkPath, absolute) || (strictAnchoredPath && !pathInside(rootPath, lexical))) fail(`path escapes approved root: ${item.canonical}`);
       const expectedItemReal = path.join(expectedReal, item.name);
-      const verifyItem = () => {
-        if (fs.lstatSync(absolute, { throwIfNoEntry: false })?.isSymbolicLink()) fail(`included symlink rejected: ${item.canonical}`);
-        let real: string;
+      const inspectionPath = strictAnchoredPath ? lexical : absolute;
+      let itemFd: number | undefined;
+      let stat: fs.Stats;
+      if (directoryFd !== undefined) {
+        const preflight = fs.lstatSync(inspectionPath, { throwIfNoEntry: false });
+        if (!preflight || preflight.isSymbolicLink()) fail(`included symlink rejected: ${item.canonical}`);
+        if (!preflight.isDirectory() && !preflight.isFile()) fail(`included special file rejected: ${item.canonical}`);
+        if (fs.realpathSync(inspectionPath) !== expectedItemReal) fail(`symlink substitution rejected: ${item.canonical}`);
+        itemFd = fs.openSync(absolute, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
         try {
-          real = fs.realpathSync(absolute);
+          stat = fs.fstatSync(itemFd);
+          if (statIdentity(preflight) !== statIdentity(stat)) fail(`resource changed after preflight: ${item.canonical}`);
         } catch (error) {
-          throw new Error(`Resource integrity: included path is not accessible: ${item.canonical}`, { cause: error });
+          fs.closeSync(itemFd);
+          throw error;
         }
-        if (real !== expectedItemReal) fail(`symlink substitution rejected: ${item.canonical}`);
-      };
-      verifyItem();
-      const stat = fs.lstatSync(absolute);
-      if (stat.isSymbolicLink()) fail(`included symlink rejected: ${item.canonical}`);
-      verifyItem();
-      const itemIdentity = statIdentity(stat);
-      if (stat.isDirectory()) {
-        walk(absolute, item.relative, expectedItemReal, itemIdentity);
-        const after = fs.lstatSync(absolute);
-        if (after.isSymbolicLink() || !after.isDirectory() || statIdentity(after) !== itemIdentity || fs.realpathSync(absolute) !== expectedItemReal) {
-          fail(`directory changed during inspection: ${item.canonical}`);
-        }
-      } else if (stat.isFile()) {
-        const bytes = readStableFile(absolute);
-        const after = fs.lstatSync(absolute);
-        if (after.isSymbolicLink() || !after.isFile() || statIdentity(after) !== itemIdentity || fs.realpathSync(absolute) !== expectedItemReal) {
-          fail(`file changed during inspection: ${item.canonical}`);
-        }
-        entries.push({ path: item.canonical, bytes, digest: crypto.createHash('sha256').update(bytes).digest('hex') });
       } else {
-        fail(`included special file rejected: ${item.canonical}`);
+        stat = fs.lstatSync(absolute);
+        if (stat.isSymbolicLink()) fail(`included symlink rejected: ${item.canonical}`);
+      }
+      const itemIdentity = statIdentity(stat);
+      const verifyItem = () => {
+        const after = fs.lstatSync(inspectionPath, { throwIfNoEntry: false });
+        if (!after || after.isSymbolicLink() || statIdentity(after) !== itemIdentity) {
+          fail(`resource changed during inspection: ${item.canonical}`);
+        }
+        if (fs.realpathSync(inspectionPath) !== expectedItemReal) fail(`symlink substitution rejected: ${item.canonical}`);
+        if (itemFd !== undefined && fs.realpathSync(absolute) !== expectedItemReal) {
+          fail(`resource changed during inspection: ${item.canonical}`);
+        }
+      };
+      try {
+        verifyItem();
+        if (stat.isDirectory()) {
+          walk(absolute, item.relative, expectedItemReal, itemIdentity, lexical, itemFd);
+          verifyItem();
+        } else if (stat.isFile()) {
+          const bytes = itemFd === undefined ? readStableFile(absolute) : readStableFileDescriptor(itemFd, item.canonical);
+          verifyItem();
+          entries.push({ path: item.canonical, bytes, digest: crypto.createHash('sha256').update(bytes).digest('hex') });
+        } else {
+          fail(`included special file rejected: ${item.canonical}`);
+        }
+      } finally {
+        if (itemFd !== undefined) fs.closeSync(itemFd);
       }
     }
   };
-  walk(rootWalkPath, '', rootReal, rootIdentity);
+  walk(rootWalkPath, '', rootReal, rootIdentity, rootPath, rootHandle?.fd);
   const endStat = rootHandle ? fs.fstatSync(rootHandle.fd) : fs.lstatSync(rootPath);
   if (statIdentity(endStat) !== rootIdentity || fs.realpathSync(rootWalkPath) !== rootReal) {
     fail('resource root changed during inspection');
@@ -398,10 +419,15 @@ export function resourceDigest(root: string, configuredExclusions: string[] | Di
   return `sha256:${crypto.createHash('sha256').update(Buffer.from(resourceManifest(root, configuredExclusions), 'utf8')).digest('hex')}`;
 }
 
-function resourceDigestWithHandle(root: string, rootHandle: AnchoredDirectoryHandle, configuredExclusions: string[] | DigestOptions = []): string {
+function resourceDigestWithHandle(
+  root: string,
+  rootHandle: AnchoredDirectoryHandle,
+  configuredExclusions: string[] | DigestOptions = [],
+  strictAnchoredPath = false,
+): string {
   const exclusions = new Set<string>(MARKER_EXCLUSIONS);
   for (const exclusion of configuredExclusionPaths(configuredExclusions)) exclusions.add(canonicalRelativePath(exclusion));
-  const entries = collectEntries(root, exclusions, rootHandle);
+  const entries = collectEntries(root, exclusions, rootHandle, strictAnchoredPath);
   const manifest = entries.map(entry => `${entry.path}\0${entry.bytes.byteLength}\0${entry.digest}\n`).join('');
   return `sha256:${crypto.createHash('sha256').update(Buffer.from(manifest, 'utf8')).digest('hex')}`;
 }
@@ -850,21 +876,39 @@ export function evaluateRevision(input: Record<string, unknown>): ValidationResu
   return evaluateRevisionResult(input);
 }
 
-export function inspectRevision(options: {
+function readStableMarkerWithHandle(rootHandle: AnchoredDirectoryHandle): Buffer {
+  const marker = path.join(rootHandle.descriptorPath, MARKER_NAME);
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(marker, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+    return readStableFileDescriptor(fd, marker);
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+function inspectRevisionAtRoot(options: {
   resourceRoot: string;
   packageVersion?: string;
   packageRevision?: string;
   packageName?: string;
   source?: string;
   fixture?: string | null;
-}): ValidationResult {
+}, rootHandle?: AnchoredDirectoryHandle): ValidationResult {
   const root = path.resolve(options.resourceRoot);
   const source = options.source ?? 'architecture-guard.validate-setup';
   const revision = resultRevision(options.packageRevision, options.packageVersion);
   const marker = markerPath(root);
+  if (rootHandle) {
+    try {
+      assertAnchoredDirectoryPath(rootHandle);
+    } catch {
+      return resultFor('unverified', 'resource-root-changed-during-inspection', source, revision, options.fixture ?? null);
+    }
+  }
   let bytes: Buffer;
   try {
-    bytes = readStableFile(marker);
+    bytes = rootHandle ? readStableMarkerWithHandle(rootHandle) : readStableFile(marker);
   } catch (error) {
     const cause = error instanceof Error ? (error as Error & { cause?: NodeJS.ErrnoException }).cause : undefined;
     const code = (error as NodeJS.ErrnoException).code ?? cause?.code;
@@ -887,9 +931,20 @@ export function inspectRevision(options: {
   }
   let currentDigest: string;
   try {
-    currentDigest = resourceDigest(root);
-  } catch {
-    return resultFor('unverified', 'resource-inspection-unavailable', source, revision, options.fixture ?? null);
+    currentDigest = rootHandle ? resourceDigestWithHandle(root, rootHandle, [], true) : resourceDigest(root);
+  } catch (error) {
+    const reason = error instanceof Error
+      && (error.message.includes('resource root changed during inspection')
+        || error.message.includes(`directory changed during inspection: ${root}`))
+      ? 'resource-root-changed-during-inspection' : 'resource-inspection-unavailable';
+    return resultFor('unverified', reason, source, revision, options.fixture ?? null);
+  }
+  if (rootHandle) {
+    try {
+      assertAnchoredDirectoryPath(rootHandle);
+    } catch {
+      return resultFor('unverified', 'resource-root-changed-during-inspection', source, revision, options.fixture ?? null);
+    }
   }
   if (!hasAuthoritativeMarkerProvenance(parsed.provenance)) {
     return resultFor('unverified', 'non-authoritative-provenance', source, options.packageRevision, options.fixture ?? null);
@@ -908,6 +963,33 @@ export function inspectRevision(options: {
   if (comparison > 0) return resultFor('mismatched', 'installed-ahead-of-current', source, options.packageRevision, options.fixture ?? null);
   if (comparison < 0) return resultFor('stale', 'installed-revision-is-older', source, options.packageRevision, options.fixture ?? null);
   return resultFor('fresh', 'installed-revision-matches-current', source, options.packageRevision, options.fixture ?? null);
+}
+
+export function inspectRevision(options: {
+  resourceRoot: string;
+  packageVersion?: string;
+  packageRevision?: string;
+  packageName?: string;
+  source?: string;
+  fixture?: string | null;
+}): ValidationResult {
+  const root = path.resolve(options.resourceRoot);
+  const revision = resultRevision(options.packageRevision, options.packageVersion);
+  const source = options.source ?? 'architecture-guard.validate-setup';
+  if (usesPortableWindowsFallback()) {
+    return inspectRevisionAtRoot(options);
+  }
+  let rootHandle: AnchoredDirectoryHandle;
+  try {
+    rootHandle = openAnchoredDirectory(root);
+  } catch {
+    return resultFor('unverified', 'resource-inspection-unavailable', source, revision, options.fixture ?? null);
+  }
+  try {
+    return inspectRevisionAtRoot(options, rootHandle);
+  } finally {
+    fs.closeSync(rootHandle.fd);
+  }
 }
 
 export function validateMutationManifest(input: unknown, fixtureRoot = '.'): MutationManifest {
@@ -976,12 +1058,27 @@ export function validateArchiveIdentity(input: {
 type OwnedFileState = { existed: boolean; content?: Buffer; mode?: number };
 type OwnedBaseHandle = { fd: number; descriptorBase: string };
 
-function descriptorDirectoryBase(): string | null {
+export function descriptorDirectoryBase(): string | null {
   for (const candidate of ['/proc/self/fd', '/dev/fd']) {
+    let probeRoot: string | undefined;
+    let probeFd: number | undefined;
     try {
-      if (fs.statSync(candidate).isDirectory()) return candidate;
+      if (!fs.statSync(candidate).isDirectory()) continue;
+      probeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-descriptor-probe-'));
+      const probeFile = path.join(probeRoot, 'probe');
+      fs.writeFileSync(probeFile, '');
+      probeFd = fs.openSync(probeRoot, fs.constants.O_RDONLY | (fs.constants.O_DIRECTORY ?? 0) | (fs.constants.O_NOFOLLOW ?? 0));
+      const stat = fs.lstatSync(path.join(candidate, String(probeFd), 'probe'), { throwIfNoEntry: false });
+      if (stat?.isFile()) return candidate;
     } catch {
       /* try the next descriptor path */
+    } finally {
+      if (probeFd !== undefined) {
+        try { fs.closeSync(probeFd); } catch { /* bounded descriptor cleanup */ }
+      }
+      if (probeRoot !== undefined) {
+        try { fs.rmSync(probeRoot, { recursive: true, force: true }); } catch { /* bounded probe cleanup */ }
+      }
     }
   }
   return null;
@@ -991,6 +1088,12 @@ function requireDescriptorBase(): string {
   const descriptorBase = descriptorDirectoryBase();
   if (!descriptorBase) fail('descriptor-relative directory handles are unavailable');
   return descriptorBase;
+}
+
+export function ensureInstallDescriptorCapability(): void {
+  if (process.platform !== 'win32' && descriptorDirectoryBase() === null) {
+    fail('descriptor-relative directory handles are unavailable');
+  }
 }
 
 function usesPortableWindowsFallback(): boolean {
@@ -1006,20 +1109,35 @@ function syncDirectoryHandle(fd: number): void {
   }
 }
 
-function openAnchoredDirectory(directoryPath: string): AnchoredDirectoryHandle {
-  const descriptorBase = requireDescriptorBase();
-  const stat = fs.lstatSync(directoryPath);
-  if (stat.isSymbolicLink() || !stat.isDirectory()) fail(`directory is not a real directory: ${directoryPath}`);
+function openAnchoredDirectory(directoryPath: string, descriptorBase = requireDescriptorBase()): AnchoredDirectoryHandle {
+  const lexicalPath = path.resolve(directoryPath);
+  const stat = fs.lstatSync(lexicalPath);
+  if (stat.isSymbolicLink() || !stat.isDirectory()) fail(`directory is not a real directory: ${lexicalPath}`);
   const expectedIdentity = directoryIdentity(stat);
-  const resolved = fs.realpathSync(directoryPath);
+  const resolved = fs.realpathSync(lexicalPath);
   const fd = fs.openSync(resolved, fs.constants.O_RDONLY | (fs.constants.O_DIRECTORY ?? 0) | (fs.constants.O_NOFOLLOW ?? 0));
   try {
-    if (directoryIdentity(fs.fstatSync(fd)) !== expectedIdentity) fail(`directory changed during open: ${directoryPath}`);
+    if (directoryIdentity(fs.fstatSync(fd)) !== expectedIdentity) fail(`directory changed during open: ${lexicalPath}`);
   } catch (error) {
     fs.closeSync(fd);
     throw error;
   }
-  return { fd, descriptorBase, descriptorPath: path.join(descriptorBase, String(fd)) };
+  return {
+    fd,
+    descriptorBase,
+    descriptorPath: path.join(descriptorBase, String(fd)),
+    lexicalPath,
+    identity: expectedIdentity,
+    realPath: resolved,
+  };
+}
+
+function assertAnchoredDirectoryPath(rootHandle: AnchoredDirectoryHandle): void {
+  const stat = fs.lstatSync(rootHandle.lexicalPath, { throwIfNoEntry: false });
+  if (!stat || stat.isSymbolicLink() || !stat.isDirectory() || directoryIdentity(stat) !== rootHandle.identity
+    || fs.realpathSync(rootHandle.lexicalPath) !== rootHandle.realPath) {
+    fail('resource root changed during inspection');
+  }
 }
 
 function openOwnedBase(basePath: string, expectedIdentity: string): OwnedBaseHandle {
@@ -1638,6 +1756,7 @@ export function installResourceTransaction(options: {
   const resourceRoot = path.resolve(options.resourceRoot);
   const sourceRoot = path.resolve(options.sourceRoot);
   if (usesPortableWindowsFallback()) return installResourceTransactionPortable(options, resourceRoot, sourceRoot);
+  const descriptorBase = requireDescriptorBase();
   fs.mkdirSync(resourceRoot, { recursive: true });
   const rootStat = fs.lstatSync(resourceRoot);
   if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) fail(`resource root is not a real directory: ${resourceRoot}`);
@@ -1653,7 +1772,7 @@ export function installResourceTransaction(options: {
   };
   const previous = new Map<string, ResourceDirectorySnapshot>();
   const resourceDestinationHandles: number[] = [];
-  const rootHandle = openAnchoredDirectory(resourceRoot);
+  const rootHandle = openAnchoredDirectory(resourceRoot, descriptorBase);
   const anchoredMarkerPath = path.join(rootHandle.descriptorPath, MARKER_NAME);
   const priorMarker = (() => {
     try {
