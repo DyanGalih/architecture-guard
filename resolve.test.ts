@@ -752,6 +752,21 @@ test('marker root identity normalizes decomposed workspace paths without changin
   });
 });
 
+test('publishRevisionMarker rejects configured exclusions unsupported by inspection', () => {
+  const api = integrityApi();
+  temporaryRoot('ag-marker-exclusions-', root => {
+    fs.writeFileSync(path.join(root, 'resource.txt'), 'stable');
+    assert.throws(() => api.publishRevisionMarker({
+      resourceRoot: root,
+      packageVersion: '3.21.0',
+      configuredExclusions: ['omit.txt'],
+    }), /configured exclusions are not supported by revision inspection/);
+    assert.equal(fs.existsSync(path.join(root, '.architecture-guard-revision.json')), false);
+    api.publishRevisionMarker({ resourceRoot: root, packageVersion: '3.21.0' });
+    assert.equal(fs.existsSync(path.join(root, '.architecture-guard-revision.json')), true);
+  });
+});
+
 test('invalid revision comparisons never report fresh', () => {
   const api = integrityApi();
   const base = {

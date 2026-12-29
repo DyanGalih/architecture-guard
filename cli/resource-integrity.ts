@@ -557,6 +557,9 @@ export function publishRevisionMarker(options: {
   packageRevision?: string;
   configuredExclusions?: string[];
 }): RevisionMarker {
+  if (options.configuredExclusions?.length) {
+    fail('configured exclusions are not supported by revision inspection');
+  }
   const resourceRoot = path.resolve(options.resourceRoot);
   const marker = buildRevisionMarker({
     resourceRoot,
@@ -814,6 +817,142 @@ export function validateArchiveIdentity(input: {
   }
 }
 
+type OwnedFileState = { existed: boolean; content?: Buffer; mode?: number };
+type OwnedBaseHandle = { fd: number; descriptorBase: string | null };
+
+function descriptorDirectoryBase(): string | null {
+  for (const candidate of ['/proc/self/fd', '/dev/fd']) {
+    try {
+      if (fs.statSync(candidate).isDirectory()) return candidate;
+    } catch {
+      /* try the next descriptor path */
+    }
+  }
+  return null;
+}
+
+function openOwnedBase(basePath: string): OwnedBaseHandle | null {
+  try {
+    const fd = fs.openSync(basePath, fs.constants.O_RDONLY | (fs.constants.O_DIRECTORY ?? 0));
+    return { fd, descriptorBase: descriptorDirectoryBase() };
+  } catch (error) {
+    if (process.platform === 'win32') return null;
+    throw error;
+  }
+}
+
+function sameOwnedFileState(left: OwnedFileState, right: OwnedFileState): boolean {
+  if (left.existed !== right.existed) return false;
+  if (!left.existed) return true;
+  return left.mode === right.mode && (left.content ?? Buffer.alloc(0)).equals(right.content ?? Buffer.alloc(0));
+}
+
+function withOwnedFilePath<T>(
+  basePath: string,
+  baseHandle: OwnedBaseHandle | null,
+  relativeParts: string[],
+  createMissing: boolean,
+  display: string,
+  action: (filePath: string) => T,
+): T {
+  if (baseHandle?.descriptorBase) {
+    const directoryFlags = fs.constants.O_RDONLY | (fs.constants.O_DIRECTORY ?? 0) | (fs.constants.O_NOFOLLOW ?? 0);
+    let currentFd = baseHandle.fd;
+    let childFd: number | undefined;
+    try {
+      for (const part of relativeParts.slice(0, -1)) {
+        const nextPath = path.join(baseHandle.descriptorBase, String(currentFd), part);
+        let nextFd: number;
+        try {
+          nextFd = fs.openSync(nextPath, directoryFlags);
+        } catch (error) {
+          const code = (error as NodeJS.ErrnoException).code;
+          if (createMissing && code === 'ENOENT') {
+            fs.mkdirSync(nextPath);
+            nextFd = fs.openSync(nextPath, directoryFlags);
+          } else {
+            if (code === 'ELOOP' || code === 'ENOTDIR') fail(`owned file path is not safely contained: ${display}`);
+            throw error;
+          }
+        }
+        if (childFd !== undefined) fs.closeSync(childFd);
+        childFd = nextFd;
+        currentFd = nextFd;
+      }
+      const filePath = path.join(baseHandle.descriptorBase, String(currentFd), relativeParts[relativeParts.length - 1]);
+      if (fs.lstatSync(filePath, { throwIfNoEntry: false })?.isSymbolicLink()) fail(`symlink owned file path is not allowed: ${display}`);
+      return action(filePath);
+    } finally {
+      if (childFd !== undefined) fs.closeSync(childFd);
+    }
+  }
+  let current = path.resolve(basePath);
+  for (const part of relativeParts.slice(0, -1)) {
+    current = path.join(current, part);
+    const stat = fs.lstatSync(current, { throwIfNoEntry: false });
+    if (stat?.isSymbolicLink()) fail(`symlink owned file path is not allowed: ${display}`);
+    if (!stat) {
+      if (!createMissing) {
+        const missing = new Error(`ENOENT: owned file parent missing: ${current}`) as NodeJS.ErrnoException;
+        missing.code = 'ENOENT';
+        throw missing;
+      }
+      fs.mkdirSync(current);
+    } else if (!stat.isDirectory()) {
+      fail(`owned file parent is not a directory: ${display}`);
+    }
+  }
+  const filePath = path.join(current, relativeParts[relativeParts.length - 1]);
+  if (fs.lstatSync(filePath, { throwIfNoEntry: false })?.isSymbolicLink()) fail(`symlink owned file path is not allowed: ${display}`);
+  return action(filePath);
+}
+
+function captureOwnedFileState(basePath: string, baseHandle: OwnedBaseHandle | null, relativeParts: string[], display: string): OwnedFileState {
+  try {
+    return withOwnedFilePath(basePath, baseHandle, relativeParts, false, display, filePath => {
+      const stat = fs.lstatSync(filePath, { throwIfNoEntry: false });
+      if (!stat) return { existed: false };
+      if (stat.isSymbolicLink() || !stat.isFile()) fail(`owned file is not a regular file: ${display}`);
+      const content = readStableFile(filePath);
+      const after = fs.lstatSync(filePath);
+      if (after.isSymbolicLink() || !after.isFile()) fail(`owned file changed during capture: ${display}`);
+      return { existed: true, content, mode: after.mode & 0o777 };
+    });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { existed: false };
+    throw error;
+  }
+}
+
+function restoreOwnedFileState(basePath: string, baseHandle: OwnedBaseHandle | null, relativeParts: string[], state: OwnedFileState, display: string): void {
+  if (!state.existed) {
+    try {
+      withOwnedFilePath(basePath, baseHandle, relativeParts, false, display, filePath => {
+        const stat = fs.lstatSync(filePath, { throwIfNoEntry: false });
+        if (!stat) return;
+        if (stat.isSymbolicLink() || !stat.isFile()) fail(`owned file rollback target is not a regular file: ${display}`);
+        fs.unlinkSync(filePath);
+      });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+      throw error;
+    }
+    return;
+  }
+  withOwnedFilePath(basePath, baseHandle, relativeParts, true, display, filePath => {
+    const stat = fs.lstatSync(filePath, { throwIfNoEntry: false });
+    if (stat?.isSymbolicLink() || (stat && !stat.isFile())) fail(`owned file rollback target is not a regular file: ${display}`);
+    const fd = fs.openSync(filePath, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | (fs.constants.O_NOFOLLOW ?? 0), state.mode ?? 0o644);
+    try {
+      fs.writeFileSync(fd, state.content ?? Buffer.alloc(0));
+      if (state.mode !== undefined) fs.fchmodSync(fd, state.mode);
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+  });
+}
+
 type OwnedMutationWrite = string | Buffer;
 
 export function runOwnedMutation(input: {
@@ -897,6 +1036,7 @@ export function installResourceTransaction(options: {
   publishMarker?: boolean;
   beforeMarker?: () => void;
   ownedFiles?: string[];
+  hooks?: { beforeOwnedSnapshot?: () => void; beforeOwnedRestore?: () => void };
 }): RevisionMarker | null {
   const resourceRoot = path.resolve(options.resourceRoot);
   const sourceRoot = path.resolve(options.sourceRoot);
@@ -909,8 +1049,20 @@ export function installResourceTransaction(options: {
   let backupCreated = false;
   let hasPreservedSkipDestination = false;
   let retainBackup = false;
-  let mutationHookReached = false;
-  const ownedFileSnapshots = new Map<string, { existed: boolean; backupPath: string; mode?: number }>();
+  type OwnedSnapshot = {
+    target: string;
+    base: string;
+    relativeParts: string[];
+    original: OwnedFileState;
+    touched: boolean;
+    transactionState?: OwnedFileState;
+  };
+  const ownedFileSnapshots = new Map<string, OwnedSnapshot>();
+  const ownedBaseHandles = new Map<string, OwnedBaseHandle | null>();
+  const baseHandleFor = (base: string): OwnedBaseHandle | null => {
+    if (!ownedBaseHandles.has(base)) ownedBaseHandles.set(base, openOwnedBase(base));
+    return ownedBaseHandles.get(base) ?? null;
+  };
   try {
     fs.mkdirSync(backup, { recursive: false });
     backupCreated = true;
@@ -922,25 +1074,38 @@ export function installResourceTransaction(options: {
     } catch {
       /* the lexical root check still applies */
     }
+    const descriptors: Array<{ index: number; target: string; base: string; relativeParts: string[] }> = [];
     for (const [index, file] of (options.ownedFiles ?? []).entries()) {
       const target = path.resolve(file);
       const base = ownedRoots.find(rootPath => pathInside(rootPath, target));
       if (!base) fail(`owned file is outside target root: ${file}`);
+      const relativeParts = path.relative(base, target).split(path.sep).filter(Boolean);
+      if (relativeParts.length === 0) fail(`owned file is outside target root: ${file}`);
       let current = base;
-      for (const part of path.relative(base, target).split(path.sep).filter(Boolean)) {
+      for (const part of relativeParts) {
         current = path.join(current, part);
         if (fs.lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink()) fail(`owned file path contains a symlink: ${file}`);
       }
       const stat = fs.lstatSync(target, { throwIfNoEntry: false });
       if (stat?.isDirectory()) continue;
-      const fileBackup = path.join(backup, 'files', `${index}`);
-      if (stat) {
+      descriptors.push({ index, target, base, relativeParts });
+    }
+    options.hooks?.beforeOwnedSnapshot?.();
+    for (const descriptor of descriptors) {
+      const original = captureOwnedFileState(descriptor.base, baseHandleFor(descriptor.base), descriptor.relativeParts, descriptor.target);
+      if (original.existed) {
+        const fileBackup = path.join(backup, 'files', `${descriptor.index}`);
         fs.mkdirSync(path.dirname(fileBackup), { recursive: true });
-        fs.copyFileSync(target, fileBackup);
-        ownedFileSnapshots.set(target, { existed: true, backupPath: fileBackup, mode: stat.mode & 0o777 });
-      } else {
-        ownedFileSnapshots.set(target, { existed: false, backupPath: fileBackup });
+        fs.writeFileSync(fileBackup, original.content ?? Buffer.alloc(0));
+        if (original.mode !== undefined) fs.chmodSync(fileBackup, original.mode);
       }
+      ownedFileSnapshots.set(descriptor.target, {
+        target: descriptor.target,
+        base: descriptor.base,
+        relativeParts: descriptor.relativeParts,
+        original,
+        touched: false,
+      });
     }
     for (const directory of options.resourceDirs) {
       const relative = canonicalRelativePath(directory);
@@ -962,6 +1127,12 @@ export function installResourceTransaction(options: {
       } else {
         previous.set(relative, false);
       }
+      for (const snapshot of ownedFileSnapshots.values()) {
+        if (pathInside(destination, snapshot.target)) {
+          snapshot.touched = true;
+          snapshot.transactionState = undefined;
+        }
+      }
       // Design Guard's contract is a supported local override; only explicit
       // replace may overwrite it during an upgrade.
       const preserveDesignOverride = options.overwrite !== 'replace' && relative === 'templates'
@@ -971,10 +1142,36 @@ export function installResourceTransaction(options: {
         force: relative !== 'ui-templates' || options.overwrite === 'replace',
         filter: sourcePath => !preserveDesignOverride || path.relative(source, sourcePath) !== 'ui_governance.md',
       });
+      for (const snapshot of ownedFileSnapshots.values()) {
+        if (snapshot.touched && pathInside(destination, snapshot.target)) {
+          snapshot.transactionState = captureOwnedFileState(snapshot.base, baseHandleFor(snapshot.base), snapshot.relativeParts, snapshot.target);
+        }
+      }
     }
     if (options.beforeMarker) {
-      mutationHookReached = true;
-      options.beforeMarker();
+      const preHookStates = new Map<OwnedSnapshot, OwnedFileState>();
+      for (const snapshot of ownedFileSnapshots.values()) {
+        preHookStates.set(snapshot, captureOwnedFileState(snapshot.base, baseHandleFor(snapshot.base), snapshot.relativeParts, snapshot.target));
+      }
+      let hookError: unknown;
+      try {
+        options.beforeMarker();
+      } catch (error) {
+        hookError = error;
+      }
+      for (const [snapshot, before] of preHookStates) {
+        try {
+          const current = captureOwnedFileState(snapshot.base, baseHandleFor(snapshot.base), snapshot.relativeParts, snapshot.target);
+          if (!sameOwnedFileState(before, current)) {
+            snapshot.touched = true;
+            snapshot.transactionState = current;
+          }
+        } catch (error) {
+          snapshot.touched = true;
+          if (hookError === undefined) hookError = error;
+        }
+      }
+      if (hookError !== undefined) throw hookError;
     }
     if (options.publishMarker === false) return null;
     if (hasPreservedSkipDestination) {
@@ -988,6 +1185,14 @@ export function installResourceTransaction(options: {
     });
   } catch (error) {
     let rollbackError: unknown;
+    for (const snapshot of ownedFileSnapshots.values()) {
+      if (!snapshot.touched || snapshot.transactionState !== undefined) continue;
+      try {
+        snapshot.transactionState = captureOwnedFileState(snapshot.base, baseHandleFor(snapshot.base), snapshot.relativeParts, snapshot.target);
+      } catch (captureError) {
+        rollbackError = captureError;
+      }
+    }
     for (const [relative, existed] of previous) {
       const destination = path.join(resourceRoot, ...relative.split('/'));
       try {
@@ -996,25 +1201,35 @@ export function installResourceTransaction(options: {
       } catch (resourceRollbackError) {
         rollbackError = resourceRollbackError;
       }
+      for (const snapshot of ownedFileSnapshots.values()) {
+        if (!pathInside(destination, snapshot.target)) continue;
+        snapshot.touched = true;
+        try {
+          snapshot.transactionState = captureOwnedFileState(snapshot.base, baseHandleFor(snapshot.base), snapshot.relativeParts, snapshot.target);
+        } catch (captureError) {
+          rollbackError = captureError;
+        }
+      }
     }
     try {
       restoreMarker(markerPath(resourceRoot), priorMarker);
     } catch (markerRollbackError) {
       rollbackError = markerRollbackError;
     }
-    for (const [target, snapshot] of ownedFileSnapshots) {
-      if (!mutationHookReached) break;
+    try {
+      options.hooks?.beforeOwnedRestore?.();
+    } catch (hookError) {
+      rollbackError = hookError;
+    }
+    for (const snapshot of ownedFileSnapshots.values()) {
+      if (!snapshot.touched) continue;
       try {
-        const current = fs.lstatSync(target, { throwIfNoEntry: false });
-        if (current) {
-          if (current.isDirectory() && !current.isSymbolicLink()) fail(`owned file rollback target is a directory: ${target}`);
-          fs.rmSync(target, { force: false });
+        const current = captureOwnedFileState(snapshot.base, baseHandleFor(snapshot.base), snapshot.relativeParts, snapshot.target);
+        if (sameOwnedFileState(current, snapshot.original)) continue;
+        if (!snapshot.transactionState || !sameOwnedFileState(current, snapshot.transactionState)) {
+          fail(`owned file changed outside transaction: ${snapshot.target}`);
         }
-        if (snapshot.existed) {
-          fs.mkdirSync(path.dirname(target), { recursive: true });
-          fs.copyFileSync(snapshot.backupPath, target);
-          if (snapshot.mode !== undefined) fs.chmodSync(target, snapshot.mode);
-        }
+        restoreOwnedFileState(snapshot.base, baseHandleFor(snapshot.base), snapshot.relativeParts, snapshot.original, snapshot.target);
       } catch (fileRollbackError) {
         rollbackError = fileRollbackError;
       }
@@ -1028,6 +1243,11 @@ export function installResourceTransaction(options: {
     }
     throw error;
   } finally {
+    for (const handle of ownedBaseHandles.values()) {
+      if (handle) {
+        try { fs.closeSync(handle.fd); } catch { /* bounded descriptor cleanup */ }
+      }
+    }
     if (backupCreated && !retainBackup) {
       try { fs.rmSync(backup, { recursive: true, force: false }); } catch { /* bounded cleanup failure is not a broad deletion */ }
     }
