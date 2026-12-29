@@ -272,6 +272,41 @@ test('resource and manifest resolution and listing reject symlink escapes', () =
   }
 });
 
+test('resolver reads through descriptor traversal despite a parent symlink swap', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-resolve-swap-'));
+  try {
+    const root = path.join(base, 'workspace');
+    const localDir = path.join(root, '.architecture-guard', 'templates');
+    const movedDir = path.join(root, '.architecture-guard', 'templates-moved');
+    const external = path.join(base, 'external');
+    fs.mkdirSync(localDir, { recursive: true });
+    fs.mkdirSync(external);
+    fs.writeFileSync(path.join(localDir, 'safe.md'), '# Safe');
+    fs.writeFileSync(path.join(external, 'safe.md'), '# Leaked');
+    const originalLstat = fs.lstatSync;
+    let swapped = false;
+    try {
+      fs.lstatSync = ((...args: unknown[]) => {
+        const target = String(args[0]);
+        if (!swapped && (target.includes('/proc/self/fd/') || target.includes('/dev/fd/'))
+          && target.endsWith(`${path.sep}safe.md`)) {
+          swapped = true;
+          fs.renameSync(localDir, movedDir);
+          fs.symlinkSync(external, localDir, 'dir');
+        }
+        return (originalLstat as unknown as (...values: unknown[]) => unknown)(...args);
+      }) as unknown as typeof fs.lstatSync;
+      const result = resolveResource('template', 'safe.md', { target: root });
+      assert.equal(swapped, true);
+      assert.equal(result.content, '# Safe');
+    } finally {
+      fs.lstatSync = originalLstat;
+    }
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
 test('resolver preserves physical resource spelling and reads approved in-workspace file symlinks', () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-resolve-spelling-'));
   try {
@@ -764,6 +799,73 @@ test('publishRevisionMarker rejects configured exclusions unsupported by inspect
     assert.equal(fs.existsSync(path.join(root, '.architecture-guard-revision.json')), false);
     api.publishRevisionMarker({ resourceRoot: root, packageVersion: '3.21.0' });
     assert.equal(fs.existsSync(path.join(root, '.architecture-guard-revision.json')), true);
+  });
+});
+
+test('marker publication stays anchored when resourceRoot is replaced before staging', () => {
+  const api = integrityApi();
+  temporaryRoot('ag-marker-root-anchor-', root => {
+    const resourceRoot = path.join(root, 'resources');
+    const movedRoot = path.join(root, 'resources-moved');
+    const external = path.join(root, 'external');
+    fs.mkdirSync(resourceRoot);
+    fs.mkdirSync(external);
+    fs.writeFileSync(path.join(resourceRoot, 'resource.txt'), 'stable');
+    const externalMarker = path.join(external, '.architecture-guard-revision.json');
+    fs.writeFileSync(externalMarker, 'external marker');
+    const originalOpenSync = fs.openSync;
+    let replaced = false;
+    try {
+      fs.openSync = ((...args: unknown[]) => {
+        const target = String(args[0]);
+        const flags = Number(args[1] ?? 0);
+        if (!replaced && target.includes('.architecture-guard-revision.json.') && (flags & fs.constants.O_CREAT) !== 0) {
+          replaced = true;
+          fs.renameSync(resourceRoot, movedRoot);
+          fs.symlinkSync(external, resourceRoot, 'dir');
+        }
+        return (originalOpenSync as unknown as (...values: unknown[]) => unknown)(...args);
+      }) as unknown as typeof fs.openSync;
+      api.publishRevisionMarker({ resourceRoot, packageVersion: '3.21.0' });
+      assert.equal(replaced, true);
+      assert.equal(fs.readFileSync(externalMarker, 'utf8'), 'external marker');
+      assert.equal(fs.existsSync(path.join(movedRoot, '.architecture-guard-revision.json')), true);
+    } finally {
+      fs.openSync = originalOpenSync;
+    }
+  });
+});
+
+test('marker publication digest stays anchored when resourceRoot is replaced after opening', () => {
+  const api = integrityApi();
+  temporaryRoot('ag-marker-digest-anchor-', root => {
+    const resourceRoot = path.join(root, 'resources');
+    const movedRoot = path.join(root, 'resources-moved');
+    fs.mkdirSync(resourceRoot);
+    fs.writeFileSync(path.join(resourceRoot, 'resource.txt'), 'old resource');
+    const originalRealpathSync = fs.realpathSync;
+    let replaced = false;
+    try {
+      fs.realpathSync = ((...args: unknown[]) => {
+        const target = String(args[0]);
+        if (!replaced && (target.includes('/proc/self/fd/') || target.includes('/dev/fd/'))) {
+          replaced = true;
+          fs.renameSync(resourceRoot, movedRoot);
+          fs.mkdirSync(resourceRoot);
+          fs.writeFileSync(path.join(resourceRoot, 'resource.txt'), 'new resource');
+        }
+        return (originalRealpathSync as unknown as (...values: unknown[]) => unknown)(...args);
+      }) as unknown as typeof fs.realpathSync;
+      api.publishRevisionMarker({ resourceRoot, packageVersion: '3.21.0' });
+    } finally {
+      fs.realpathSync = originalRealpathSync;
+    }
+    assert.equal(replaced, true);
+    const movedMarker = path.join(movedRoot, '.architecture-guard-revision.json');
+    assert.equal(fs.existsSync(movedMarker), true);
+    assert.equal(fs.existsSync(path.join(resourceRoot, '.architecture-guard-revision.json')), false);
+    const marker = JSON.parse(fs.readFileSync(movedMarker, 'utf8')) as { resource_digest: string };
+    assert.equal(marker.resource_digest, `sha256:${api.computeResourceDigest(movedRoot).resource_digest}`);
   });
 });
 

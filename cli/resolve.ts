@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { canonicalRelativePath, readStableResource } from './resource-integrity';
+import { canonicalRelativePath, readStableFileDescriptor } from './resource-integrity';
 
 export interface ResolveOptions {
   path?: boolean;
@@ -70,12 +70,82 @@ function ensureWithinBounds(targetPath: string, allowedDirs: string[]): boolean 
   });
 }
 
-function readApprovedResource(candidate: string, allowedDirs: string[]): string {
-  const real = fs.realpathSync(candidate);
-  if (!ensureWithinBounds(real, allowedDirs)) {
-    throw new Error(`Resource path escapes allowed roots: ${candidate}`);
+function descriptorDirectoryBase(): string {
+  for (const candidate of ['/proc/self/fd', '/dev/fd']) {
+    try {
+      if (fs.statSync(candidate).isDirectory()) return candidate;
+    } catch {
+      /* try the next descriptor path */
+    }
   }
-  return readStableResource(real).toString('utf8');
+  throw new Error('Descriptor-relative resource reads are unavailable');
+}
+
+function openTraversedFile(candidate: string): { fd: number; realPath: string } {
+  const descriptorBase = descriptorDirectoryBase();
+  const directoryFlags = fs.constants.O_RDONLY | (fs.constants.O_DIRECTORY ?? 0) | (fs.constants.O_NOFOLLOW ?? 0);
+  let targetPath = path.resolve(candidate);
+  for (let symlinks = 0; symlinks <= 40; symlinks++) {
+    const parts = targetPath.split(path.sep).filter(Boolean);
+    if (parts.length === 0) throw new Error(`Resource path is not a file: ${candidate}`);
+    let dirFd: number | undefined = fs.openSync(path.sep, fs.constants.O_RDONLY | (fs.constants.O_DIRECTORY ?? 0));
+    let nextTarget: string | undefined;
+    try {
+      for (let index = 0; index < parts.length; index++) {
+        const part = parts[index];
+        const nextPath = path.join(descriptorBase, String(dirFd), part);
+        const stat = fs.lstatSync(nextPath, { throwIfNoEntry: false });
+        if (!stat) throw Object.assign(new Error(`Resource path is missing: ${candidate}`), { code: 'ENOENT' });
+        if (stat.isSymbolicLink()) {
+          const link = fs.readlinkSync(nextPath);
+          const currentDir = path.join(path.sep, ...parts.slice(0, index));
+          const resolvedTarget = path.isAbsolute(link) ? link : path.resolve(currentDir, link);
+          nextTarget = path.resolve(resolvedTarget, ...parts.slice(index + 1));
+          break;
+        }
+        if (index < parts.length - 1) {
+          if (!stat.isDirectory()) throw new Error(`Resource path is not a directory: ${candidate}`);
+          const nextFd = fs.openSync(nextPath, directoryFlags);
+          fs.closeSync(dirFd);
+          dirFd = nextFd;
+          continue;
+        }
+        if (!stat.isFile()) throw new Error(`Resource path is not a file: ${candidate}`);
+        const fileFd = fs.openSync(nextPath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+        const opened = fs.fstatSync(fileFd);
+        if (!opened.isFile() || opened.dev !== stat.dev || opened.ino !== stat.ino) {
+          fs.closeSync(fileFd);
+          throw new Error(`Resource path changed during read: ${candidate}`);
+        }
+        fs.closeSync(dirFd);
+        dirFd = undefined;
+        try {
+          const realPath = fs.realpathSync(path.join(descriptorBase, String(fileFd)));
+          return { fd: fileFd, realPath };
+        } catch (error) {
+          fs.closeSync(fileFd);
+          throw error;
+        }
+      }
+    } finally {
+      if (dirFd !== undefined) fs.closeSync(dirFd);
+    }
+    if (nextTarget === undefined) throw new Error(`Resource path could not be resolved: ${candidate}`);
+    targetPath = nextTarget;
+  }
+  throw new Error(`Too many symbolic links: ${candidate}`);
+}
+
+function readApprovedResource(candidate: string, allowedDirs: string[]): string {
+  const { fd, realPath } = openTraversedFile(candidate);
+  try {
+    if (!ensureWithinBounds(realPath, allowedDirs)) {
+      throw new Error(`Resource path escapes allowed roots: ${candidate}`);
+    }
+    return readStableFileDescriptor(fd, candidate).toString('utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 // Treat the workspace/package root as the trusted anchor; reject links that escape it or dangle.

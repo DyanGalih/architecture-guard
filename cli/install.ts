@@ -1182,7 +1182,7 @@ function isPreservedResourceSymlinkFailure(runtimeDir: string, error: unknown): 
   const relative = match[1];
   const candidate = path.resolve(runtimeDir, ...relative.split('/'));
   const bounded = candidate === runtimeDir || candidate.startsWith(runtimeDir + path.sep);
-  if (!bounded || !['templates', 'presets', 'ui-templates', 'hygiene-rules', 'sonar-rules'].some(dir => relative === dir || relative.startsWith(`${dir}/`))) return false;
+  if (!bounded || !['templates', 'presets', 'ui-templates', 'hygiene-rules', 'sonar-rules', 'flow'].some(dir => relative === dir || relative.startsWith(`${dir}/`))) return false;
   try {
     return fs.lstatSync(candidate).isSymbolicLink();
   } catch {
