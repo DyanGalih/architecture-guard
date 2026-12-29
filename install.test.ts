@@ -8815,3 +8815,2130 @@ test('design guard agent-init read-only awareness', () => {
   assert.match(brownfieldPrompt, /Do not write or rewrite Design Guard configuration during this read-only review/);
   assert.doesNotMatch(read('commands/init.md'), /--design-enhanced/);
 });
+
+test('npm pack dry-run contains Design Guard resources and excludes compiled tests without changing dependencies', () => {
+  const packagePath = path.join(repoRoot, 'package.json');
+  const packageJson = JSON.parse(fs.readFileSync(packagePath, 'utf8')) as {
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+    files?: string[];
+  };
+  const packed = spawnSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+  });
+  assert.equal(packed.status, 0, packed.stderr);
+  const parsed = JSON.parse(packed.stdout) as { files?: Array<{ path: string }> } | Record<string, { files?: Array<{ path: string }> }> | Array<{ files?: Array<{ path: string }> }>;
+  const output = Array.isArray(parsed)
+    ? parsed
+    : ('files' in parsed ? [parsed] : Object.values(parsed));
+  const files = output.flatMap(entry => entry.files ?? []).map(entry => entry.path);
+  for (const required of [
+    'templates/ui_governance.md',
+    'templates/evidence_first.md',
+    'orchestration/governed-test.md',
+    'ui-templates/ant.md',
+    'docs/reference-manual.md',
+  ]) {
+    assert.ok(files.includes(required), `package is missing ${required}`);
+  }
+  assert.equal(files.some(file => /(?:^|\/)(?:test|tests|__tests__)\/|\.test\.[^/]+$|\.spec\.[^/]+$/.test(file)), false, 'compiled tests are not package members');
+  assert.ok(packageJson.files?.includes('!dist/**/*.test.js'), 'package ownership excludes compiled tests');
+  assert.deepEqual(Object.keys(packageJson.dependencies ?? {}).sort(), [
+    '@inquirer/prompts',
+    'commander',
+    'smol-toml',
+    'yaml',
+    'zod',
+  ], 'the package dependency set remains the approved set');
+  assert.doesNotMatch(JSON.stringify(packageJson.dependencies ?? {}), /playwright|puppeteer|framer-motion|gsap|animejs/i);
+});
+
+test('local integration documentation is filesystem-first, loopback-only, and credential-isolated', () => {
+  const reference = fs.readFileSync(path.join(repoRoot, 'docs/reference-manual.md'), 'utf8');
+  const standalone = fs.readFileSync(path.join(repoRoot, 'docs/standalone-usage.md'), 'utf8');
+  const procedure = `${reference}\n${standalone}`;
+  for (const expected of [
+    /safe local (?:website )?copy|local profile copy/i,
+    /127\.0\.0\.1|::1/,
+    /non-loopback|DNS|redirect|proxy/i,
+    /production.*(?:prohibited|forbidden|never|disabled)/is,
+    /deploy(?:ment)?|publication/i,
+    /credential.*(?:scrub|isolat|never read)/is,
+    /revision.*(?:host|tool).*version/is,
+    /evidence.*path/is,
+    /cleanup/i,
+    /limitation/i,
+    /reduced-motion/i,
+  ]) assert.match(procedure, expected);
+  assert.doesNotMatch(procedure, /(?:NPM_TOKEN|NODE_AUTH_TOKEN|AWS_SECRET_ACCESS_KEY|GITHUB_TOKEN|PRODUCTION_DATABASE_URL)/, 'credential-bearing environment names are not documented');
+});
+
+test('Design Guard motion behavior reuses native capability, refuses unjustified dependencies, and preserves no-motion paths', () => {
+  const contract = fs.readFileSync(path.join(repoRoot, 'templates/ui_governance.md'), 'utf8').replace(/\s+/g, ' ');
+  const reference = fs.readFileSync(path.join(repoRoot, 'docs/reference-manual.md'), 'utf8').replace(/\s+/g, ' ');
+  for (const expected of [
+    /existing CSS, browser, and framework-native capabilities are preferred/i,
+    /do not require an external animation library by default/i,
+    /refuse mandatory external animation libraries|refuses mandatory external animation libraries/i,
+    /purposeful motion/i,
+    /project-card|project card/i,
+    /responsive motion/i,
+    /prefers-reduced-motion/i,
+    /usable experience without animation/i,
+    /LCP.*CLS.*INP/i,
+    /Reject performance improvement claims lacking supporting comparable measurements/i,
+    /not measured.*not verified/i,
+    /Non-UI work remains \*\*Not applicable\*\*/i,
+  ]) assert.match(`${contract} ${reference}`, expected);
+  const packageJson = fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8');
+  assert.doesNotMatch(packageJson, /(?:framer-motion|gsap|animejs|@motionone|popmotion|lottie|playwright|puppeteer)/i);
+});
+
+test('clean install and upgrade preserve representative Design Guard adapter fixtures', () => {
+  const fixtures = [
+    ['ag-design-guard-openspec-lean', 'openspec', false],
+    ['ag-design-guard-openspec-vendor', 'openspec', true],
+    ['ag-design-guard-spec-kit-lean', 'spec-kit', false],
+    ['ag-design-guard-spec-kit-vendor', 'spec-kit', true],
+    ['ag-design-guard-generic-lean', 'none', false],
+    ['ag-design-guard-generic-vendor', 'none', true],
+  ] as const;
+  for (const [name, framework, vendor] of fixtures) {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), `${name}-`));
+    const initArgs = [
+      'init', '--yes', '--agent', 'opencode', '--framework', framework, '--commands', 'init',
+      '--design-enhanced', '--design-profile', 'professional-portfolio',
+      ...(vendor ? ['--vendor'] : []),
+    ];
+    runArgs(initArgs, cwd);
+    const configPath = path.join(cwd, '.architecture-guard/config.yml');
+    const selected = fs.readFileSync(path.join(cwd, '.architecture-guard/selected-adapter'), 'utf8').trim();
+    assert.equal(selected, framework === 'none' ? 'generic' : framework, `${name}: adapter`);
+    const originalConfig = require('yaml').parse(fs.readFileSync(configPath, 'utf8'));
+    fs.writeFileSync(configPath, `${fs.readFileSync(configPath, 'utf8')}custom_fixture_key: preserved\n`);
+    const overrideDir = path.join(cwd, '.architecture-guard', 'templates');
+    fs.mkdirSync(overrideDir, { recursive: true });
+    fs.writeFileSync(path.join(overrideDir, 'ui_governance.md'), `# ${name} local override`);
+    runArgs(initArgs, cwd);
+    const upgraded = require('yaml').parse(fs.readFileSync(configPath, 'utf8'));
+    assert.deepEqual(upgraded.design, originalConfig.design, `${name}: Design Guard config survives upgrade`);
+    assert.equal(upgraded.custom_fixture_key, 'preserved', `${name}: unrelated config survives upgrade`);
+    assert.equal(fs.readFileSync(path.join(overrideDir, 'ui_governance.md'), 'utf8'), `# ${name} local override`);
+    assert.ok(fs.existsSync(path.join(cwd, '.architecture-guard/adapters/resolve.md')), `${name}: resolver installed`);
+    assert.ok(fs.existsSync(path.join(cwd, '.architecture-guard/adapters', `${selected}.md`)), `${name}: selected adapter installed`);
+    assert.ok(fs.existsSync(path.join(cwd, '.architecture-guard', '.architecture-guard-revision.json')), `${name}: exact owned revision marker published`);
+    assert.equal(fs.existsSync(path.join(cwd, '.architecture-guard-revision.json')), false, `${name}: no root-level marker`);
+  }
+});
+
+type InstallIntegrityApi = {
+  validateMutationManifest: (manifest: Record<string, unknown>, fixtureRoot?: string) => unknown;
+  runOwnedMutation: (input: Record<string, unknown>) => Record<string, unknown>;
+  validateArchiveIdentity: (input: Record<string, unknown>) => Record<string, unknown>;
+  publishRevisionMarker: (options: Record<string, unknown>) => unknown;
+};
+
+function installIntegrityApi(): InstallIntegrityApi {
+  return require('./cli/resource-integrity') as InstallIntegrityApi;
+}
+
+test('mutation manifests fail closed for unknown, unsorted, duplicate, and overlapping entries', () => {
+  const api = installIntegrityApi();
+  const valid = {
+    schema_version: 1,
+    fixture_root: '.',
+    create: ['new/file.txt'],
+    replace: ['resources/file.txt'],
+    backup: ['backup/resources/file.txt'],
+    remove: ['old/file.txt'],
+    reserved_marker_paths: ['.architecture-guard-revision.json'],
+  };
+  assert.doesNotThrow(() => api.validateMutationManifest(valid, '/owned'));
+  for (const invalid of [
+    { ...valid, unknown: true },
+    { ...valid, create: ['z.txt', 'a.txt'] },
+    { ...valid, create: ['same.txt', 'same.txt'] },
+    { ...valid, backup: ['new/file.txt'] },
+    { ...valid, reserved_marker_paths: ['new/file.txt'] },
+    { ...valid, fixture_root: '../outside' },
+  ]) {
+    assert.throws(() => api.validateMutationManifest(invalid, '/owned'), /manifest|unknown|sorted|duplicate|overlap|contain|root/i);
+  }
+});
+
+test('archive replacement or size change is rejected before fixture writes', () => {
+  const api = installIntegrityApi();
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-archive-identity-'));
+  const archive = path.join(fixture, 'package.tgz');
+  const sentinel = path.join(fixture, 'sentinel.txt');
+  fs.writeFileSync(archive, 'archive-v1');
+  fs.writeFileSync(sentinel, 'untouched');
+  try {
+    for (const mutation of [
+      () => fs.writeFileSync(archive, 'archive-version-two'),
+      () => {
+        const replacement = `${archive}.replacement`;
+        fs.renameSync(archive, replacement);
+        fs.writeFileSync(archive, 'replacement');
+      },
+    ]) {
+      const result = api.validateArchiveIdentity({
+        archive,
+        fixtureRoot: fixture,
+        beforeMaterialize: mutation,
+      });
+      assert.equal(result.status, 'unverified');
+      assert.equal(result.reason, 'archive-identity-changed-before-materialization');
+      assert.equal(fs.readFileSync(sentinel, 'utf8'), 'untouched');
+      assert.equal(fs.existsSync(path.join(fixture, 'package')), false, 'identity failure does not partially extract');
+    }
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('owned mutation failure injection reports recovery-required and preserves sentinels', () => {
+  const api = installIntegrityApi();
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-owned-mutation-'));
+  const sentinel = path.join(fixture, 'sentinel.txt');
+  fs.writeFileSync(sentinel, 'do not delete');
+  const manifest = {
+    schema_version: 1,
+    fixture_root: '.',
+    create: ['owned.txt'],
+    replace: [],
+    backup: ['backup/owned.txt'],
+    remove: [],
+    reserved_marker_paths: ['.architecture-guard-revision.json'],
+  };
+  try {
+    for (const hook of ['fsync', 'rename', 'rollback', 'cleanup']) {
+      const result = api.runOwnedMutation({
+        fixtureRoot: fixture,
+        manifest,
+        hooks: { fail: hook },
+        writes: { 'owned.txt': 'new state' },
+      });
+      assert.equal(result.status, 'fail', hook);
+      assert.equal(result.reason, 'recovery-required', hook);
+      assert.equal(fs.readFileSync(sentinel, 'utf8'), 'do not delete', `${hook}: sentinel preserved`);
+      assert.equal(fs.existsSync(path.join(fixture, 'outside')), false, `${hook}: no broad deletion`);
+    }
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('validate-setup ignores mutable queue state and warns for edited local resources while package mismatches still fail', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-integrity-mutable-'));
+  try {
+    git(cwd, 'init', '-q');
+    runArgs(['init', '--yes', '--agent', 'opencode', '--framework', 'none', '--commands', 'init'], cwd);
+    fs.mkdirSync(path.join(cwd, 'docs'), { recursive: true });
+    fs.writeFileSync(path.join(cwd, 'docs/governance.md'), '# Governance\n');
+    fs.writeFileSync(path.join(cwd, '.architecture-guard/config.yml'), 'adapter: generic\ngovernance:\n  constitution: docs/governance.md\n');
+    const { validateSetup } = require('./cli/validate-setup') as {
+      validateSetup: (root: string) => Array<{ level: string; message: string; result?: { freshness_status?: string; reason?: string } }>;
+    };
+    const integrityCheck = () => validateSetup(cwd).find(check => check.message.startsWith('Design Guard resources:'));
+    fs.writeFileSync(path.join(cwd, '.architecture-guard/queue.yml'), 'groups: []\n');
+    fs.mkdirSync(path.join(cwd, '.architecture-guard/queue/archive'), { recursive: true });
+    fs.writeFileSync(path.join(cwd, '.architecture-guard/queue/archive/2026-12.yml'), 'archived: []\n');
+    fs.writeFileSync(path.join(cwd, '.architecture-guard/pr-queue.yml'), 'entries: []\n');
+    let check = integrityCheck();
+    assert.ok(check);
+    assert.equal(check.result?.freshness_status, 'fresh');
+    assert.equal(check.level, 'pass');
+    const localDir = path.join(cwd, '.architecture-guard/templates');
+    fs.mkdirSync(localDir, { recursive: true });
+    fs.writeFileSync(path.join(localDir, 'local.md'), '# local override');
+    check = integrityCheck();
+    assert.ok(check);
+    assert.equal(check.result?.freshness_status, 'mismatched');
+    assert.equal(check.result?.reason, 'installed-resources-changed');
+    assert.equal(check.level, 'warn');
+    const warned = spawnSync(process.execPath, [installer, 'validate-setup', cwd], { encoding: 'utf8' });
+    assert.equal(warned.status, 0, warned.stderr);
+    const markerPath = path.join(cwd, '.architecture-guard', '.architecture-guard-revision.json');
+    const marker = JSON.parse(fs.readFileSync(markerPath, 'utf8')) as Record<string, unknown>;
+    marker.package_name = 'other-package';
+    fs.writeFileSync(markerPath, JSON.stringify(marker));
+    check = integrityCheck();
+    assert.ok(check);
+    assert.equal(check.level, 'fail');
+    assert.match(String(check.result?.reason), /package-binding-mismatch|package-or-resource-binding-mismatch/);
+    const failed = spawnSync(process.execPath, [installer, 'validate-setup', cwd], { encoding: 'utf8' });
+    assert.notEqual(failed.status, 0);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test('vendor install upgrades UI templates before scaffolding and skip preserves symlinked resource directories', () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-vendor-integrity-'));
+  try {
+    const cwd = path.join(parent, 'project');
+    fs.mkdirSync(cwd);
+    runArgs(['init', '--vendor', '--yes', '--agent', 'opencode', '--framework', 'openspec', '--commands', 'init'], cwd);
+    const localTemplate = path.join(cwd, '.architecture-guard/ui-templates/ant.md');
+    fs.writeFileSync(localTemplate, '# Stale Ant Template');
+    runArgs(['init', '--vendor', '--yes', '--agent', 'opencode', '--framework', 'openspec', '--commands', 'init', '--ui-template', 'ant', '--overwrite', 'replace'], cwd);
+    const layout = fs.readFileSync(path.join(cwd, 'openspec/layout.md'), 'utf8');
+    assert.match(layout, /Ant Design/);
+    assert.doesNotMatch(layout, /Stale Ant Template/);
+
+    const external = path.join(parent, 'external');
+    const skipProject = path.join(parent, 'skip-project');
+    fs.mkdirSync(external);
+    fs.mkdirSync(path.join(skipProject, '.architecture-guard'), { recursive: true });
+    fs.writeFileSync(path.join(external, 'keep.txt'), 'external');
+    fs.symlinkSync(external, path.join(skipProject, '.architecture-guard/templates'), 'dir');
+    const skipped = spawnSync(process.execPath, [installer, 'init', '--vendor', '--overwrite', 'skip', '--yes', '--agent', 'opencode', '--framework', 'spec-kit'], { cwd: skipProject, encoding: 'utf8' });
+    assert.equal(skipped.status, 0, skipped.stderr);
+    assert.match(skipped.stderr, /Revision marker not published/);
+    assert.ok(fs.lstatSync(path.join(skipProject, '.architecture-guard/templates')).isSymbolicLink());
+    assert.equal(fs.readFileSync(path.join(external, 'keep.txt'), 'utf8'), 'external');
+    assert.ok(fs.existsSync(path.join(skipProject, '.architecture-guard/presets')));
+
+    const genericProject = path.join(parent, 'generic-project');
+    fs.mkdirSync(genericProject);
+    runArgs(['init', '--vendor', '--yes', '--agent', 'opencode', '--framework', 'none', '--commands', 'init', '--ui-template', 'ant'], genericProject);
+    assert.ok(fs.existsSync(path.join(genericProject, '.architecture-guard/layout.md')));
+    const packageVersion = (JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')) as { version: string }).version;
+    const { inspectRevision } = require('./cli/resource-integrity') as {
+      inspectRevision: (options: Record<string, unknown>) => { freshness_status?: string };
+    };
+    const genericIntegrity = inspectRevision({
+      resourceRoot: path.join(genericProject, '.architecture-guard'),
+      packageVersion,
+      packageRevision: packageVersion,
+    });
+    assert.equal(genericIntegrity.freshness_status, 'fresh');
+
+    const skipDirProject = path.join(parent, 'skip-dir-project');
+    const preservedPresets = path.join(skipDirProject, '.architecture-guard/presets');
+    fs.mkdirSync(preservedPresets, { recursive: true });
+    fs.writeFileSync(path.join(preservedPresets, 'old-preset.md'), 'old preset');
+    const skippedDir = spawnSync(process.execPath, [installer, 'init', '--vendor', '--overwrite', 'skip', '--yes', '--agent', 'opencode', '--framework', 'spec-kit'], { cwd: skipDirProject, encoding: 'utf8' });
+    assert.equal(skippedDir.status, 0, skippedDir.stderr);
+    assert.match(skippedDir.stderr, /Revision marker not published/);
+    assert.equal(fs.readFileSync(path.join(preservedPresets, 'old-preset.md'), 'utf8'), 'old preset');
+    assert.equal(fs.existsSync(path.join(skipDirProject, '.architecture-guard/.architecture-guard-revision.json')), false);
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction preserves destination on backup failure and retains backup on rollback failure', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-install-transaction-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const templates = path.join(resourceRoot, 'templates');
+  fs.mkdirSync(templates, { recursive: true });
+  fs.writeFileSync(path.join(templates, 'ui_governance.md'), 'keep original');
+  const originalCpSync = fs.cpSync;
+  try {
+    fs.cpSync = ((...args: unknown[]) => {
+      const source = String(args[0]);
+      if (source.endsWith(`${path.sep}.`)) throw new Error('simulated ENOSPC');
+      return (originalCpSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.cpSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /simulated ENOSPC/);
+    assert.equal(fs.readFileSync(path.join(templates, 'ui_governance.md'), 'utf8'), 'keep original');
+  } finally {
+    fs.cpSync = originalCpSync;
+  }
+  try {
+    let backupRestoreAttempted = false;
+    fs.cpSync = ((...args: unknown[]) => {
+      const source = String(args[0]);
+      const destination = String(args[1]);
+      if ((source.includes('/proc/self/fd/') || source.includes('/dev/fd/'))
+        && (destination.includes('/proc/self/fd/') || destination.includes('/dev/fd/'))
+        && path.basename(source) === 'templates' && path.basename(destination) === 'templates') {
+        backupRestoreAttempted = true;
+        throw new Error('simulated restore failure');
+      }
+      return (originalCpSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.cpSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: ['templates', 'missing-resource-dir'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /recovery-required \(backup retained at /);
+    assert.equal(backupRestoreAttempted, true);
+    const backups = fs.readdirSync(fixture).filter(name => name.includes('-backup-'));
+    assert.equal(backups.length, 1, 'failed rollback retains its recovery backup');
+    assert.equal(fs.readFileSync(path.join(fixture, backups[0], 'templates', 'ui_governance.md'), 'utf8'), 'keep original');
+  } finally {
+    fs.cpSync = originalCpSync;
+  }
+  fs.rmSync(fixture, { recursive: true, force: true });
+});
+
+test('marker publication surfaces directory sync errors on POSIX restore', () => {
+  const api = installIntegrityApi();
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-marker-posix-sync-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  fs.mkdirSync(resourceRoot, { recursive: true });
+  fs.writeFileSync(path.join(resourceRoot, 'resource.txt'), 'stable');
+  try {
+    api.publishRevisionMarker({ resourceRoot, packageVersion: '3.21.0' });
+    const markerPath = path.join(resourceRoot, '.architecture-guard-revision.json');
+    const original = fs.readFileSync(markerPath);
+    const originalOpen = fs.openSync;
+    const originalRename = fs.renameSync;
+    const originalFsync = fs.fsyncSync;
+    let renameFailed = false;
+    let directoryFd: number | undefined;
+    try {
+      fs.openSync = ((...args: unknown[]) => {
+        const fd = (originalOpen as unknown as (...values: unknown[]) => number)(...args);
+        const target = String(args[0]);
+        const flags = Number(args[1] ?? 0);
+        if (flags === fs.constants.O_RDONLY
+          && (target === resourceRoot || target.startsWith('/proc/self/fd/') || target.startsWith('/dev/fd/'))) {
+          directoryFd = fd;
+        }
+        return fd;
+      }) as unknown as typeof fs.openSync;
+      fs.renameSync = ((...args: unknown[]) => {
+        if (!renameFailed) {
+          renameFailed = true;
+          throw new Error('simulated rename failure');
+        }
+        return (originalRename as unknown as (...values: unknown[]) => unknown)(...args);
+      }) as unknown as typeof fs.renameSync;
+      fs.fsyncSync = ((fd: number) => {
+        if (fd === directoryFd) throw Object.assign(new Error('permission denied'), { code: 'EPERM' });
+        return originalFsync(fd);
+      }) as unknown as typeof fs.fsyncSync;
+      assert.throws(() => api.publishRevisionMarker({ resourceRoot, packageVersion: '3.22.0' }), /recovery-required/);
+      assert.deepEqual(fs.readFileSync(markerPath), original);
+    } finally {
+      fs.openSync = originalOpen;
+      fs.renameSync = originalRename;
+      fs.fsyncSync = originalFsync;
+    }
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('marker publication keeps prior marker when restoration staging write fails', () => {
+  const api = installIntegrityApi();
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-marker-restore-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  fs.mkdirSync(resourceRoot, { recursive: true });
+  fs.writeFileSync(path.join(resourceRoot, 'resource.txt'), 'stable');
+  try {
+    api.publishRevisionMarker({ resourceRoot, packageVersion: '3.21.0' });
+    const markerPath = path.join(resourceRoot, '.architecture-guard-revision.json');
+    const original = fs.readFileSync(markerPath);
+    const originalRename = fs.renameSync;
+    const originalWrite = fs.writeFileSync;
+    let renameFailed = false;
+    let numericWrites = 0;
+    try {
+      fs.renameSync = ((...args: unknown[]) => {
+        if (!renameFailed) {
+          renameFailed = true;
+          throw new Error('simulated rename failure');
+        }
+        return (originalRename as unknown as (...values: unknown[]) => unknown)(...args);
+      }) as unknown as typeof fs.renameSync;
+      fs.writeFileSync = ((...args: unknown[]) => {
+        if (typeof args[0] === 'number') {
+          numericWrites += 1;
+          if (numericWrites === 2) throw new Error('simulated restore ENOSPC');
+        }
+        return (originalWrite as unknown as (...values: unknown[]) => unknown)(...args);
+      }) as unknown as typeof fs.writeFileSync;
+      assert.throws(() => api.publishRevisionMarker({ resourceRoot, packageVersion: '3.22.0' }), /recovery-required|marker publication failed/);
+      assert.deepEqual(fs.readFileSync(markerPath), original);
+    } finally {
+      fs.renameSync = originalRename;
+      fs.writeFileSync = originalWrite;
+    }
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('owned mutation keeps original snapshot for duplicate normalized write keys', () => {
+  const api = installIntegrityApi();
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-mutation-normalized-'));
+  fs.writeFileSync(path.join(fixture, 'é.txt'), 'original');
+  const manifest = {
+    schema_version: 1,
+    fixture_root: '.',
+    create: ['é.txt'],
+    replace: [],
+    backup: ['backup/owned.txt'],
+    remove: [],
+    reserved_marker_paths: ['.architecture-guard-revision.json'],
+  };
+  try {
+    const result = api.runOwnedMutation({
+      fixtureRoot: fixture,
+      manifest,
+      hooks: { fail: 'cleanup' },
+      writes: { 'e\u0301.txt': 'one', 'é.txt': 'two' },
+    });
+    assert.equal(result.status, 'fail');
+    assert.equal(result.reason, 'recovery-required');
+    assert.equal(fs.readFileSync(path.join(fixture, 'é.txt'), 'utf8'), 'original');
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction preserves relative symlink text through rollback', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-install-symlink-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const templates = path.join(resourceRoot, 'templates');
+  fs.mkdirSync(templates, { recursive: true });
+  fs.writeFileSync(path.join(templates, 'local-original.md'), 'original');
+  fs.symlinkSync('local-original.md', path.join(templates, 'local-linked.md'));
+  try {
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: ['templates', 'missing-resource-dir'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /ENOENT|missing-resource-dir|no such file/i);
+    assert.equal(fs.readlinkSync(path.join(templates, 'local-linked.md')), 'local-original.md');
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction restores owned scaffold file when marker publication fails', () => {
+  const api = installIntegrityApi() as InstallIntegrityApi & {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-install-owned-file-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const templates = path.join(resourceRoot, 'templates');
+  fs.mkdirSync(templates, { recursive: true });
+  fs.writeFileSync(path.join(templates, 'ui_governance.md'), 'keep original');
+  const layoutPath = path.join(resourceRoot, 'layout.md');
+  fs.writeFileSync(layoutPath, 'old layout');
+  try {
+    api.publishRevisionMarker({ resourceRoot, packageVersion: '3.21.0' });
+    const markerPath = path.join(resourceRoot, '.architecture-guard-revision.json');
+    const originalMarker = fs.readFileSync(markerPath);
+    const originalRename = fs.renameSync;
+    let renameFailed = false;
+    try {
+      fs.renameSync = ((...args: unknown[]) => {
+        if (!renameFailed) {
+          renameFailed = true;
+          throw new Error('simulated marker rename failure');
+        }
+        return (originalRename as unknown as (...values: unknown[]) => unknown)(...args);
+      }) as unknown as typeof fs.renameSync;
+      assert.throws(() => api.installResourceTransaction({
+        resourceRoot,
+        sourceRoot: repoRoot,
+        resourceDirs: ['templates'],
+        overwrite: 'replace',
+        packageVersion: '3.22.0',
+        publishMarker: true,
+        ownedFiles: [layoutPath],
+        beforeMarker: () => fs.writeFileSync(layoutPath, 'new layout'),
+      }), /marker publication failed|recovery-required/);
+      assert.equal(fs.readFileSync(layoutPath, 'utf8'), 'old layout');
+      assert.equal(fs.readFileSync(path.join(templates, 'ui_governance.md'), 'utf8'), 'keep original');
+      assert.deepEqual(fs.readFileSync(markerPath), originalMarker);
+    } finally {
+      fs.renameSync = originalRename;
+    }
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction restores owned file inside copied directory when directory rollback fails', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-owned-copied-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const templates = path.join(resourceRoot, 'templates');
+  const ownedFile = path.join(templates, 'ui_governance.md');
+  fs.mkdirSync(templates, { recursive: true });
+  fs.writeFileSync(ownedFile, 'owned original');
+  const originalCpSync = fs.cpSync;
+  try {
+    let restoreFailed = false;
+    fs.cpSync = ((...args: unknown[]) => {
+      const source = String(args[0]);
+      const destination = String(args[1]);
+      if ((source.includes('/proc/self/fd/') || source.includes('/dev/fd/'))
+        && (destination.includes('/proc/self/fd/') || destination.includes('/dev/fd/'))
+        && path.basename(source) === 'templates' && path.basename(destination) === 'templates') {
+        restoreFailed = true;
+        throw new Error('simulated directory restore failure');
+      }
+      return (originalCpSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.cpSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: ['templates', 'missing-resource-dir'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+      ownedFiles: [ownedFile],
+    }), /recovery-required \(backup retained at /);
+    assert.equal(restoreFailed, true);
+    assert.equal(fs.readFileSync(ownedFile, 'utf8'), 'owned original');
+    const backups = fs.readdirSync(fixture).filter(name => name.includes('-backup-'));
+    assert.equal(backups.length, 1);
+    assert.equal(fs.readFileSync(path.join(fixture, backups[0], 'files', '0'), 'utf8'), 'owned original');
+  } finally {
+    fs.cpSync = originalCpSync;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction leaves hook-preserved owned file untouched when marker publication fails', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-owned-preserved-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  fs.mkdirSync(resourceRoot, { recursive: true });
+  const layoutPath = path.join(resourceRoot, 'layout.md');
+  fs.writeFileSync(layoutPath, 'preserved layout');
+  const layoutInode = fs.statSync(layoutPath).ino;
+  const originalRename = fs.renameSync;
+  let renameFailed = false;
+  try {
+    fs.renameSync = ((...args: unknown[]) => {
+      if (!renameFailed) {
+        renameFailed = true;
+        throw new Error('simulated marker rename failure');
+      }
+      return (originalRename as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.renameSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: [],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: true,
+      ownedFiles: [layoutPath],
+      beforeMarker: () => {},
+    }), /marker publication failed|recovery-required/);
+    assert.equal(fs.readFileSync(layoutPath, 'utf8'), 'preserved layout');
+    if (process.platform !== 'win32') assert.equal(fs.statSync(layoutPath).ino, layoutInode);
+  } finally {
+    fs.renameSync = originalRename;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction does not overwrite concurrent owned-file edits during rollback', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-owned-concurrent-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  fs.mkdirSync(resourceRoot, { recursive: true });
+  const layoutPath = path.join(resourceRoot, 'layout.md');
+  fs.writeFileSync(layoutPath, 'old layout');
+  const originalRename = fs.renameSync;
+  let renameFailed = false;
+  try {
+    fs.renameSync = ((...args: unknown[]) => {
+      if (!renameFailed) {
+        renameFailed = true;
+        fs.writeFileSync(layoutPath, 'concurrent edit');
+        throw new Error('simulated marker rename failure');
+      }
+      return (originalRename as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.renameSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: [],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: true,
+      ownedFiles: [layoutPath],
+      beforeMarker: () => fs.writeFileSync(layoutPath, 'new layout'),
+    }), /recovery-required \(backup retained at /);
+    assert.equal(fs.readFileSync(layoutPath, 'utf8'), 'concurrent edit');
+    assert.equal(fs.readdirSync(fixture).filter(name => name.includes('-backup-')).length, 1);
+  } finally {
+    fs.renameSync = originalRename;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction rejects owned-file parent swap before snapshot', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-owned-snapshot-swap-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  fs.mkdirSync(resourceRoot, { recursive: true });
+  const openspec = path.join(fixture, 'openspec');
+  fs.mkdirSync(openspec);
+  const layoutPath = path.join(openspec, 'layout.md');
+  fs.writeFileSync(layoutPath, 'old layout');
+  const external = path.join(fixture, 'external');
+  fs.mkdirSync(external);
+  fs.writeFileSync(path.join(external, 'layout.md'), 'external layout');
+  let swapped = false;
+  try {
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: [],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+      ownedFiles: [layoutPath],
+      hooks: {
+        beforeOwnedSnapshot: () => {
+          fs.renameSync(openspec, path.join(fixture, 'openspec-original'));
+          fs.symlinkSync(external, openspec, 'dir');
+          swapped = true;
+        },
+      },
+    }), /owned file path is not safely contained|symlink|ELOOP/i);
+    assert.equal(swapped, true);
+    assert.equal(fs.readFileSync(path.join(external, 'layout.md'), 'utf8'), 'external layout');
+    assert.equal(fs.readFileSync(path.join(fixture, 'openspec-original', 'layout.md'), 'utf8'), 'old layout');
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction restores owned-file mode through the open descriptor', () => {
+  if (process.platform === 'win32') return;
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-owned-fchmod-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  fs.mkdirSync(resourceRoot, { recursive: true });
+  const layoutPath = path.join(resourceRoot, 'layout.md');
+  const externalPath = path.join(fixture, 'external.md');
+  fs.writeFileSync(layoutPath, 'old layout', { mode: 0o600 });
+  fs.chmodSync(layoutPath, 0o600);
+  fs.writeFileSync(externalPath, 'external content', { mode: 0o640 });
+  fs.chmodSync(externalPath, 0o640);
+  const originalRename = fs.renameSync;
+  const originalWrite = fs.writeFileSync;
+  let renameFailed = false;
+  let numericWrites = 0;
+  try {
+    fs.renameSync = ((...args: unknown[]) => {
+      if (!renameFailed) {
+        renameFailed = true;
+        throw new Error('simulated marker rename failure');
+      }
+      return (originalRename as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.renameSync;
+    fs.writeFileSync = ((...args: unknown[]) => {
+      const result = (originalWrite as unknown as (...values: unknown[]) => unknown)(...args);
+      if (typeof args[0] === 'number') {
+        numericWrites += 1;
+        if (numericWrites === 2) {
+          fs.rmSync(layoutPath);
+          fs.symlinkSync(externalPath, layoutPath);
+        }
+      }
+      return result;
+    }) as unknown as typeof fs.writeFileSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: [],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: true,
+      ownedFiles: [layoutPath],
+      beforeMarker: () => fs.writeFileSync(layoutPath, 'new layout'),
+    }), /marker publication failed|recovery-required/);
+    assert.equal(fs.lstatSync(layoutPath).isSymbolicLink(), true);
+    assert.equal(fs.statSync(externalPath).mode & 0o777, 0o640);
+    assert.equal(fs.readFileSync(externalPath, 'utf8'), 'external content');
+  } finally {
+    fs.renameSync = originalRename;
+    fs.writeFileSync = originalWrite;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction rejects owned-file parent swap before rollback restore', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-owned-restore-swap-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  fs.mkdirSync(resourceRoot, { recursive: true });
+  const openspec = path.join(fixture, 'openspec');
+  fs.mkdirSync(openspec);
+  const layoutPath = path.join(openspec, 'layout.md');
+  fs.writeFileSync(layoutPath, 'old layout');
+  const external = path.join(fixture, 'external');
+  fs.mkdirSync(external);
+  fs.writeFileSync(path.join(external, 'layout.md'), 'external layout');
+  const originalRename = fs.renameSync;
+  let renameFailed = false;
+  try {
+    fs.renameSync = ((...args: unknown[]) => {
+      if (!renameFailed) {
+        renameFailed = true;
+        throw new Error('simulated marker rename failure');
+      }
+      return (originalRename as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.renameSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: [],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: true,
+      ownedFiles: [layoutPath],
+      beforeMarker: () => fs.writeFileSync(layoutPath, 'new layout'),
+      hooks: {
+        beforeOwnedRestore: () => {
+          fs.renameSync(openspec, path.join(fixture, 'openspec-original'));
+          fs.symlinkSync(external, openspec, 'dir');
+        },
+      },
+    }), /recovery-required \(backup retained at /);
+    assert.equal(fs.readFileSync(path.join(external, 'layout.md'), 'utf8'), 'external layout');
+    assert.equal(fs.readFileSync(path.join(fixture, 'openspec-original', 'layout.md'), 'utf8'), 'new layout');
+    assert.equal(fs.readdirSync(fixture).filter(name => name.includes('-backup-')).length, 1);
+  } finally {
+    fs.renameSync = originalRename;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction fails closed when descriptor-relative directory handles are unavailable', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-owned-no-descriptor-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  fs.mkdirSync(resourceRoot, { recursive: true });
+  const openspec = path.join(fixture, 'openspec');
+  fs.mkdirSync(openspec);
+  const layoutPath = path.join(openspec, 'layout.md');
+  fs.writeFileSync(layoutPath, 'old layout');
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalStatSync = fs.statSync;
+  try {
+    Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
+    fs.statSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target === '/proc/self/fd' || target === '/dev/fd') {
+        throw Object.assign(new Error('descriptor path unavailable'), { code: 'ENOENT' });
+      }
+      return (originalStatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.statSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: [],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+      ownedFiles: [layoutPath],
+    }), /descriptor-relative directory handles are unavailable/);
+    assert.equal(fs.readFileSync(layoutPath, 'utf8'), 'old layout');
+  } finally {
+    fs.statSync = originalStatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction rejects owned-file base replacement before snapshot', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-owned-base-swap-'));
+  const workspace = path.join(fixture, 'workspace');
+  const resourceRoot = path.join(workspace, '.architecture-guard');
+  const openspec = path.join(workspace, 'openspec');
+  const external = path.join(fixture, 'external');
+  fs.mkdirSync(resourceRoot, { recursive: true });
+  fs.mkdirSync(openspec, { recursive: true });
+  fs.mkdirSync(external);
+  const layoutPath = path.join(openspec, 'layout.md');
+  fs.writeFileSync(layoutPath, 'old layout');
+  fs.writeFileSync(path.join(external, 'layout.md'), 'external layout');
+  try {
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: [],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+      ownedFiles: [layoutPath],
+      hooks: {
+        beforeOwnedSnapshot: () => {
+          fs.renameSync(workspace, path.join(fixture, 'workspace-original'));
+          fs.symlinkSync(external, workspace, 'dir');
+        },
+      },
+    }), /symlink|changed|ELOOP|contained/i);
+    assert.equal(fs.readFileSync(path.join(external, 'layout.md'), 'utf8'), 'external layout');
+    assert.equal(fs.readFileSync(path.join(fixture, 'workspace-original', 'openspec', 'layout.md'), 'utf8'), 'old layout');
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction preserves concurrent owned-file edits inside copied directories', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-owned-copied-concurrent-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const templates = path.join(resourceRoot, 'templates');
+  const ownedFile = path.join(templates, 'ui_governance.md');
+  fs.mkdirSync(templates, { recursive: true });
+  fs.writeFileSync(ownedFile, 'owned original');
+  const originalRename = fs.renameSync;
+  let renameFailed = false;
+  try {
+    fs.renameSync = ((...args: unknown[]) => {
+      if (!renameFailed) {
+        renameFailed = true;
+        fs.writeFileSync(ownedFile, 'concurrent edit');
+        throw new Error('simulated marker rename failure');
+      }
+      return (originalRename as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.renameSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: true,
+      ownedFiles: [ownedFile],
+    }), /recovery-required \(backup retained at /);
+    assert.equal(fs.readFileSync(ownedFile, 'utf8'), 'concurrent edit');
+    assert.equal(fs.readdirSync(fixture).filter(name => name.includes('-backup-')).length, 1);
+  } finally {
+    fs.renameSync = originalRename;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction fails when beforeMarker throws undefined', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-hook-undefined-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  fs.mkdirSync(resourceRoot, { recursive: true });
+  try {
+    let threw = false;
+    try {
+      api.installResourceTransaction({
+        resourceRoot,
+        sourceRoot: repoRoot,
+        resourceDirs: [],
+        overwrite: 'replace',
+        packageVersion: '3.21.0',
+        publishMarker: true,
+        beforeMarker: () => { throw undefined; },
+      });
+    } catch (error) {
+      threw = true;
+      assert.equal(error, undefined);
+    }
+    assert.equal(threw, true);
+    assert.equal(fs.existsSync(path.join(resourceRoot, '.architecture-guard-revision.json')), false);
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction ignores ENOENT when rolling back an uncreated destination', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-rollback-enoent-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  fs.mkdirSync(resourceRoot, { recursive: true });
+  const target = path.join(resourceRoot, 'templates');
+  const originalCpSync = fs.cpSync;
+  try {
+    fs.cpSync = ((...args: unknown[]) => {
+      const source = String(args[0]);
+      const destination = String(args[1]);
+      if (source === path.join(repoRoot, 'templates') && destination.endsWith(`${path.sep}.`)) {
+        throw new Error('simulated copy ENOSPC');
+      }
+      return (originalCpSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.cpSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /simulated copy ENOSPC/);
+    assert.equal(fs.existsSync(target), false);
+    assert.equal(fs.readdirSync(fixture).filter(name => name.includes('-backup-')).length, 0);
+  } finally {
+    fs.cpSync = originalCpSync;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction anchors directory rollback when resourceRoot is replaced by a symlink', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-root-swap-rollback-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const movedRoot = path.join(fixture, '.architecture-guard-moved');
+  const external = path.join(fixture, 'external');
+  const templates = path.join(resourceRoot, 'templates');
+  fs.mkdirSync(templates, { recursive: true });
+  fs.writeFileSync(path.join(templates, 'ui_governance.md'), 'keep original');
+  fs.mkdirSync(path.join(external, 'templates'), { recursive: true });
+  fs.writeFileSync(path.join(external, 'templates', 'ui_governance.md'), 'external original');
+  fs.writeFileSync(path.join(external, 'sentinel.txt'), 'external sentinel');
+  try {
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+      beforeMarker: () => {
+        fs.renameSync(resourceRoot, movedRoot);
+        fs.symlinkSync(external, resourceRoot, 'dir');
+        throw new Error('force rollback after swapping root');
+      },
+    }), /force rollback after swapping root/);
+    assert.equal(fs.readFileSync(path.join(external, 'templates', 'ui_governance.md'), 'utf8'), 'external original');
+    assert.equal(fs.readFileSync(path.join(external, 'sentinel.txt'), 'utf8'), 'external sentinel');
+    assert.equal(fs.readFileSync(path.join(movedRoot, 'templates', 'ui_governance.md'), 'utf8'), 'keep original');
+    assert.equal(fs.lstatSync(resourceRoot).isSymbolicLink(), true);
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction preserves concurrent non-owned edits inside copied directories', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-non-owned-copied-concurrent-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const templates = path.join(resourceRoot, 'templates');
+  const localOverride = path.join(templates, 'ui_governance.md');
+  fs.mkdirSync(templates, { recursive: true });
+  fs.writeFileSync(localOverride, 'local override');
+  const originalRename = fs.renameSync;
+  let renameFailed = false;
+  try {
+    fs.renameSync = ((...args: unknown[]) => {
+      if (!renameFailed) {
+        renameFailed = true;
+        fs.writeFileSync(localOverride, 'concurrent edit');
+        throw new Error('simulated marker rename failure');
+      }
+      return (originalRename as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.renameSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: ['templates'],
+      packageVersion: '3.22.0',
+      publishMarker: true,
+    }), /recovery-required \(backup retained at /);
+    assert.equal(fs.readFileSync(localOverride, 'utf8'), 'concurrent edit');
+    assert.equal(fs.readdirSync(fixture).filter(name => name.includes('-backup-')).length, 1);
+  } finally {
+    fs.renameSync = originalRename;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction derives expected directory state without absorbing copy-time edits', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-copy-time-edit-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const templates = path.join(resourceRoot, 'templates');
+  const localOverride = path.join(templates, 'ui_governance.md');
+  fs.mkdirSync(templates, { recursive: true });
+  fs.writeFileSync(localOverride, 'local override');
+  const originalCpSync = fs.cpSync;
+  let edited = false;
+  try {
+    fs.cpSync = ((...args: unknown[]) => {
+      const source = String(args[0]);
+      const destination = String(args[1]);
+      if (!edited && source === path.join(repoRoot, 'templates') && destination.endsWith(`${path.sep}.`)) {
+        edited = true;
+        fs.writeFileSync(localOverride, 'concurrent during copy');
+      }
+      return (originalCpSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.cpSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: ['templates', 'missing-resource-dir'],
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /recovery-required \(backup retained at /);
+    assert.equal(edited, true);
+    assert.equal(fs.readFileSync(localOverride, 'utf8'), 'concurrent during copy');
+    assert.equal(fs.readdirSync(fixture).filter(name => name.includes('-backup-')).length, 1);
+  } finally {
+    fs.cpSync = originalCpSync;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction rechecks before deleting a concurrently edited directory', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-pre-delete-edit-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const templates = path.join(resourceRoot, 'templates');
+  const uiGovernance = path.join(templates, 'ui_governance.md');
+  fs.mkdirSync(templates, { recursive: true });
+  fs.writeFileSync(uiGovernance, 'original override');
+  const originalRename = fs.renameSync;
+  let edited = false;
+  try {
+    fs.renameSync = ((...args: unknown[]) => {
+      const source = String(args[0]);
+      const destination = String(args[1]);
+      if (!edited && destination.includes('.rollback-old-') && source.endsWith(`${path.sep}templates`)) {
+        edited = true;
+        fs.writeFileSync(path.join(source, 'ui_governance.md'), 'concurrent before quarantine');
+      }
+      return (originalRename as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.renameSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: ['templates', 'missing-resource-dir'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /recovery-required \(backup retained at /);
+    assert.equal(edited, true);
+    assert.equal(fs.readFileSync(uiGovernance, 'utf8'), 'concurrent before quarantine');
+    assert.equal(fs.readdirSync(fixture).filter(name => name.includes('-backup-')).length, 1);
+  } finally {
+    fs.renameSync = originalRename;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction preserves a destination created concurrently before copy', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-created-before-copy-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const templates = path.join(resourceRoot, 'templates');
+  fs.mkdirSync(resourceRoot, { recursive: true });
+  const originalCpSync = fs.cpSync;
+  let created = false;
+  try {
+    fs.cpSync = ((...args: unknown[]) => {
+      const source = String(args[0]);
+      const destination = String(args[1]);
+      if (!created && source === path.join(repoRoot, 'templates') && destination.endsWith(`${path.sep}.`)) {
+        created = true;
+        fs.writeFileSync(path.join(templates, 'concurrent.md'), 'concurrent created');
+      }
+      return (originalCpSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.cpSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: ['templates', 'missing-resource-dir'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /recovery-required \(backup retained at /);
+    assert.equal(created, true);
+    assert.equal(fs.readFileSync(path.join(templates, 'concurrent.md'), 'utf8'), 'concurrent created');
+    assert.equal(fs.readdirSync(fixture).filter(name => name.includes('-backup-')).length, 1);
+  } finally {
+    fs.cpSync = originalCpSync;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction writes through the opened destination descriptor and rejects a symlink swap', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-destination-swap-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const templates = path.join(resourceRoot, 'templates');
+  const movedTemplates = path.join(fixture, 'templates-moved');
+  const externalTemplates = path.join(fixture, 'external-templates');
+  fs.mkdirSync(templates, { recursive: true });
+  fs.writeFileSync(path.join(templates, 'ui_governance.md'), 'keep original');
+  fs.mkdirSync(externalTemplates);
+  fs.writeFileSync(path.join(externalTemplates, 'sentinel.md'), 'external sentinel');
+  const originalCpSync = fs.cpSync;
+  let swapped = false;
+  try {
+    fs.cpSync = ((...args: unknown[]) => {
+      const source = String(args[0]);
+      const destination = String(args[1]);
+      if (!swapped && source === path.join(repoRoot, 'templates') && destination.endsWith(`${path.sep}.`)) {
+        swapped = true;
+        fs.renameSync(templates, movedTemplates);
+        fs.symlinkSync(externalTemplates, templates, 'dir');
+      }
+      return (originalCpSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.cpSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /recovery-required|resource destination changed during transaction/);
+    assert.equal(swapped, true);
+    assert.equal(fs.readFileSync(path.join(externalTemplates, 'sentinel.md'), 'utf8'), 'external sentinel');
+    assert.deepEqual(fs.readdirSync(externalTemplates), ['sentinel.md']);
+    assert.equal(fs.existsSync(path.join(movedTemplates, 'ui_governance.md')), true);
+  } finally {
+    fs.cpSync = originalCpSync;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction retains quarantine when an entry appears before cleanup', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-quarantine-entry-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const templates = path.join(resourceRoot, 'templates');
+  fs.mkdirSync(templates, { recursive: true });
+  fs.writeFileSync(path.join(templates, 'ui_governance.md'), 'original');
+  const originalUnlink = fs.unlinkSync;
+  let injected = false;
+  try {
+    fs.unlinkSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (!injected && (target.includes('/proc/self/fd/') || target.includes('/dev/fd/'))
+        && target.endsWith(`${path.sep}ui_governance.md`)) {
+        injected = true;
+        fs.writeFileSync(path.join(path.dirname(target), 'concurrent-after-verify.md'), 'concurrent');
+      }
+      return (originalUnlink as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.unlinkSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: ['templates', 'missing-resource-dir'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /recovery-required \(backup retained at /);
+    assert.equal(injected, true);
+    const quarantine = fs.readdirSync(resourceRoot).find(name => name.includes('.rollback-old-'));
+    assert.ok(quarantine);
+    assert.equal(fs.readFileSync(path.join(resourceRoot, quarantine, 'concurrent-after-verify.md'), 'utf8'), 'concurrent');
+    assert.equal(fs.readdirSync(fixture).filter(name => name.includes('-backup-')).length, 1);
+  } finally {
+    fs.unlinkSync = originalUnlink;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction rolls back a partial live copy on an existing destination', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-mid-copy-existing-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const templates = path.join(resourceRoot, 'templates');
+  const sourceRoot = path.join(fixture, 'source');
+  const sourceTemplates = path.join(sourceRoot, 'templates');
+  fs.mkdirSync(templates, { recursive: true });
+  fs.mkdirSync(sourceTemplates, { recursive: true });
+  fs.writeFileSync(path.join(templates, 'a.txt'), 'old a');
+  fs.writeFileSync(path.join(templates, 'keep.txt'), 'keep');
+  fs.writeFileSync(path.join(sourceTemplates, 'a.txt'), 'new a');
+  fs.writeFileSync(path.join(sourceTemplates, 'b.txt'), 'new b');
+  const originalCpSync = fs.cpSync;
+  let failed = false;
+  try {
+    fs.cpSync = ((...args: unknown[]) => {
+      const source = String(args[0]);
+      const destination = String(args[1]);
+      if (!failed && source === sourceTemplates && destination.endsWith(`${path.sep}.`)) {
+        failed = true;
+        fs.writeFileSync(path.join(templates, 'a.txt'), 'new a');
+        throw new Error('simulated mid-copy failure');
+      }
+      return (originalCpSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.cpSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /simulated mid-copy failure/);
+    assert.equal(failed, true);
+    assert.equal(fs.readFileSync(path.join(templates, 'a.txt'), 'utf8'), 'old a');
+    assert.equal(fs.readFileSync(path.join(templates, 'keep.txt'), 'utf8'), 'keep');
+    assert.equal(fs.existsSync(path.join(templates, 'b.txt')), false);
+    assert.equal(fs.readdirSync(fixture).filter(name => name.includes('-backup-')).length, 0);
+  } finally {
+    fs.cpSync = originalCpSync;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction retains restore staging with an unexpected entry', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-restore-unexpected-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const templates = path.join(resourceRoot, 'templates');
+  const sourceRoot = path.join(fixture, 'source');
+  fs.mkdirSync(templates, { recursive: true });
+  fs.mkdirSync(path.join(sourceRoot, 'templates'), { recursive: true });
+  fs.writeFileSync(path.join(templates, 'a.txt'), 'old a');
+  fs.writeFileSync(path.join(sourceRoot, 'templates', 'a.txt'), 'new a');
+  const originalRename = fs.renameSync;
+  let injected = false;
+  try {
+    fs.renameSync = ((...args: unknown[]) => {
+      const source = String(args[0]);
+      const destination = String(args[1]);
+      if (!injected
+        && (source.includes('/proc/self/fd/') || source.includes('/dev/fd/'))
+        && (destination.includes('/proc/self/fd/') || destination.includes('/dev/fd/'))
+        && source.endsWith(`${path.sep}templates`) && destination.endsWith(`${path.sep}templates`)) {
+        injected = true;
+        const restoreParentName = fs.readdirSync(resourceRoot).find(name => name.startsWith('.templates.rollback-restore-'));
+        if (restoreParentName) {
+          fs.writeFileSync(path.join(resourceRoot, restoreParentName, 'unexpected.txt'), 'unexpected restore entry');
+        }
+      }
+      return (originalRename as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.renameSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot,
+      resourceDirs: ['templates', 'missing-resource-dir'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /recovery-required \(backup retained at /);
+    assert.equal(injected, true);
+    assert.equal(fs.readFileSync(path.join(templates, 'a.txt'), 'utf8'), 'old a');
+    const restoreParent = fs.readdirSync(resourceRoot).find(name => name.startsWith('.templates.rollback-restore-'));
+    assert.ok(restoreParent);
+    assert.equal(fs.readFileSync(path.join(resourceRoot, restoreParent, 'unexpected.txt'), 'utf8'), 'unexpected restore entry');
+    assert.equal(fs.readdirSync(fixture).filter(name => name.includes('-backup-')).length, 1);
+  } finally {
+    fs.renameSync = originalRename;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction retains backup with an unexpected entry', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-backup-unexpected-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const templates = path.join(resourceRoot, 'templates');
+  const sourceRoot = path.join(fixture, 'source');
+  fs.mkdirSync(templates, { recursive: true });
+  fs.mkdirSync(path.join(sourceRoot, 'templates'), { recursive: true });
+  fs.writeFileSync(path.join(templates, 'a.txt'), 'old a');
+  fs.writeFileSync(path.join(sourceRoot, 'templates', 'a.txt'), 'new a');
+  const originalMkdir = fs.mkdirSync;
+  const originalRename = fs.renameSync;
+  let backupPath: string | undefined;
+  let injected = false;
+  try {
+    fs.mkdirSync = ((...args: unknown[]) => {
+      const result = (originalMkdir as unknown as (...values: unknown[]) => unknown)(...args);
+      const target = String(args[0]);
+      const options = args[1] as { mode?: number } | undefined;
+      if (!backupPath && target.includes('-backup-') && options?.mode === 0o700) backupPath = target;
+      return result;
+    }) as unknown as typeof fs.mkdirSync;
+    fs.renameSync = ((...args: unknown[]) => {
+      const source = String(args[0]);
+      const destination = String(args[1]);
+      if (!injected && backupPath && source.includes('.architecture-guard-revision.json.')
+        && destination.endsWith('.architecture-guard-revision.json')) {
+        injected = true;
+        fs.writeFileSync(path.join(backupPath, 'zzz-unexpected.txt'), 'unexpected backup entry');
+      }
+      return (originalRename as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.renameSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: true,
+    }), /recovery-required \(backup retained at /);
+    assert.equal(injected, true);
+    assert.ok(backupPath);
+    assert.equal(fs.existsSync(backupPath), true);
+    assert.equal(fs.readFileSync(path.join(backupPath, 'zzz-unexpected.txt'), 'utf8'), 'unexpected backup entry');
+    assert.equal(fs.readFileSync(path.join(backupPath, 'templates', 'a.txt'), 'utf8'), 'old a');
+  } finally {
+    fs.mkdirSync = originalMkdir;
+    fs.renameSync = originalRename;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction cleanup failure after commit does not roll back installed resources', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-committed-cleanup-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const templates = path.join(resourceRoot, 'templates');
+  const sourceRoot = path.join(fixture, 'source');
+  fs.mkdirSync(templates, { recursive: true });
+  fs.mkdirSync(path.join(sourceRoot, 'templates'), { recursive: true });
+  fs.writeFileSync(path.join(templates, 'a.txt'), 'old a');
+  fs.writeFileSync(path.join(sourceRoot, 'templates', 'a.txt'), 'new a');
+  const originalUnlink = fs.unlinkSync;
+  let failed = false;
+  try {
+    fs.unlinkSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (!failed && (target.includes('/proc/self/fd/') || target.includes('/dev/fd/'))
+        && target.endsWith(`${path.sep}a.txt`)) {
+        failed = true;
+        throw new Error('simulated backup cleanup failure');
+      }
+      return (originalUnlink as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.unlinkSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /recovery-required \(backup retained at /);
+    assert.equal(failed, true);
+    assert.equal(fs.readFileSync(path.join(templates, 'a.txt'), 'utf8'), 'new a');
+    const backups = fs.readdirSync(fixture).filter(name => name.includes('-backup-'));
+    assert.equal(backups.length, 1);
+    assert.equal(fs.readFileSync(path.join(fixture, backups[0], 'templates', 'a.txt'), 'utf8'), 'old a');
+  } finally {
+    fs.unlinkSync = originalUnlink;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction anchors backup writes to the opened backup descriptor', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-backup-swap-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const templates = path.join(resourceRoot, 'templates');
+  const sourceRoot = path.join(fixture, 'source');
+  const movedBackup = path.join(fixture, 'backup-moved');
+  const externalBackup = path.join(fixture, 'external-backup');
+  fs.mkdirSync(templates, { recursive: true });
+  fs.mkdirSync(path.join(sourceRoot, 'templates'), { recursive: true });
+  fs.mkdirSync(externalBackup);
+  fs.writeFileSync(path.join(externalBackup, 'sentinel.txt'), 'external backup sentinel');
+  fs.writeFileSync(path.join(templates, 'a.txt'), 'old a');
+  fs.writeFileSync(path.join(sourceRoot, 'templates', 'a.txt'), 'new a');
+  const originalMkdir = fs.mkdirSync;
+  const originalCpSync = fs.cpSync;
+  let backupPath: string | undefined;
+  let swapped = false;
+  try {
+    fs.mkdirSync = ((...args: unknown[]) => {
+      const result = (originalMkdir as unknown as (...values: unknown[]) => unknown)(...args);
+      const target = String(args[0]);
+      const options = args[1] as { mode?: number } | undefined;
+      if (!backupPath && target.includes('-backup-') && options?.mode === 0o700) backupPath = target;
+      return result;
+    }) as unknown as typeof fs.mkdirSync;
+    fs.cpSync = ((...args: unknown[]) => {
+      const source = String(args[0]);
+      if (!swapped && backupPath && source.endsWith(`${path.sep}.`)) {
+        swapped = true;
+        fs.renameSync(backupPath, movedBackup);
+        fs.symlinkSync(externalBackup, backupPath, 'dir');
+      }
+      return (originalCpSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.cpSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /recovery-required \(backup retained at /);
+    assert.equal(swapped, true);
+    assert.deepEqual(fs.readdirSync(externalBackup), ['sentinel.txt']);
+    assert.equal(fs.readFileSync(path.join(externalBackup, 'sentinel.txt'), 'utf8'), 'external backup sentinel');
+    assert.equal(fs.readFileSync(path.join(templates, 'a.txt'), 'utf8'), 'new a');
+    assert.equal(fs.readFileSync(path.join(movedBackup, 'templates', 'a.txt'), 'utf8'), 'old a');
+  } finally {
+    fs.mkdirSync = originalMkdir;
+    fs.cpSync = originalCpSync;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction anchors restore staging writes to the opened restore descriptor', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-restore-swap-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const templates = path.join(resourceRoot, 'templates');
+  const sourceRoot = path.join(fixture, 'source');
+  const movedRestore = path.join(resourceRoot, 'restore-moved');
+  const externalRestore = path.join(fixture, 'external-restore');
+  fs.mkdirSync(templates, { recursive: true });
+  fs.mkdirSync(path.join(sourceRoot, 'templates'), { recursive: true });
+  fs.mkdirSync(externalRestore);
+  fs.writeFileSync(path.join(externalRestore, 'sentinel.txt'), 'external restore sentinel');
+  fs.writeFileSync(path.join(templates, 'a.txt'), 'old a');
+  fs.writeFileSync(path.join(sourceRoot, 'templates', 'a.txt'), 'new a');
+  const originalCpSync = fs.cpSync;
+  let swapped = false;
+  try {
+    fs.cpSync = ((...args: unknown[]) => {
+      const source = String(args[0]);
+      const destination = String(args[1]);
+      if (!swapped
+        && (source.includes('/proc/self/fd/') || source.includes('/dev/fd/'))
+        && (destination.includes('/proc/self/fd/') || destination.includes('/dev/fd/'))
+        && path.basename(source) === 'templates' && path.basename(destination) === 'templates') {
+        const restoreParentName = fs.readdirSync(resourceRoot).find(name => name.startsWith('.templates.rollback-restore-'));
+        if (restoreParentName) {
+          const restoreParent = path.join(resourceRoot, restoreParentName);
+          swapped = true;
+          fs.renameSync(restoreParent, movedRestore);
+          fs.symlinkSync(externalRestore, restoreParent, 'dir');
+        }
+      }
+      return (originalCpSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.cpSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot,
+      resourceDirs: ['templates', 'missing-resource-dir'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /recovery-required \(backup retained at /);
+    assert.equal(swapped, true);
+    assert.deepEqual(fs.readdirSync(externalRestore), ['sentinel.txt']);
+    assert.equal(fs.readFileSync(path.join(externalRestore, 'sentinel.txt'), 'utf8'), 'external restore sentinel');
+    assert.equal(fs.readFileSync(path.join(templates, 'a.txt'), 'utf8'), 'old a');
+    assert.equal(fs.existsSync(path.join(movedRestore, 'templates', 'a.txt')), false);
+  } finally {
+    fs.cpSync = originalCpSync;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction publishes marker through the validated root handle', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+    computeResourceDigest: (root: string) => { resource_digest: string };
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-transaction-marker-anchor-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  const movedRoot = path.join(fixture, '.architecture-guard-moved');
+  fs.mkdirSync(resourceRoot, { recursive: true });
+  fs.writeFileSync(path.join(resourceRoot, 'resource.txt'), 'old resource');
+  try {
+    assert.doesNotThrow(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: [],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: true,
+      beforeMarker: () => {
+        fs.renameSync(resourceRoot, movedRoot);
+        fs.mkdirSync(resourceRoot);
+        fs.writeFileSync(path.join(resourceRoot, 'resource.txt'), 'new resource');
+      },
+    }));
+    const movedMarker = path.join(movedRoot, '.architecture-guard-revision.json');
+    assert.equal(fs.existsSync(movedMarker), true);
+    assert.equal(fs.existsSync(path.join(resourceRoot, '.architecture-guard-revision.json')), false);
+    const marker = JSON.parse(fs.readFileSync(movedMarker, 'utf8')) as {
+      resource_digest: string;
+      provenance: { resource_root: string };
+    };
+    assert.equal(marker.resource_digest, `sha256:${api.computeResourceDigest(movedRoot).resource_digest}`);
+    assert.equal(marker.provenance.resource_root, path.resolve(resourceRoot).normalize('NFC'));
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource integrity uses a portable fallback when Windows lacks Unix descriptor paths', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => { package_version?: string };
+    publishRevisionMarker: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-windows-fallback-success-'));
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalStatSync = fs.statSync;
+  try {
+    const resourceRoot = path.join(fixture, '.architecture-guard');
+    const templates = path.join(resourceRoot, 'templates');
+    const layout = path.join(resourceRoot, 'layout.md');
+    const sourceRoot = path.join(fixture, 'source');
+    fs.mkdirSync(templates, { recursive: true });
+    fs.mkdirSync(path.join(sourceRoot, 'templates'), { recursive: true });
+    fs.writeFileSync(path.join(templates, 'a.txt'), 'old a');
+    fs.writeFileSync(path.join(sourceRoot, 'templates', 'a.txt'), 'new a');
+    fs.writeFileSync(layout, 'old layout');
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    fs.statSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target === '/proc/self/fd' || target === '/dev/fd') {
+        throw Object.assign(new Error('descriptor path unavailable'), { code: 'ENOENT' });
+      }
+      return (originalStatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.statSync;
+    api.publishRevisionMarker({ resourceRoot, packageVersion: '3.21.0' });
+    assert.equal(fs.existsSync(path.join(resourceRoot, '.architecture-guard-revision.json')), true);
+    const marker = api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.22.0',
+      publishMarker: true,
+      ownedFiles: [layout],
+      beforeMarker: () => fs.writeFileSync(layout, 'new layout'),
+    });
+    assert.equal(marker.package_version, '3.22.0');
+    assert.equal(fs.readFileSync(path.join(templates, 'a.txt'), 'utf8'), 'new a');
+    assert.equal(fs.readFileSync(layout, 'utf8'), 'new layout');
+  } finally {
+    fs.statSync = originalStatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('non-Windows transactions fail closed when descriptor child traversal is unavailable', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-descriptor-probe-fail-closed-'));
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalLstatSync = fs.lstatSync;
+  try {
+    Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
+    fs.lstatSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target.includes('/proc/self/fd/') || target.includes('/dev/fd/')) {
+        throw Object.assign(new Error('descriptor child traversal unavailable'), { code: 'ENOENT' });
+      }
+      return (originalLstatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.lstatSync;
+    const resourceRoot = path.join(fixture, '.architecture-guard');
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: [],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /descriptor-relative directory handles are unavailable/);
+    assert.equal(fs.existsSync(resourceRoot), false);
+  } finally {
+    fs.lstatSync = originalLstatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('CLI install preflights descriptor capability before creating workspace state', async () => {
+  const api = require('./cli/install') as {
+    runInstallCommand: (target: string, options: Record<string, unknown>) => Promise<void>;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cli-descriptor-preflight-'));
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalLstatSync = fs.lstatSync;
+  try {
+    Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
+    fs.lstatSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target.includes('/proc/self/fd/') || target.includes('/dev/fd/')) {
+        throw Object.assign(new Error('descriptor child traversal unavailable'), { code: 'ENOENT' });
+      }
+      return (originalLstatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.lstatSync;
+    await assert.rejects(
+      api.runInstallCommand(fixture, { yes: true }),
+      /descriptor-relative directory handles are unavailable/,
+    );
+    assert.equal(fs.existsSync(path.join(fixture, '.architecture-guard')), false);
+  } finally {
+    fs.lstatSync = originalLstatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('portable Windows resource transaction restores resources when marker publication fails', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-windows-fallback-rollback-'));
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalStatSync = fs.statSync;
+  const originalRename = fs.renameSync;
+  try {
+    const resourceRoot = path.join(fixture, '.architecture-guard');
+    const templates = path.join(resourceRoot, 'templates');
+    const layout = path.join(resourceRoot, 'layout.md');
+    const sourceRoot = path.join(fixture, 'source');
+    fs.mkdirSync(templates, { recursive: true });
+    fs.mkdirSync(path.join(sourceRoot, 'templates'), { recursive: true });
+    fs.writeFileSync(path.join(templates, 'a.txt'), 'old a');
+    fs.writeFileSync(path.join(sourceRoot, 'templates', 'a.txt'), 'new a');
+    fs.writeFileSync(layout, 'old layout');
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    fs.statSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target === '/proc/self/fd' || target === '/dev/fd') {
+        throw Object.assign(new Error('descriptor path unavailable'), { code: 'ENOENT' });
+      }
+      return (originalStatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.statSync;
+    let renameFailed = false;
+    fs.renameSync = ((...args: unknown[]) => {
+      if (!renameFailed) {
+        renameFailed = true;
+        throw new Error('simulated marker rename failure');
+      }
+      return (originalRename as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.renameSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.22.0',
+      publishMarker: true,
+      ownedFiles: [layout],
+      beforeMarker: () => fs.writeFileSync(layout, 'new layout'),
+    }), /marker publication failed|recovery-required/);
+    assert.equal(renameFailed, true);
+    assert.equal(fs.readFileSync(path.join(templates, 'a.txt'), 'utf8'), 'old a');
+    assert.equal(fs.readFileSync(layout, 'utf8'), 'old layout');
+    assert.equal(fs.readdirSync(fixture).filter(name => name.includes('-backup-')).length, 0);
+  } finally {
+    fs.renameSync = originalRename;
+    fs.statSync = originalStatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('portable Windows resource transaction restores an existing destination after mid-copy failure', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-windows-fallback-midcopy-'));
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalStatSync = fs.statSync;
+  const originalCpSync = fs.cpSync;
+  try {
+    const resourceRoot = path.join(fixture, '.architecture-guard');
+    const templates = path.join(resourceRoot, 'templates');
+    const sourceRoot = path.join(fixture, 'source');
+    const sourceTemplates = path.join(sourceRoot, 'templates');
+    fs.mkdirSync(templates, { recursive: true });
+    fs.mkdirSync(sourceTemplates, { recursive: true });
+    fs.writeFileSync(path.join(templates, 'a.txt'), 'old a');
+    fs.writeFileSync(path.join(templates, 'keep.txt'), 'keep');
+    fs.writeFileSync(path.join(sourceTemplates, 'a.txt'), 'new a');
+    fs.writeFileSync(path.join(sourceTemplates, 'b.txt'), 'new b');
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    fs.statSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target === '/proc/self/fd' || target === '/dev/fd') {
+        throw Object.assign(new Error('descriptor path unavailable'), { code: 'ENOENT' });
+      }
+      return (originalStatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.statSync;
+    let failed = false;
+    fs.cpSync = ((...args: unknown[]) => {
+      const source = String(args[0]);
+      const destination = String(args[1]);
+      if (!failed && source === sourceTemplates && destination === templates) {
+        failed = true;
+        fs.writeFileSync(path.join(templates, 'a.txt'), 'new a');
+        throw new Error('simulated mid-copy failure');
+      }
+      return (originalCpSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.cpSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /simulated mid-copy failure/);
+    assert.equal(failed, true);
+    assert.equal(fs.readFileSync(path.join(templates, 'a.txt'), 'utf8'), 'old a');
+    assert.equal(fs.readFileSync(path.join(templates, 'keep.txt'), 'utf8'), 'keep');
+    assert.equal(fs.existsSync(path.join(templates, 'b.txt')), false);
+    assert.equal(fs.readdirSync(fixture).filter(name => name.includes('-backup-')).length, 0);
+  } finally {
+    fs.cpSync = originalCpSync;
+    fs.statSync = originalStatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('portable Windows resource transaction rejects a tampered backup before copying', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-windows-fallback-backup-'));
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalStatSync = fs.statSync;
+  const originalCpSync = fs.cpSync;
+  try {
+    const resourceRoot = path.join(fixture, '.architecture-guard');
+    const templates = path.join(resourceRoot, 'templates');
+    const sourceRoot = path.join(fixture, 'source');
+    fs.mkdirSync(templates, { recursive: true });
+    fs.mkdirSync(path.join(sourceRoot, 'templates'), { recursive: true });
+    fs.writeFileSync(path.join(templates, 'a.txt'), 'old a');
+    fs.writeFileSync(path.join(sourceRoot, 'templates', 'a.txt'), 'new a');
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    fs.statSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target === '/proc/self/fd' || target === '/dev/fd') {
+        throw Object.assign(new Error('descriptor path unavailable'), { code: 'ENOENT' });
+      }
+      return (originalStatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.statSync;
+    let tampered = false;
+    fs.cpSync = ((...args: unknown[]) => {
+      const source = String(args[0]);
+      const destination = String(args[1]);
+      const result = (originalCpSync as unknown as (...values: unknown[]) => unknown)(...args);
+      if (!tampered && source === templates && destination.includes('-backup-')) {
+        tampered = true;
+        fs.writeFileSync(path.join(destination, 'a.txt'), 'tampered backup');
+      }
+      return result;
+    }) as unknown as typeof fs.cpSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /changed during backup/);
+    assert.equal(tampered, true);
+    assert.equal(fs.readFileSync(path.join(templates, 'a.txt'), 'utf8'), 'old a');
+    assert.equal(fs.readdirSync(fixture).filter(name => name.includes('-backup-')).length, 0);
+  } finally {
+    fs.cpSync = originalCpSync;
+    fs.statSync = originalStatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('portable Windows transaction preserves symlinked resource directories with overwrite skip', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-windows-fallback-skip-'));
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalStatSync = fs.statSync;
+  try {
+    const resourceRoot = path.join(fixture, '.architecture-guard');
+    const external = path.join(fixture, 'external');
+    const sourceRoot = path.join(fixture, 'source');
+    fs.mkdirSync(resourceRoot, { recursive: true });
+    fs.mkdirSync(external);
+    fs.mkdirSync(path.join(sourceRoot, 'templates'), { recursive: true });
+    fs.writeFileSync(path.join(external, 'keep.txt'), 'external');
+    fs.writeFileSync(path.join(sourceRoot, 'templates', 'new.txt'), 'new');
+    fs.symlinkSync(external, path.join(resourceRoot, 'templates'), 'dir');
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    fs.statSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target === '/proc/self/fd' || target === '/dev/fd') {
+        throw Object.assign(new Error('descriptor path unavailable'), { code: 'ENOENT' });
+      }
+      return (originalStatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.statSync;
+    const result = api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'skip',
+      packageVersion: '3.21.0',
+      publishMarker: true,
+    });
+    assert.equal(result, null);
+    assert.equal(fs.lstatSync(path.join(resourceRoot, 'templates')).isSymbolicLink(), true);
+    assert.equal(fs.readFileSync(path.join(external, 'keep.txt'), 'utf8'), 'external');
+    assert.equal(fs.existsSync(path.join(external, 'new.txt')), false);
+    assert.equal(fs.existsSync(path.join(resourceRoot, '.architecture-guard-revision.json')), false);
+  } finally {
+    fs.statSync = originalStatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('portable Windows transaction supports a symlinked workspace target with owned files', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-windows-fallback-symlink-target-'));
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalStatSync = fs.statSync;
+  try {
+    const realWorkspace = path.join(fixture, 'real-workspace');
+    const linkedWorkspace = path.join(fixture, 'linked-workspace');
+    const resourceRoot = path.join(linkedWorkspace, '.architecture-guard');
+    const layout = path.join(resourceRoot, 'layout.md');
+    const sourceRoot = path.join(fixture, 'source');
+    fs.mkdirSync(path.join(realWorkspace, '.architecture-guard', 'templates'), { recursive: true });
+    fs.mkdirSync(path.join(sourceRoot, 'templates'), { recursive: true });
+    fs.symlinkSync(realWorkspace, linkedWorkspace, 'dir');
+    fs.writeFileSync(layout, 'old layout');
+    fs.writeFileSync(path.join(sourceRoot, 'templates', 'a.txt'), 'new a');
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    fs.statSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target === '/proc/self/fd' || target === '/dev/fd') {
+        throw Object.assign(new Error('descriptor path unavailable'), { code: 'ENOENT' });
+      }
+      return (originalStatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.statSync;
+    api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: true,
+      ownedFiles: [layout],
+      beforeMarker: () => fs.writeFileSync(layout, 'new layout'),
+    });
+    assert.equal(fs.readFileSync(layout, 'utf8'), 'new layout');
+    assert.equal(fs.readFileSync(path.join(realWorkspace, '.architecture-guard', 'templates', 'a.txt'), 'utf8'), 'new a');
+  } finally {
+    fs.statSync = originalStatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('lean init preserves supported symlinked flow overrides without blocking marker fallback', () => {
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-flow-symlink-'));
+  const external = path.join(fixture, 'external-flow');
+  try {
+    fs.mkdirSync(path.join(fixture, '.architecture-guard'), { recursive: true });
+    fs.mkdirSync(external);
+    fs.writeFileSync(path.join(external, 'custom.md'), 'custom flow');
+    fs.symlinkSync(external, path.join(fixture, '.architecture-guard', 'flow'), 'dir');
+    const result = spawnSync(process.execPath, [installer, 'init', '--yes', '--agent', 'opencode', '--framework', 'openspec', '--commands', 'init'], {
+      cwd: fixture,
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /Revision marker not published/);
+    assert.ok(fs.lstatSync(path.join(fixture, '.architecture-guard', 'flow')).isSymbolicLink());
+    assert.equal(fs.readFileSync(path.join(external, 'custom.md'), 'utf8'), 'custom flow');
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('vendor UI template install works through a symlinked target and rejects symlinked layout parents', () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-vendor-symlink-'));
+  try {
+    const realProject = path.join(parent, 'real-project');
+    const linkedProject = path.join(parent, 'linked-project');
+    fs.mkdirSync(realProject);
+    fs.symlinkSync(realProject, linkedProject, 'dir');
+    runArgs(['init', linkedProject, '--vendor', '--yes', '--agent', 'opencode', '--framework', 'none', '--commands', 'init', '--ui-template', 'ant'], parent);
+    assert.ok(fs.existsSync(path.join(realProject, '.architecture-guard/layout.md')));
+
+    const external = path.join(parent, 'external-specify');
+    fs.mkdirSync(path.join(external, 'memory'), { recursive: true });
+    const externalLayout = path.join(external, 'memory', 'layout.md');
+    fs.writeFileSync(externalLayout, 'external');
+    const beforeStat = fs.statSync(externalLayout);
+    const project = path.join(parent, 'symlink-parent');
+    fs.mkdirSync(project);
+    fs.symlinkSync(external, path.join(project, '.specify'), 'dir');
+    const rejected = spawnSync(process.execPath, [installer, 'init', '--vendor', '--overwrite', 'replace', '--yes', '--agent', 'opencode', '--framework', 'spec-kit', '--ui-template', 'ant'], { cwd: project, encoding: 'utf8' });
+    assert.notEqual(rejected.status, 0);
+    assert.match(rejected.stderr, /Symlink role path is not allowed/);
+    assert.equal(fs.statSync(externalLayout).ino, beforeStat.ino);
+    assert.equal(fs.readFileSync(externalLayout, 'utf8'), 'external');
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test('owned mutation restores remaining snapshots after one restore fails', () => {
+  const api = installIntegrityApi();
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-mutation-partial-restore-'));
+  const first = path.join(fixture, 'first.txt');
+  const second = path.join(fixture, 'second.txt');
+  fs.writeFileSync(first, 'first original');
+  fs.writeFileSync(second, 'second original');
+  const manifest = {
+    schema_version: 1,
+    fixture_root: '.',
+    create: ['first.txt', 'second.txt'],
+    replace: [],
+    backup: ['backup/owned.txt'],
+    remove: [],
+    reserved_marker_paths: ['.architecture-guard-revision.json'],
+  };
+  const originalWrite = fs.writeFileSync;
+  try {
+    fs.writeFileSync = ((...args: unknown[]) => {
+      if (String(args[0]) === first) throw new Error('simulated restore failure');
+      return (originalWrite as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.writeFileSync;
+    const result = api.runOwnedMutation({
+      fixtureRoot: fixture,
+      manifest,
+      hooks: { fail: 'cleanup' },
+      writes: { 'first.txt': 'first new', 'second.txt': 'second new' },
+    });
+    assert.equal(result.status, 'fail');
+    assert.match(String(result.reason), /^recovery-required: failed restore first\.txt$/);
+    assert.equal(fs.readFileSync(first, 'utf8'), 'first new');
+    assert.equal(fs.readFileSync(second, 'utf8'), 'second original');
+  } finally {
+    fs.writeFileSync = originalWrite;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction validates owned-file parents and skips owned restore before hook', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-owned-preflight-'));
+  try {
+    const resourceRoot = path.join(fixture, '.architecture-guard');
+    fs.mkdirSync(resourceRoot, { recursive: true });
+    const external = path.join(fixture, 'external');
+    fs.mkdirSync(external);
+    const externalLayout = path.join(external, 'layout.md');
+    fs.writeFileSync(externalLayout, 'external');
+    const externalInode = fs.statSync(externalLayout).ino;
+    const linked = path.join(fixture, 'linked');
+    fs.symlinkSync(external, linked, 'dir');
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: [],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+      ownedFiles: [path.join(linked, 'layout.md')],
+    }), /symlink|outside target/i);
+    assert.equal(fs.statSync(externalLayout).ino, externalInode);
+
+    const layoutPath = path.join(resourceRoot, 'layout.md');
+    fs.writeFileSync(layoutPath, 'old layout');
+    const layoutInode = fs.statSync(layoutPath).ino;
+    let hookCalled = false;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: ['missing-resource-dir'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+      ownedFiles: [layoutPath],
+      beforeMarker: () => {
+        hookCalled = true;
+        fs.writeFileSync(layoutPath, 'new layout');
+      },
+    }), /ENOENT|missing-resource-dir|no such file/i);
+    assert.equal(hookCalled, false);
+    assert.equal(fs.statSync(layoutPath).ino, layoutInode);
+    assert.equal(fs.readFileSync(layoutPath, 'utf8'), 'old layout');
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});

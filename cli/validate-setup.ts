@@ -7,9 +7,10 @@ import { detectForge, missingForgeKeys } from './forge';
 import { REPOSITORY_NAME, configuredCritiqueLevel, configuredDesign, configuredE2eEvidence, configuredE2eLocation, configuredRepositories, configuredTestingStrategy, configuredTestTargets, detectNestedRepositories, insideWorkspace, isGitRepository, parseTestTargetsInput, rawRepositoryEntries, resolvesInsideOwningRepository } from './repositories';
 import { spawnSync } from 'node:child_process';
 import { ignoredByOwningRepository } from './hygiene';
+import { inspectRevision, type ValidationResult } from './resource-integrity';
 
 type Level = 'pass' | 'warn' | 'fail' | 'info';
-type Check = { level: Level; message: string };
+export type Check = { level: Level; message: string; result?: ValidationResult };
 
 // Marker contents become file names; anything else could point outside .architecture-guard/.
 const SELECTION_NAME = /^[a-z0-9][a-z0-9-]*$/;
@@ -97,6 +98,26 @@ export function validateSetup(projectRoot: string, sessionRoot: string = process
     } catch (error) {
       add('fail', `${label} does not resolve: ${error instanceof Error ? error.message : error}`);
     }
+  }
+  try {
+    const packageMetadata = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8')) as { version?: string };
+    const revision = packageMetadata.version;
+    const integrity = inspectRevision({
+      resourceRoot: runtimeDir,
+      packageVersion: revision,
+      packageRevision: revision,
+      fixture: path.relative(projectRoot, runtimeDir).split(path.sep).join('/'),
+    });
+    const level: Level = integrity.status === 'pass'
+      ? 'pass'
+      : integrity.freshness_status === 'mismatched' && integrity.reason === 'installed-resources-changed'
+        ? 'warn'
+        : integrity.freshness_status === 'mismatched' || integrity.freshness_status === 'malformed'
+          ? 'fail' : 'warn';
+    add(level, `Design Guard resources: ${integrity.freshness_status} (${integrity.reason})`);
+    checks[checks.length - 1].result = integrity;
+  } catch (error) {
+    add('warn', `Design Guard resources: unverified (integrity check unavailable: ${error instanceof Error ? error.message : error})`);
   }
 
   const { path: config } = mappedPath(adapter, 'governance-config');

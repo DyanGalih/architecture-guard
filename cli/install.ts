@@ -7,6 +7,7 @@ import type { HostRoleDescriptor } from './role-setup';
 import { roleAgentName, installCodexRoles, planCodexRoles, validateProfile, assertRolePath, CODEX_ROLES, AGY_ROLES, OPENCODE_ROLES, planRoles, installRoles } from './role-setup';
 import { planCodexConfig, applyCodexConfig } from './codex-config';
 import { listCategoryResources, resolveResource } from './resolve';
+import { ensureInstallDescriptorCapability, installResourceTransaction, PRESERVED_RESOURCE_SYMLINK_WARNING, publishRevisionMarker } from './resource-integrity';
 
 const ROOT_DIR = path.join(__dirname, '..', '..');
 const { resolveForge, installForges, materializeForgeTokens } = require('./forge');
@@ -740,20 +741,20 @@ ${sectionEnd}`;
   }
 }
 
-async function installRuntimeResources(runtimeDir: string, opts: any = {}) {
+async function installRuntimeResources(runtimeDir: string, opts: any = {}, beforeMarker?: () => void, ownedFiles?: string[]) {
   const overwrite = typeof opts === 'object' && opts !== null ? opts.overwrite : (opts ? 'replace' : null);
-  for (const dir of REQUIRED_RESOURCES) {
-    const destination = path.join(runtimeDir, dir);
-    if (overwrite === 'skip') {
-      if (fs.existsSync(destination)) {
-        continue;
-      }
-    }
-    fs.cpSync(path.join(ROOT_DIR, dir), destination, {
-      recursive: true,
-      force: dir !== 'ui-templates' || overwrite === 'replace',
-    });
-  }
+  const packageMetadata = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8')) as { version?: string };
+  if (!packageMetadata.version) throw new Error('Package metadata has no version; cannot publish the resource revision marker.');
+  installResourceTransaction({
+    resourceRoot: runtimeDir,
+    sourceRoot: ROOT_DIR,
+    resourceDirs: REQUIRED_RESOURCES,
+    overwrite,
+    packageVersion: packageMetadata.version,
+    publishMarker: true,
+    beforeMarker,
+    ownedFiles,
+  });
 }
 
 function validateRuntimeResources() {
@@ -1171,6 +1172,21 @@ function pruneVendoredCopies(runtimeDir: string, overwrite: string | undefined) 
   if (kept.length) {
     console.log('  ! Kept local overrides (they take precedence over the bundled engine resources):');
     for (const file of kept) console.log(`    - .architecture-guard/${file}`);
+  }
+}
+
+function isPreservedResourceSymlinkFailure(runtimeDir: string, error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  const match = message.match(/included symlink rejected: (.+)$/);
+  if (!match) return false;
+  const relative = match[1];
+  const candidate = path.resolve(runtimeDir, ...relative.split('/'));
+  const bounded = candidate === runtimeDir || candidate.startsWith(runtimeDir + path.sep);
+  if (!bounded || !['templates', 'presets', 'ui-templates', 'hygiene-rules', 'sonar-rules', 'flow'].some(dir => relative === dir || relative.startsWith(`${dir}/`))) return false;
+  try {
+    return fs.lstatSync(candidate).isSymbolicLink();
+  } catch {
+    return false;
   }
 }
 
@@ -1657,9 +1673,7 @@ async function finalizeWorkspaceInstall(
   fs.mkdirSync(runtimeDir, { recursive: true });
 
   const isVendor = Boolean(opts.vendor || opts.full);
-  if (isVendor) {
-    await installRuntimeResources(runtimeDir, opts);
-  } else {
+  if (!isVendor) {
     pruneVendoredCopies(runtimeDir, opts.overwrite);
   }
 
@@ -1687,8 +1701,30 @@ async function finalizeWorkspaceInstall(
 
   appendAgentsMd(targetDir, selectedAgents);
 
+  const scaffold = () => {
+    if (opts.uiTemplate) {
+      scaffoldUiTemplate(targetDir, adapter, opts.uiTemplate, opts.overwrite);
+    }
+  };
+  const layoutPath = opts.uiTemplate
+    ? resolveLayoutConstitutionPath(targetDir, adapter)
+    : undefined;
   if (opts.uiTemplate) {
-    scaffoldUiTemplate(targetDir, adapter, opts.uiTemplate, opts.overwrite);
+    const realTarget = fs.realpathSync(targetDir);
+    assertRolePath(realTarget, resolveLayoutConstitutionPath(realTarget, adapter));
+  }
+  if (isVendor) {
+    await installRuntimeResources(runtimeDir, opts, scaffold, layoutPath ? [layoutPath] : undefined);
+  } else {
+    scaffold();
+    const packageMetadata = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8')) as { version?: string };
+    if (!packageMetadata.version) throw new Error('Package metadata has no version; cannot publish the resource revision marker.');
+    try {
+      publishRevisionMarker({ resourceRoot: runtimeDir, packageVersion: packageMetadata.version });
+    } catch (error) {
+      if (!isPreservedResourceSymlinkFailure(runtimeDir, error)) throw error;
+      console.warn(PRESERVED_RESOURCE_SYMLINK_WARNING);
+    }
   }
 
   console.log('\nInstallation complete!');
@@ -1847,6 +1883,7 @@ export async function runInstallCommand(target: any, opts: any) {
   if (opts.uiTemplate !== undefined) {
     validateUiTemplateOption(targetDir, opts.uiTemplate);
   }
+  ensureInstallDescriptorCapability();
   // --yes never prompts, so never wait on stdin (it may stay open in shells and CI runners).
   if (!opts.yes) await readAllStdin();
   validateRuntimeResources();

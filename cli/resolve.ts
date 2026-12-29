@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { canonicalRelativePath, descriptorDirectoryBase, readStableFileDescriptor, readStableResource } from './resource-integrity';
 
 export interface ResolveOptions {
   path?: boolean;
@@ -47,19 +48,106 @@ function sanitizeIdentifier(input: string): string {
   if (input.includes('..') || path.isAbsolute(input)) {
     throw new Error(`Invalid identifier: path traversal detected in "${input}"`);
   }
-  const normalized = path.normalize(input);
-  if (normalized.includes('..') || path.isAbsolute(normalized)) {
+  try {
+    canonicalRelativePath(input);
+  } catch {
     throw new Error(`Invalid identifier: path traversal detected in "${input}"`);
   }
-  return normalized;
+  return input;
 }
 
 function ensureWithinBounds(targetPath: string, allowedDirs: string[]): boolean {
   const resolved = path.resolve(targetPath);
   return allowedDirs.some((allowed) => {
     const allowedResolved = path.resolve(allowed);
-    return resolved === allowedResolved || resolved.startsWith(allowedResolved + path.sep);
+    if (resolved === allowedResolved || resolved.startsWith(allowedResolved + path.sep)) return true;
+    try {
+      const allowedReal = fs.realpathSync(allowed);
+      return resolved === allowedReal || resolved.startsWith(allowedReal + path.sep);
+    } catch {
+      return false;
+    }
   });
+}
+
+function openTraversedFile(candidate: string, descriptorBase: string): { fd: number; realPath: string } {
+  const directoryFlags = fs.constants.O_RDONLY | (fs.constants.O_DIRECTORY ?? 0) | (fs.constants.O_NOFOLLOW ?? 0);
+  let targetPath = path.resolve(candidate);
+  for (let symlinks = 0; symlinks <= 40; symlinks++) {
+    const parts = targetPath.split(path.sep).filter(Boolean);
+    if (parts.length === 0) throw new Error(`Resource path is not a file: ${candidate}`);
+    let dirFd: number | undefined = fs.openSync(path.sep, fs.constants.O_RDONLY | (fs.constants.O_DIRECTORY ?? 0));
+    let nextTarget: string | undefined;
+    try {
+      for (let index = 0; index < parts.length; index++) {
+        const part = parts[index];
+        const nextPath = path.join(descriptorBase, String(dirFd), part);
+        const stat = fs.lstatSync(nextPath, { throwIfNoEntry: false });
+        if (!stat) throw Object.assign(new Error(`Resource path is missing: ${candidate}`), { code: 'ENOENT' });
+        if (stat.isSymbolicLink()) {
+          const link = fs.readlinkSync(nextPath);
+          const currentDir = path.join(path.sep, ...parts.slice(0, index));
+          const resolvedTarget = path.isAbsolute(link) ? link : path.resolve(currentDir, link);
+          nextTarget = path.resolve(resolvedTarget, ...parts.slice(index + 1));
+          break;
+        }
+        if (index < parts.length - 1) {
+          if (!stat.isDirectory()) throw new Error(`Resource path is not a directory: ${candidate}`);
+          const nextFd = fs.openSync(nextPath, directoryFlags);
+          fs.closeSync(dirFd);
+          dirFd = nextFd;
+          continue;
+        }
+        if (!stat.isFile()) throw new Error(`Resource path is not a file: ${candidate}`);
+        const fileFd = fs.openSync(nextPath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+        const opened = fs.fstatSync(fileFd);
+        if (!opened.isFile() || opened.dev !== stat.dev || opened.ino !== stat.ino) {
+          fs.closeSync(fileFd);
+          throw new Error(`Resource path changed during read: ${candidate}`);
+        }
+        fs.closeSync(dirFd);
+        dirFd = undefined;
+        try {
+          const realPath = fs.realpathSync(path.join(descriptorBase, String(fileFd)));
+          return { fd: fileFd, realPath };
+        } catch (error) {
+          fs.closeSync(fileFd);
+          throw error;
+        }
+      }
+    } finally {
+      if (dirFd !== undefined) fs.closeSync(dirFd);
+    }
+    if (nextTarget === undefined) throw new Error(`Resource path could not be resolved: ${candidate}`);
+    targetPath = nextTarget;
+  }
+  throw new Error(`Too many symbolic links: ${candidate}`);
+}
+
+function readApprovedResource(candidate: string, allowedDirs: string[]): string {
+  const descriptorBase = descriptorDirectoryBase();
+  if (!descriptorBase) {
+    if (process.platform !== 'win32') throw new Error('Descriptor-relative resource reads are unavailable');
+    const real = fs.realpathSync(candidate);
+    if (!ensureWithinBounds(real, allowedDirs)) {
+      throw new Error(`Resource path escapes allowed roots: ${candidate}`);
+    }
+    const content = readStableResource(real);
+    const after = fs.realpathSync(candidate);
+    if (after !== real || !ensureWithinBounds(after, allowedDirs)) {
+      throw new Error(`Resource path changed during read: ${candidate}`);
+    }
+    return content.toString('utf8');
+  }
+  const { fd, realPath } = openTraversedFile(candidate, descriptorBase);
+  try {
+    if (!ensureWithinBounds(realPath, allowedDirs)) {
+      throw new Error(`Resource path escapes allowed roots: ${candidate}`);
+    }
+    return readStableFileDescriptor(fd, candidate).toString('utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 // Treat the workspace/package root as the trusted anchor; reject links that escape it or dangle.
@@ -136,7 +224,7 @@ function resolveManifestResource(targetDir: string): ResolvedResource {
           name: path.basename(candidate),
           source: 'local',
           path: candidate,
-          content: fs.readFileSync(candidate, 'utf8'),
+          content: readApprovedResource(candidate, [targetDir, ROOT_DIR]),
         };
       }
     }
@@ -222,7 +310,7 @@ export function resolveResource(
       name: path.basename(localCandidate),
       source: 'local',
       path: localCandidate,
-      content: fs.readFileSync(localCandidate, 'utf8'),
+      content: readApprovedResource(localCandidate, allowedDirs),
     };
   }
 
@@ -234,7 +322,7 @@ export function resolveResource(
       name: path.basename(bundledCandidate),
       source: 'bundled',
       path: bundledCandidate,
-      content: fs.readFileSync(bundledCandidate, 'utf8'),
+      content: readApprovedResource(bundledCandidate, allowedDirs),
     };
   }
 
