@@ -1,8 +1,11 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 
 const host = process.env.E2E_HOST || '127.0.0.1';
 const port = Number(process.env.E2E_PORT || 4174);
 const baseURL = `http://${host}:${port}`;
+const configDir = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   testDir: './tests',
@@ -19,7 +22,11 @@ export default defineConfig({
   },
   webServer: {
     command: 'node server.mjs',
-    cwd: import.meta.dirname,
+    cwd: configDir,
+    env: {
+      HOST: host,
+      PORT: String(port),
+    },
     url: baseURL,
     reuseExistingServer: false,
     timeout: 20000,

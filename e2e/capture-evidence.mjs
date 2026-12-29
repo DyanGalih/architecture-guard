@@ -2,9 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createStaticServer } from './server.mjs';
-import { evaluateEvidence } from './evidence-guard.mjs';
+import { evaluateEvidence, hasValidBaselineEvidence } from './evidence-guard.mjs';
 
 const ROUTES = [
   { name: 'index', url: '/index.html' },
@@ -21,14 +22,85 @@ const VIEWPORTS = [
 ];
 const THEMES = ['light', 'dark'];
 
-function getRevision(worktree) {
+export function getRevision(worktree, targetDigest) {
   try {
     const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: worktree, encoding: 'utf8' }).trim();
     const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: worktree, encoding: 'utf8' }).trim().length > 0;
-    return dirty ? `${sha}-dirty` : sha;
-  } catch {
-    return 'unknown';
+    return dirty ? `${sha}-dirty-${targetDigest.slice(0, 12)}` : sha;
+  } catch (error) {
+    throw new Error(`Revision discovery failed for ${worktree}: ${error.message}`, { cause: error });
   }
+}
+
+function existingAncestor(target) {
+  let current = target;
+  const tail = [];
+  while (true) {
+    try {
+      fs.lstatSync(current);
+      return { ancestor: current, tail };
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      const parent = path.dirname(current);
+      if (parent === current) throw error;
+      tail.unshift(path.basename(current));
+      current = parent;
+    }
+  }
+}
+
+function rejectExistingSymlink(target) {
+  try {
+    if (fs.lstatSync(target).isSymbolicLink()) throw new Error(`Evidence path must not be a symbolic link: ${target}`);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+}
+
+export function resolveEvidenceRoot(worktree, evidenceRootInput) {
+  const realWorktree = fs.realpathSync(worktree);
+  const allowedRoot = path.join(realWorktree, 'e2e', 'evidence');
+  const evidenceRoot = path.resolve(evidenceRootInput);
+  const lexicalRelative = path.relative(allowedRoot, evidenceRoot);
+  if (!lexicalRelative
+    || lexicalRelative === '..'
+    || lexicalRelative.startsWith(`..${path.sep}`)
+    || path.isAbsolute(lexicalRelative)
+    || lexicalRelative.split(path.sep).some((part) => part === '' || part === '.' || part === '..' || part === '.git')) {
+    throw new Error(`Evidence directory must stay inside ${allowedRoot}: ${evidenceRoot}`);
+  }
+  rejectExistingSymlink(allowedRoot);
+  rejectExistingSymlink(evidenceRoot);
+  const { ancestor, tail } = existingAncestor(evidenceRoot);
+  const realEvidenceRoot = path.join(fs.realpathSync(ancestor), ...tail);
+  const realRelative = path.relative(allowedRoot, realEvidenceRoot);
+  if (!realRelative
+    || realRelative === '..'
+    || realRelative.startsWith(`..${path.sep}`)
+    || path.isAbsolute(realRelative)) {
+    throw new Error(`Evidence directory must stay inside ${allowedRoot}: ${evidenceRoot}`);
+  }
+  return realEvidenceRoot;
+}
+
+export function resolveEvidenceFile(evidenceRoot, file) {
+  const root = path.resolve(evidenceRoot);
+  const resolved = path.resolve(file);
+  const relative = path.relative(root, resolved);
+  if (!relative
+    || relative === '..'
+    || relative.startsWith(`..${path.sep}`)
+    || path.isAbsolute(relative)
+    || relative.split(path.sep).some((part) => part === '' || part === '.' || part === '..' || part === '.git')) {
+    throw new Error(`Evidence file must stay inside ${root}: ${resolved}`);
+  }
+  if (fs.realpathSync(root) !== root) throw new Error(`Evidence root must not be a symbolic link: ${root}`);
+  const parentRelative = path.relative(root, fs.realpathSync(path.dirname(resolved)));
+  if (parentRelative === '..' || parentRelative.startsWith(`..${path.sep}`) || path.isAbsolute(parentRelative)) {
+    throw new Error(`Evidence parent must stay inside ${root}: ${resolved}`);
+  }
+  rejectExistingSymlink(resolved);
+  return resolved;
 }
 
 function hashLandingTarget(landingRoot) {
@@ -54,19 +126,19 @@ function hashLandingTarget(landingRoot) {
 async function main() {
   const label = process.argv[2] || 'after';
   if (!['before', 'after'].includes(label)) throw new Error('Usage: node capture-evidence.mjs <before|after> [evidence-root]');
-  const worktree = path.resolve(process.env.WORKTREE || process.cwd());
-  const evidenceRoot = path.resolve(process.env.EVIDENCE_DIR || path.join(worktree, 'e2e', 'evidence', label));
-  const relativeEvidence = path.relative(worktree, evidenceRoot);
-  if (relativeEvidence.startsWith('..') || path.isAbsolute(relativeEvidence)) {
-    throw new Error(`Evidence directory must stay inside the approved worktree: ${evidenceRoot}`);
-  }
+  const worktree = fs.realpathSync(path.resolve(process.env.WORKTREE || process.cwd()));
+  const evidenceInput = process.env.EVIDENCE_DIR
+    ? path.resolve(process.env.EVIDENCE_DIR)
+    : path.join(worktree, 'e2e', 'evidence', label);
+  const evidenceRoot = resolveEvidenceRoot(worktree, evidenceInput);
   if (!fs.existsSync(path.join(worktree, '.gitignore')) || !fs.readFileSync(path.join(worktree, '.gitignore'), 'utf8').includes('e2e/evidence/')) {
     throw new Error('Unmet: e2e/evidence/ must be ignored before writing evidence');
   }
   const landingRoot = path.join(worktree, 'landing');
   if (!fs.existsSync(path.join(landingRoot, 'index.html'))) throw new Error(`Unmet: landing target unavailable at ${landingRoot}`);
 
-  const revision = getRevision(worktree);
+  const targetDigest = hashLandingTarget(landingRoot);
+  const revision = getRevision(worktree, targetDigest);
   const server = createStaticServer(landingRoot);
   const port = Number(process.env.PORT || 4175);
   await new Promise((resolve, reject) => {
@@ -94,8 +166,9 @@ async function main() {
           }, theme);
           const file = path.join(evidenceRoot, `${route.name}-${theme}-${viewport.name}.png`);
           fs.mkdirSync(path.dirname(file), { recursive: true });
-          await page.screenshot({ path: file, fullPage: false });
-          entries.push({ route: route.url, theme, viewport: viewport.name, path: path.relative(worktree, file) });
+          const safeFile = resolveEvidenceFile(evidenceRoot, file);
+          await page.screenshot({ path: safeFile, fullPage: false });
+          entries.push({ route: route.url, theme, viewport: viewport.name, path: path.relative(worktree, safeFile) });
         }
         if (label === 'after' && viewport.name !== 'desktop') {
           const page = await context.newPage();
@@ -103,8 +176,10 @@ async function main() {
           await page.locator('#ag-shared-header header').waitFor({ state: 'attached' });
           await page.locator('#mobile-menu-btn').click();
           const menuFile = path.join(evidenceRoot, `index-mobile-menu-${theme}-${viewport.name}.png`);
-          await page.screenshot({ path: menuFile, fullPage: false });
-          entries.push({ route: '/index.html', state: 'mobile-menu-open', theme, viewport: viewport.name, path: path.relative(worktree, menuFile) });
+          fs.mkdirSync(path.dirname(menuFile), { recursive: true });
+          const safeMenuFile = resolveEvidenceFile(evidenceRoot, menuFile);
+          await page.screenshot({ path: safeMenuFile, fullPage: false });
+          entries.push({ route: '/index.html', state: 'mobile-menu-open', theme, viewport: viewport.name, path: path.relative(worktree, safeMenuFile) });
           await page.close();
         }
         await context.close();
@@ -118,20 +193,24 @@ async function main() {
       await page.locator('#ag-shared-header header').waitFor({ state: 'attached' });
       await page.locator('button[onclick="openModal()"]:visible').first().click();
       const modalFile = path.join(evidenceRoot, 'index-get-started-modal-light-desktop.png');
-      await page.screenshot({ path: modalFile, fullPage: false });
-      entries.push({ route: '/index.html', state: 'get-started-modal-open', theme: 'light', viewport: 'desktop', path: path.relative(worktree, modalFile) });
+      fs.mkdirSync(path.dirname(modalFile), { recursive: true });
+      const safeModalFile = resolveEvidenceFile(evidenceRoot, modalFile);
+      await page.screenshot({ path: safeModalFile, fullPage: false });
+      entries.push({ route: '/index.html', state: 'get-started-modal-open', theme: 'light', viewport: 'desktop', path: path.relative(worktree, safeModalFile) });
       await page.keyboard.press('Escape');
       await page.locator('[onclick*="openDocsModal()"]:visible').first().click();
       const docsFile = path.join(evidenceRoot, 'index-docs-modal-light-desktop.png');
-      await page.screenshot({ path: docsFile, fullPage: false });
-      entries.push({ route: '/index.html', state: 'docs-modal-open', theme: 'light', viewport: 'desktop', path: path.relative(worktree, docsFile) });
+      fs.mkdirSync(path.dirname(docsFile), { recursive: true });
+      const safeDocsFile = resolveEvidenceFile(evidenceRoot, docsFile);
+      await page.screenshot({ path: safeDocsFile, fullPage: false });
+      entries.push({ route: '/index.html', state: 'docs-modal-open', theme: 'light', viewport: 'desktop', path: path.relative(worktree, safeDocsFile) });
       await context.close();
     }
     const manifest = {
       label,
       target: `${target} (local static landing/)`,
       revision,
-      targetDigest: hashLandingTarget(landingRoot),
+      targetDigest,
       routes: ROUTES.map((route) => route.url),
       viewports: VIEWPORTS,
       themes: THEMES,
@@ -144,22 +223,27 @@ async function main() {
       ],
       entries,
     };
-    fs.writeFileSync(path.join(evidenceRoot, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+    const manifestFile = resolveEvidenceFile(evidenceRoot, path.join(evidenceRoot, 'manifest.json'));
+    fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
     const verdict = evaluateEvidence({
       toolingAvailable: true,
       targetReady: true,
-      baselinePresent: label === 'after' ? fs.existsSync(path.join(worktree, 'e2e', 'evidence', 'before', 'manifest.json')) : true,
+      baselinePresent: label === 'after' ? hasValidBaselineEvidence(worktree) : true,
       manifest,
       expectedRevision: revision,
+      expectedTargetDigest: targetDigest,
     });
-    console.log(JSON.stringify({ verdict, manifestPath: path.join(evidenceRoot, 'manifest.json'), entries: entries.length }, null, 2));
+    console.log(JSON.stringify({ verdict, manifestPath: manifestFile, entries: entries.length }, null, 2));
+    if (verdict.status !== 'Pass') process.exitCode = 1;
   } finally {
     if (browser) await browser.close();
     await new Promise((resolve) => server.close(resolve));
   }
 }
 
-main().catch((error) => {
-  console.error(`Unmet: ${error.message}`);
-  process.exitCode = 1;
-});
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  main().catch((error) => {
+    console.error(`Unmet: ${error.message}`);
+    process.exitCode = 1;
+  });
+}

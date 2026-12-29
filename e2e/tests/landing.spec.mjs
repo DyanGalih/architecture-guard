@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
-import { evaluateEvidence } from '../evidence-guard.mjs';
+import { getRevision, resolveEvidenceFile, resolveEvidenceRoot } from '../capture-evidence.mjs';
+import { evaluateEvidence, hasValidBaselineEvidence } from '../evidence-guard.mjs';
+import { createStaticServer } from '../server.mjs';
+
+const e2eDir = path.dirname(fileURLToPath(import.meta.url));
 
 const ROUTES = [
   '/',
@@ -319,32 +328,253 @@ test('S4 accessibility and interaction failure paths', async ({ page }) => {
   await expect(mobileMenu).toBeHidden();
 });
 
-test('S5 verification unavailable guard and bound target', async ({ request }) => {
-  const completeManifest = {
+function createCompleteManifest(overrides = {}) {
+  const viewports = [
+    { name: 'mobile', width: 375, height: 812 },
+    { name: 'tablet', width: 768, height: 1024 },
+    { name: 'desktop', width: 1440, height: 900 },
+  ];
+  const themes = ['light', 'dark'];
+  const routes = ['/'];
+  const entries = routes.flatMap((route) => themes.flatMap((theme) => viewports.map((viewport) => ({
+    route,
+    theme,
+    viewport: viewport.name,
+    path: `after/index-${theme}-${viewport.name}.png`,
+  }))));
+  return {
+    label: 'after',
     target: 'http://127.0.0.1:4174',
     revision: 'abc123',
-    routes: ROUTES,
-    viewports: [{ name: 'mobile', width: 375 }, { name: 'tablet', width: 768 }, { name: 'desktop', width: 1440 }],
-    themes: ['light', 'dark'],
+    targetDigest: 'a'.repeat(64),
+    routes,
+    viewports,
+    themes,
     method: 'playwright-screenshot-local',
     capturedAt: '2026-12-27T00:00:00.000Z',
-    entries: [{ path: 'after/index-light-desktop.png' }],
+    entries,
+    ...overrides,
   };
+}
+
+test('S5 verification unavailable guard and bound target', async ({ request }) => {
+  const completeManifest = createCompleteManifest();
+  const targetDigest = completeManifest.targetDigest;
   assert.deepEqual(evaluateEvidence({
     toolingAvailable: false,
     targetReady: true,
     baselinePresent: true,
     manifest: completeManifest,
     expectedRevision: 'abc123',
+    expectedTargetDigest: targetDigest,
   }), { status: 'Unmet', reason: 'Required Playwright/browser tooling is unavailable' });
   assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: false, baselinePresent: true, manifest: completeManifest }).status, 'Unmet');
   assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: false, manifest: completeManifest }).status, 'Unmet');
-  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: completeManifest, expectedRevision: 'different' }).status, 'Unmet');
-  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: { ...completeManifest, entries: [] } }).status, 'Unmet');
-  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: completeManifest, expectedRevision: 'abc123' }).status, 'Pass');
+  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: completeManifest, expectedRevision: 'different', expectedTargetDigest: targetDigest }).status, 'Unmet');
+  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: { ...completeManifest, entries: [] }, expectedRevision: 'abc123', expectedTargetDigest: targetDigest }).status, 'Unmet');
+  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: { ...completeManifest, revision: 'unknown' }, expectedRevision: 'unknown', expectedTargetDigest: targetDigest }).status, 'Unmet');
+  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: completeManifest, expectedRevision: 'unknown', expectedTargetDigest: targetDigest }).status, 'Unmet');
+  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: completeManifest, expectedRevision: 'abc123', expectedTargetDigest: 'b'.repeat(64) }).status, 'Unmet');
+  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: completeManifest, expectedRevision: 'abc123' }).status, 'Unmet');
+  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: { ...completeManifest, entries: completeManifest.entries.slice(1) }, expectedRevision: 'abc123', expectedTargetDigest: targetDigest }).status, 'Unmet');
+  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: { ...completeManifest, revision: '   ' }, expectedRevision: 'abc123', expectedTargetDigest: targetDigest }).status, 'Unmet');
+  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: { ...completeManifest, revision: 123 }, expectedRevision: 'abc123', expectedTargetDigest: targetDigest }).status, 'Unmet');
+  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: { ...completeManifest, revision: 'UNKNOWN' }, expectedRevision: 'UNKNOWN', expectedTargetDigest: targetDigest }).status, 'Unmet');
+  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: completeManifest, expectedRevision: '   ', expectedTargetDigest: targetDigest }).status, 'Unmet');
+  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: completeManifest, expectedRevision: 'abc123', expectedTargetDigest: 'not-a-digest' }).status, 'Unmet');
+  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: { ...completeManifest, targetDigest: 'not-a-digest' }, expectedRevision: 'abc123', expectedTargetDigest: targetDigest }).status, 'Unmet');
+  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: { ...completeManifest, routes: [] }, expectedRevision: 'abc123', expectedTargetDigest: targetDigest }).status, 'Unmet');
+  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: { ...completeManifest, themes: 'light' }, expectedRevision: 'abc123', expectedTargetDigest: targetDigest }).status, 'Unmet');
+  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: { ...completeManifest, viewports: [{}] }, expectedRevision: 'abc123', expectedTargetDigest: targetDigest }).status, 'Unmet');
+  const missingTargetManifest = { ...completeManifest };
+  delete missingTargetManifest.target;
+  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: missingTargetManifest, expectedRevision: 'abc123', expectedTargetDigest: targetDigest }).status, 'Unmet');
+  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: completeManifest, expectedRevision: undefined, expectedTargetDigest: targetDigest }).status, 'Unmet');
+  assert.equal(evaluateEvidence({ toolingAvailable: true, targetReady: true, baselinePresent: true, manifest: completeManifest, expectedRevision: 'abc123', expectedTargetDigest: targetDigest }).status, 'Pass');
 
   const response = await request.get('/');
   assert.equal(response.status(), 200);
   const body = await response.text();
   assert.match(body, /Architecture Guard/);
+});
+
+function createEvidenceFixture(prefix) {
+  const evidenceRoot = path.join(e2eDir, '..', 'evidence');
+  fs.mkdirSync(evidenceRoot, { recursive: true });
+  return fs.mkdtempSync(path.join(evidenceRoot, prefix));
+}
+
+test('baseline evidence requires a valid manifest and contained captures', () => {
+  const fixture = createEvidenceFixture('baseline-test-');
+  const outside = createEvidenceFixture('baseline-outside-');
+  try {
+    const before = path.join(fixture, 'e2e', 'evidence', 'before');
+    fs.mkdirSync(before, { recursive: true });
+    const manifestPath = path.join(before, 'manifest.json');
+    const capture = path.join(before, 'index-light-mobile.png');
+    const manifest = {
+      label: 'before',
+      target: 'http://127.0.0.1:4174',
+      revision: 'abc123',
+      targetDigest: 'a'.repeat(64),
+      routes: ['/index.html'],
+      viewports: [{ name: 'mobile', width: 375, height: 812 }],
+      themes: ['light'],
+      method: 'playwright-screenshot-local',
+      capturedAt: '2026-12-27T00:00:00.000Z',
+      entries: [{ route: '/index.html', theme: 'light', viewport: 'mobile', path: 'e2e/evidence/before/index-light-mobile.png' }],
+    };
+
+    assert.equal(hasValidBaselineEvidence(fixture), false, 'missing manifest must be invalid');
+    fs.writeFileSync(manifestPath, '');
+    assert.equal(hasValidBaselineEvidence(fixture), false, 'empty manifest must be invalid');
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+    assert.equal(hasValidBaselineEvidence(fixture), false, 'missing capture must be invalid');
+    fs.writeFileSync(capture, 'png');
+    assert.equal(hasValidBaselineEvidence(fixture), true, 'valid manifest and capture must pass');
+    manifest.entries = [{ ...manifest.entries[0], path: 'package.json' }];
+    fs.writeFileSync(path.join(fixture, 'package.json'), 'outside');
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+    assert.equal(hasValidBaselineEvidence(fixture), false, 'capture outside baseline directory must be rejected');
+    manifest.entries = [{ route: '/index.html', theme: 'light', viewport: 'mobile', path: 'e2e/evidence/before/index-light-mobile.png' }];
+    fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, label: 'after' }));
+    assert.equal(hasValidBaselineEvidence(fixture), false, 'non-before baseline manifest must be rejected');
+    fs.rmSync(manifestPath);
+    const outsideManifest = path.join(outside, 'manifest.json');
+    fs.writeFileSync(outsideManifest, JSON.stringify(manifest));
+    fs.symlinkSync(outsideManifest, manifestPath);
+    assert.equal(hasValidBaselineEvidence(fixture), false, 'symlinked baseline manifest must be rejected');
+
+    const outsideBefore = path.join(outside, 'e2e', 'evidence', 'before');
+    fs.mkdirSync(outsideBefore, { recursive: true });
+    fs.writeFileSync(path.join(outsideBefore, 'manifest.json'), JSON.stringify(manifest));
+    fs.writeFileSync(path.join(outsideBefore, 'index-light-mobile.png'), 'png');
+    fs.rmSync(path.join(fixture, 'e2e', 'evidence', 'before'), { recursive: true, force: true });
+    fs.symlinkSync(outsideBefore, path.join(fixture, 'e2e', 'evidence', 'before'));
+    assert.equal(hasValidBaselineEvidence(fixture), false, 'symlinked baseline root outside worktree must be rejected');
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test('evidence output root rejects symlink and worktree-root escapes', () => {
+  const fixture = createEvidenceFixture('evidence-root-test-');
+  const outside = createEvidenceFixture('evidence-root-outside-');
+  try {
+    const worktree = fs.realpathSync(fixture);
+    assert.equal(
+      resolveEvidenceRoot(worktree, path.join(worktree, 'e2e', 'evidence', 'after')),
+      path.join(worktree, 'e2e', 'evidence', 'after'),
+    );
+    assert.throws(() => resolveEvidenceRoot(worktree, worktree));
+    assert.throws(() => resolveEvidenceRoot(worktree, path.join(worktree, 'e2e', 'evidence', '.git')));
+    const afterRoot = path.join(worktree, 'e2e', 'evidence', 'after');
+    fs.mkdirSync(afterRoot, { recursive: true });
+    const safeOutput = path.join(afterRoot, 'ok.png');
+    assert.equal(resolveEvidenceFile(afterRoot, safeOutput), safeOutput);
+    const outsideFile = path.join(outside, 'outside.json');
+    fs.writeFileSync(outsideFile, '{}');
+    fs.symlinkSync(outsideFile, path.join(afterRoot, 'manifest.json'));
+    assert.throws(() => resolveEvidenceFile(afterRoot, path.join(afterRoot, 'manifest.json')));
+    fs.rmSync(path.join(worktree, 'e2e', 'evidence'), { recursive: true, force: true });
+    fs.mkdirSync(path.join(worktree, 'e2e'), { recursive: true });
+    fs.symlinkSync(outside, path.join(worktree, 'e2e', 'evidence'));
+    assert.throws(() => resolveEvidenceRoot(worktree, path.join(worktree, 'e2e', 'evidence', 'after')));
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test('dirty revision identity includes the landing target digest', () => {
+  const fixture = createEvidenceFixture('revision-test-');
+  try {
+    execFileSync('git', ['init', '-q'], { cwd: fixture });
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: fixture });
+    execFileSync('git', ['config', 'user.name', 'Test User'], { cwd: fixture });
+    fs.mkdirSync(path.join(fixture, 'landing'));
+    fs.writeFileSync(path.join(fixture, 'landing', 'index.html'), 'first');
+    execFileSync('git', ['add', '.'], { cwd: fixture });
+    execFileSync('git', ['commit', '-qm', 'initial'], { cwd: fixture });
+    fs.writeFileSync(path.join(fixture, 'landing', 'index.html'), 'second');
+    const first = getRevision(fixture, 'a'.repeat(64));
+    const second = getRevision(fixture, 'b'.repeat(64));
+    assert.match(first, /-dirty-aaaaaaaaaaaa$/);
+    assert.match(second, /-dirty-bbbbbbbbbbbb$/);
+    assert.notEqual(first, second);
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('capture-evidence fails with Unmet when revision discovery fails', () => {
+  const fixture = createEvidenceFixture('capture-test-');
+  try {
+    fs.mkdirSync(path.join(fixture, 'landing'), { recursive: true });
+    fs.writeFileSync(path.join(fixture, '.gitignore'), 'e2e/evidence/\n');
+    fs.writeFileSync(path.join(fixture, 'landing', 'index.html'), '<!doctype html>\n');
+    const captureScript = path.join(e2eDir, '..', 'capture-evidence.mjs');
+    let failure;
+    try {
+      execFileSync(process.execPath, [captureScript, 'after'], {
+        cwd: fixture,
+        env: {
+          ...process.env,
+          WORKTREE: fixture,
+          EVIDENCE_DIR: path.join(fixture, 'e2e', 'evidence', 'after'),
+          GIT_DIR: path.join(fixture, 'missing-git-dir'),
+        },
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch (error) {
+      failure = error;
+    }
+    assert.ok(failure, 'capture-evidence must fail when Git revision discovery fails');
+    assert.equal(failure.status, 1);
+    assert.match(`${failure.stdout}${failure.stderr}`, /Unmet: Revision discovery failed/);
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('local static server rejects malformed paths and out-of-root symlinks', async () => {
+  const fixture = createEvidenceFixture('server-test-');
+  const root = path.join(fixture, 'root');
+  fs.mkdirSync(root, { recursive: true });
+  fs.writeFileSync(path.join(root, 'index.html'), '<!doctype html><title>ok</title>');
+  const outside = path.join(fixture, 'outside.txt');
+  fs.writeFileSync(outside, 'outside');
+  if (process.platform !== 'win32') {
+    fs.symlinkSync(path.join(root, 'index.html'), path.join(root, 'internal-link.txt'));
+    fs.symlinkSync(outside, path.join(root, 'external-link.txt'));
+  }
+  const server = createStaticServer(root);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  const get = (pathname) => new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, path: pathname, method: 'GET', agent: false }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => { body += chunk; });
+      res.on('end', () => resolve({ status: res.statusCode, body }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+  try {
+    assert.equal((await get('/%00')).status, 400);
+    assert.equal((await get('/%zz')).status, 400);
+    const index = await get('/');
+    assert.equal(index.status, 200);
+    assert.match(index.body, /<title>ok<\/title>/);
+    if (process.platform !== 'win32') {
+      assert.equal((await get('/external-link.txt')).status, 403);
+      assert.equal((await get('/internal-link.txt')).status, 200);
+    }
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
 });

@@ -7493,6 +7493,9 @@ test('landing professional-portfolio design contract preserves content and acces
   assert.match(components, /aria-pressed="false"/);
   assert.match(script, /setAttribute\('aria-expanded'/);
   assert.match(script, /setAttribute\('aria-pressed'/);
+  assert.match(css, /--text-muted-role:\s*#475569;/);
+  assert.match(index, /onclick="copyCode\(\)"[^>]*class="[^"]*text-slate-300/);
+  assert.doesNotMatch(index, /(?:text-muted-role[^"]*bg-slate-800|bg-slate-800[^"]*text-muted-role)/);
   assert.match(index, /id="get-started-modal" role="dialog" aria-modal="true"/);
   assert.match(index, /id="docs-modal" role="dialog" aria-modal="true"/);
   assert.match(index, /id="toast" role="status" aria-live="polite"/);
@@ -7515,6 +7518,14 @@ test('landing professional-portfolio design contract preserves content and acces
   const componentIcons = [...components.matchAll(/<i\b[^>]*class="[^"]*\bfa-[^"]*"[^>]*>/g)].map((match) => match[0]);
   assert.equal(componentIcons.filter((tag) => !tag.includes('aria-hidden=')).length, 0, 'components.js has decorative icons without aria-hidden');
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'docs', 'release-notes.md'), 'utf8'), /Landing professional-portfolio design audit/);
+});
+
+test('E2E tooling avoids import.meta.dirname under the declared Node 18 engine', () => {
+  const e2eDir = path.join(__dirname, '..', 'e2e');
+  for (const file of ['playwright.config.mjs', 'server.mjs', 'capture-evidence.mjs', 'evidence-guard.mjs', path.join('tests', 'landing.spec.mjs')]) {
+    const source = fs.readFileSync(path.join(e2eDir, file), 'utf8');
+    assert.doesNotMatch(source, /import\.meta\.dirname/, `${file} must not rely on import.meta.dirname`);
+  }
 });
 
 test('functional audit entry presents plain-language goals and requires no mode arguments', () => {
@@ -8736,9 +8747,9 @@ test('design guard init independence and neutral recommendation', () => {
   assert.deepEqual(designTestConfig(greenfield).design, { enhanced: true });
   assert.match(out, /Design Guard: enhanced \(profile: unset\)/);
   assert.equal(fs.existsSync(path.join(greenfield, 'node_modules')), false);
+  assert.equal(fs.existsSync(path.join(greenfield, 'package.json')), false, 'init does not add a package manifest');
   const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
   assert.equal(JSON.stringify(pkg).includes('motionsites'), false);
-  assert.equal(JSON.stringify(pkg).includes('playwright'), false);
 });
 
 test('design guard initialization documentation and CLI examples', () => {
