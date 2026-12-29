@@ -9123,6 +9123,55 @@ test('resource transaction preserves destination on backup failure and retains b
   fs.rmSync(fixture, { recursive: true, force: true });
 });
 
+test('marker publication surfaces directory sync errors on POSIX restore', () => {
+  const api = installIntegrityApi();
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-marker-posix-sync-'));
+  const resourceRoot = path.join(fixture, '.architecture-guard');
+  fs.mkdirSync(resourceRoot, { recursive: true });
+  fs.writeFileSync(path.join(resourceRoot, 'resource.txt'), 'stable');
+  try {
+    api.publishRevisionMarker({ resourceRoot, packageVersion: '3.21.0' });
+    const markerPath = path.join(resourceRoot, '.architecture-guard-revision.json');
+    const original = fs.readFileSync(markerPath);
+    const originalOpen = fs.openSync;
+    const originalRename = fs.renameSync;
+    const originalFsync = fs.fsyncSync;
+    let renameFailed = false;
+    let directoryFd: number | undefined;
+    try {
+      fs.openSync = ((...args: unknown[]) => {
+        const fd = (originalOpen as unknown as (...values: unknown[]) => number)(...args);
+        const target = String(args[0]);
+        const flags = Number(args[1] ?? 0);
+        if (flags === fs.constants.O_RDONLY
+          && (target === resourceRoot || target.startsWith('/proc/self/fd/') || target.startsWith('/dev/fd/'))) {
+          directoryFd = fd;
+        }
+        return fd;
+      }) as unknown as typeof fs.openSync;
+      fs.renameSync = ((...args: unknown[]) => {
+        if (!renameFailed) {
+          renameFailed = true;
+          throw new Error('simulated rename failure');
+        }
+        return (originalRename as unknown as (...values: unknown[]) => unknown)(...args);
+      }) as unknown as typeof fs.renameSync;
+      fs.fsyncSync = ((fd: number) => {
+        if (fd === directoryFd) throw Object.assign(new Error('permission denied'), { code: 'EPERM' });
+        return originalFsync(fd);
+      }) as unknown as typeof fs.fsyncSync;
+      assert.throws(() => api.publishRevisionMarker({ resourceRoot, packageVersion: '3.22.0' }), /recovery-required/);
+      assert.deepEqual(fs.readFileSync(markerPath), original);
+    } finally {
+      fs.openSync = originalOpen;
+      fs.renameSync = originalRename;
+      fs.fsyncSync = originalFsync;
+    }
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
 test('marker publication keeps prior marker when restoration staging write fails', () => {
   const api = installIntegrityApi();
   const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-marker-restore-'));
@@ -10315,6 +10364,313 @@ test('resource transaction publishes marker through the validated root handle', 
     assert.equal(marker.resource_digest, `sha256:${api.computeResourceDigest(movedRoot).resource_digest}`);
     assert.equal(marker.provenance.resource_root, path.resolve(resourceRoot).normalize('NFC'));
   } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource integrity uses a portable fallback when Windows lacks Unix descriptor paths', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => { package_version?: string };
+    publishRevisionMarker: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-windows-fallback-success-'));
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalStatSync = fs.statSync;
+  try {
+    const resourceRoot = path.join(fixture, '.architecture-guard');
+    const templates = path.join(resourceRoot, 'templates');
+    const layout = path.join(resourceRoot, 'layout.md');
+    const sourceRoot = path.join(fixture, 'source');
+    fs.mkdirSync(templates, { recursive: true });
+    fs.mkdirSync(path.join(sourceRoot, 'templates'), { recursive: true });
+    fs.writeFileSync(path.join(templates, 'a.txt'), 'old a');
+    fs.writeFileSync(path.join(sourceRoot, 'templates', 'a.txt'), 'new a');
+    fs.writeFileSync(layout, 'old layout');
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    fs.statSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target === '/proc/self/fd' || target === '/dev/fd') {
+        throw Object.assign(new Error('descriptor path unavailable'), { code: 'ENOENT' });
+      }
+      return (originalStatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.statSync;
+    api.publishRevisionMarker({ resourceRoot, packageVersion: '3.21.0' });
+    assert.equal(fs.existsSync(path.join(resourceRoot, '.architecture-guard-revision.json')), true);
+    const marker = api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.22.0',
+      publishMarker: true,
+      ownedFiles: [layout],
+      beforeMarker: () => fs.writeFileSync(layout, 'new layout'),
+    });
+    assert.equal(marker.package_version, '3.22.0');
+    assert.equal(fs.readFileSync(path.join(templates, 'a.txt'), 'utf8'), 'new a');
+    assert.equal(fs.readFileSync(layout, 'utf8'), 'new layout');
+  } finally {
+    fs.statSync = originalStatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('portable Windows resource transaction restores resources when marker publication fails', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-windows-fallback-rollback-'));
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalStatSync = fs.statSync;
+  const originalRename = fs.renameSync;
+  try {
+    const resourceRoot = path.join(fixture, '.architecture-guard');
+    const templates = path.join(resourceRoot, 'templates');
+    const layout = path.join(resourceRoot, 'layout.md');
+    const sourceRoot = path.join(fixture, 'source');
+    fs.mkdirSync(templates, { recursive: true });
+    fs.mkdirSync(path.join(sourceRoot, 'templates'), { recursive: true });
+    fs.writeFileSync(path.join(templates, 'a.txt'), 'old a');
+    fs.writeFileSync(path.join(sourceRoot, 'templates', 'a.txt'), 'new a');
+    fs.writeFileSync(layout, 'old layout');
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    fs.statSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target === '/proc/self/fd' || target === '/dev/fd') {
+        throw Object.assign(new Error('descriptor path unavailable'), { code: 'ENOENT' });
+      }
+      return (originalStatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.statSync;
+    let renameFailed = false;
+    fs.renameSync = ((...args: unknown[]) => {
+      if (!renameFailed) {
+        renameFailed = true;
+        throw new Error('simulated marker rename failure');
+      }
+      return (originalRename as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.renameSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.22.0',
+      publishMarker: true,
+      ownedFiles: [layout],
+      beforeMarker: () => fs.writeFileSync(layout, 'new layout'),
+    }), /marker publication failed|recovery-required/);
+    assert.equal(renameFailed, true);
+    assert.equal(fs.readFileSync(path.join(templates, 'a.txt'), 'utf8'), 'old a');
+    assert.equal(fs.readFileSync(layout, 'utf8'), 'old layout');
+    assert.equal(fs.readdirSync(fixture).filter(name => name.includes('-backup-')).length, 0);
+  } finally {
+    fs.renameSync = originalRename;
+    fs.statSync = originalStatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('portable Windows resource transaction restores an existing destination after mid-copy failure', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-windows-fallback-midcopy-'));
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalStatSync = fs.statSync;
+  const originalCpSync = fs.cpSync;
+  try {
+    const resourceRoot = path.join(fixture, '.architecture-guard');
+    const templates = path.join(resourceRoot, 'templates');
+    const sourceRoot = path.join(fixture, 'source');
+    const sourceTemplates = path.join(sourceRoot, 'templates');
+    fs.mkdirSync(templates, { recursive: true });
+    fs.mkdirSync(sourceTemplates, { recursive: true });
+    fs.writeFileSync(path.join(templates, 'a.txt'), 'old a');
+    fs.writeFileSync(path.join(templates, 'keep.txt'), 'keep');
+    fs.writeFileSync(path.join(sourceTemplates, 'a.txt'), 'new a');
+    fs.writeFileSync(path.join(sourceTemplates, 'b.txt'), 'new b');
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    fs.statSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target === '/proc/self/fd' || target === '/dev/fd') {
+        throw Object.assign(new Error('descriptor path unavailable'), { code: 'ENOENT' });
+      }
+      return (originalStatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.statSync;
+    let failed = false;
+    fs.cpSync = ((...args: unknown[]) => {
+      const source = String(args[0]);
+      const destination = String(args[1]);
+      if (!failed && source === sourceTemplates && destination === templates) {
+        failed = true;
+        fs.writeFileSync(path.join(templates, 'a.txt'), 'new a');
+        throw new Error('simulated mid-copy failure');
+      }
+      return (originalCpSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.cpSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /simulated mid-copy failure/);
+    assert.equal(failed, true);
+    assert.equal(fs.readFileSync(path.join(templates, 'a.txt'), 'utf8'), 'old a');
+    assert.equal(fs.readFileSync(path.join(templates, 'keep.txt'), 'utf8'), 'keep');
+    assert.equal(fs.existsSync(path.join(templates, 'b.txt')), false);
+    assert.equal(fs.readdirSync(fixture).filter(name => name.includes('-backup-')).length, 0);
+  } finally {
+    fs.cpSync = originalCpSync;
+    fs.statSync = originalStatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('portable Windows resource transaction rejects a tampered backup before copying', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-windows-fallback-backup-'));
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalStatSync = fs.statSync;
+  const originalCpSync = fs.cpSync;
+  try {
+    const resourceRoot = path.join(fixture, '.architecture-guard');
+    const templates = path.join(resourceRoot, 'templates');
+    const sourceRoot = path.join(fixture, 'source');
+    fs.mkdirSync(templates, { recursive: true });
+    fs.mkdirSync(path.join(sourceRoot, 'templates'), { recursive: true });
+    fs.writeFileSync(path.join(templates, 'a.txt'), 'old a');
+    fs.writeFileSync(path.join(sourceRoot, 'templates', 'a.txt'), 'new a');
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    fs.statSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target === '/proc/self/fd' || target === '/dev/fd') {
+        throw Object.assign(new Error('descriptor path unavailable'), { code: 'ENOENT' });
+      }
+      return (originalStatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.statSync;
+    let tampered = false;
+    fs.cpSync = ((...args: unknown[]) => {
+      const source = String(args[0]);
+      const destination = String(args[1]);
+      const result = (originalCpSync as unknown as (...values: unknown[]) => unknown)(...args);
+      if (!tampered && source === templates && destination.includes('-backup-')) {
+        tampered = true;
+        fs.writeFileSync(path.join(destination, 'a.txt'), 'tampered backup');
+      }
+      return result;
+    }) as unknown as typeof fs.cpSync;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+    }), /changed during backup/);
+    assert.equal(tampered, true);
+    assert.equal(fs.readFileSync(path.join(templates, 'a.txt'), 'utf8'), 'old a');
+    assert.equal(fs.readdirSync(fixture).filter(name => name.includes('-backup-')).length, 0);
+  } finally {
+    fs.cpSync = originalCpSync;
+    fs.statSync = originalStatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('portable Windows transaction preserves symlinked resource directories with overwrite skip', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-windows-fallback-skip-'));
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalStatSync = fs.statSync;
+  try {
+    const resourceRoot = path.join(fixture, '.architecture-guard');
+    const external = path.join(fixture, 'external');
+    const sourceRoot = path.join(fixture, 'source');
+    fs.mkdirSync(resourceRoot, { recursive: true });
+    fs.mkdirSync(external);
+    fs.mkdirSync(path.join(sourceRoot, 'templates'), { recursive: true });
+    fs.writeFileSync(path.join(external, 'keep.txt'), 'external');
+    fs.writeFileSync(path.join(sourceRoot, 'templates', 'new.txt'), 'new');
+    fs.symlinkSync(external, path.join(resourceRoot, 'templates'), 'dir');
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    fs.statSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target === '/proc/self/fd' || target === '/dev/fd') {
+        throw Object.assign(new Error('descriptor path unavailable'), { code: 'ENOENT' });
+      }
+      return (originalStatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.statSync;
+    const result = api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'skip',
+      packageVersion: '3.21.0',
+      publishMarker: true,
+    });
+    assert.equal(result, null);
+    assert.equal(fs.lstatSync(path.join(resourceRoot, 'templates')).isSymbolicLink(), true);
+    assert.equal(fs.readFileSync(path.join(external, 'keep.txt'), 'utf8'), 'external');
+    assert.equal(fs.existsSync(path.join(external, 'new.txt')), false);
+    assert.equal(fs.existsSync(path.join(resourceRoot, '.architecture-guard-revision.json')), false);
+  } finally {
+    fs.statSync = originalStatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('portable Windows transaction supports a symlinked workspace target with owned files', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-windows-fallback-symlink-target-'));
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalStatSync = fs.statSync;
+  try {
+    const realWorkspace = path.join(fixture, 'real-workspace');
+    const linkedWorkspace = path.join(fixture, 'linked-workspace');
+    const resourceRoot = path.join(linkedWorkspace, '.architecture-guard');
+    const layout = path.join(resourceRoot, 'layout.md');
+    const sourceRoot = path.join(fixture, 'source');
+    fs.mkdirSync(path.join(realWorkspace, '.architecture-guard', 'templates'), { recursive: true });
+    fs.mkdirSync(path.join(sourceRoot, 'templates'), { recursive: true });
+    fs.symlinkSync(realWorkspace, linkedWorkspace, 'dir');
+    fs.writeFileSync(layout, 'old layout');
+    fs.writeFileSync(path.join(sourceRoot, 'templates', 'a.txt'), 'new a');
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    fs.statSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target === '/proc/self/fd' || target === '/dev/fd') {
+        throw Object.assign(new Error('descriptor path unavailable'), { code: 'ENOENT' });
+      }
+      return (originalStatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.statSync;
+    api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot,
+      resourceDirs: ['templates'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: true,
+      ownedFiles: [layout],
+      beforeMarker: () => fs.writeFileSync(layout, 'new layout'),
+    });
+    assert.equal(fs.readFileSync(layout, 'utf8'), 'new layout');
+    assert.equal(fs.readFileSync(path.join(realWorkspace, '.architecture-guard', 'templates', 'a.txt'), 'utf8'), 'new a');
+  } finally {
+    fs.statSync = originalStatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
     fs.rmSync(fixture, { recursive: true, force: true });
   }
 });

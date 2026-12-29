@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { canonicalRelativePath, readStableFileDescriptor } from './resource-integrity';
+import { canonicalRelativePath, readStableFileDescriptor, readStableResource } from './resource-integrity';
 
 export interface ResolveOptions {
   path?: boolean;
@@ -70,7 +70,7 @@ function ensureWithinBounds(targetPath: string, allowedDirs: string[]): boolean 
   });
 }
 
-function descriptorDirectoryBase(): string {
+function descriptorDirectoryBase(): string | null {
   for (const candidate of ['/proc/self/fd', '/dev/fd']) {
     try {
       if (fs.statSync(candidate).isDirectory()) return candidate;
@@ -78,11 +78,10 @@ function descriptorDirectoryBase(): string {
       /* try the next descriptor path */
     }
   }
-  throw new Error('Descriptor-relative resource reads are unavailable');
+  return null;
 }
 
-function openTraversedFile(candidate: string): { fd: number; realPath: string } {
-  const descriptorBase = descriptorDirectoryBase();
+function openTraversedFile(candidate: string, descriptorBase: string): { fd: number; realPath: string } {
   const directoryFlags = fs.constants.O_RDONLY | (fs.constants.O_DIRECTORY ?? 0) | (fs.constants.O_NOFOLLOW ?? 0);
   let targetPath = path.resolve(candidate);
   for (let symlinks = 0; symlinks <= 40; symlinks++) {
@@ -137,7 +136,21 @@ function openTraversedFile(candidate: string): { fd: number; realPath: string } 
 }
 
 function readApprovedResource(candidate: string, allowedDirs: string[]): string {
-  const { fd, realPath } = openTraversedFile(candidate);
+  const descriptorBase = descriptorDirectoryBase();
+  if (!descriptorBase) {
+    if (process.platform !== 'win32') throw new Error('Descriptor-relative resource reads are unavailable');
+    const real = fs.realpathSync(candidate);
+    if (!ensureWithinBounds(real, allowedDirs)) {
+      throw new Error(`Resource path escapes allowed roots: ${candidate}`);
+    }
+    const content = readStableResource(real);
+    const after = fs.realpathSync(candidate);
+    if (after !== real || !ensureWithinBounds(after, allowedDirs)) {
+      throw new Error(`Resource path changed during read: ${candidate}`);
+    }
+    return content.toString('utf8');
+  }
+  const { fd, realPath } = openTraversedFile(candidate, descriptorBase);
   try {
     if (!ensureWithinBounds(realPath, allowedDirs)) {
       throw new Error(`Resource path escapes allowed roots: ${candidate}`);

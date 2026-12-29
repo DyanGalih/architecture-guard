@@ -272,6 +272,84 @@ test('resource and manifest resolution and listing reject symlink escapes', () =
   }
 });
 
+test('resolver uses a portable fallback when Windows lacks Unix descriptor paths', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-resolve-windows-fallback-'));
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalStatSync = fs.statSync;
+  try {
+    const root = path.join(base, 'workspace');
+    const localDir = path.join(root, '.architecture-guard', 'templates');
+    fs.mkdirSync(localDir, { recursive: true });
+    fs.writeFileSync(path.join(localDir, 'portable.md'), '# Portable');
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    fs.statSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target === '/proc/self/fd' || target === '/dev/fd') {
+        throw Object.assign(new Error('descriptor path unavailable'), { code: 'ENOENT' });
+      }
+      return (originalStatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.statSync;
+    const result = resolveResource('template', 'portable.md', { target: root });
+    assert.equal(result.content, '# Portable');
+  } finally {
+    fs.statSync = originalStatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('Windows portable resolver rejects a parent swap detected during read', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-resolve-windows-swap-'));
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalStatSync = fs.statSync;
+  const originalLstatSync = fs.lstatSync;
+  const originalRealpathSync = fs.realpathSync;
+  try {
+    const root = path.join(base, 'workspace');
+    const localDir = path.join(root, '.architecture-guard', 'templates');
+    const movedDir = path.join(root, '.architecture-guard', 'templates-moved');
+    const external = path.join(base, 'external');
+    fs.mkdirSync(localDir, { recursive: true });
+    fs.mkdirSync(external);
+    fs.writeFileSync(path.join(localDir, 'portable.md'), '# Safe');
+    fs.writeFileSync(path.join(external, 'portable.md'), '# Leaked');
+    const targetFile = path.join(localDir, 'portable.md');
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    fs.statSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (target === '/proc/self/fd' || target === '/dev/fd') {
+        throw Object.assign(new Error('descriptor path unavailable'), { code: 'ENOENT' });
+      }
+      return (originalStatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.statSync;
+    let targetRealpathChecked = false;
+    fs.realpathSync = ((...args: unknown[]) => {
+      const result = (originalRealpathSync as unknown as (...values: unknown[]) => unknown)(...args);
+      if (String(args[0]) === targetFile) targetRealpathChecked = true;
+      return result;
+    }) as unknown as typeof fs.realpathSync;
+    let swapped = false;
+    fs.lstatSync = ((...args: unknown[]) => {
+      const target = String(args[0]);
+      if (!swapped && targetRealpathChecked && target === targetFile) {
+        swapped = true;
+        fs.renameSync(localDir, movedDir);
+        fs.symlinkSync(external, localDir, 'dir');
+      }
+      return (originalLstatSync as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.lstatSync;
+    assert.throws(() => resolveResource('template', 'portable.md', { target: root }), /Resource path changed during read/);
+    assert.equal(swapped, true);
+    assert.equal(fs.readFileSync(path.join(external, 'portable.md'), 'utf8'), '# Leaked');
+  } finally {
+    fs.lstatSync = originalLstatSync;
+    fs.realpathSync = originalRealpathSync;
+    fs.statSync = originalStatSync;
+    if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor);
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
 test('resolver reads through descriptor traversal despite a parent symlink swap', () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-resolve-swap-'));
   try {

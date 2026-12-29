@@ -548,7 +548,7 @@ function snapshotMarker(destination: string): MarkerSnapshot {
   return { exists: true, bytes: readStableFile(destination), mode: stat.mode & 0o777 };
 }
 
-function syncDirectory(directory: string): void {
+function syncDirectory(directory: string, windowsPortable = false): void {
   try {
     const fd = fs.openSync(directory, fs.constants.O_RDONLY);
     try {
@@ -558,18 +558,21 @@ function syncDirectory(directory: string): void {
     }
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
-    if (code !== 'EINVAL' && code !== 'ENOTSUP' && code !== 'EISDIR') throw error;
+    const unsupported = code === 'EINVAL' || code === 'ENOTSUP' || code === 'EISDIR';
+    const portableWindowsDirectorySync = windowsPortable && process.platform === 'win32'
+      && (code === 'EPERM' || code === 'EACCES');
+    if (!unsupported && !portableWindowsDirectorySync) throw error;
   }
 }
 
-function restoreMarker(destination: string, snapshot: MarkerSnapshot): void {
+function restoreMarker(destination: string, snapshot: MarkerSnapshot, windowsPortable = false): void {
   const directory = path.dirname(destination);
   const current = fs.lstatSync(destination, { throwIfNoEntry: false });
   if (current?.isDirectory() && !current.isSymbolicLink()) fail(`marker restore target is a directory: ${destination}`);
   if (!snapshot.exists) {
     if (current) {
       fs.unlinkSync(destination);
-      syncDirectory(directory);
+      syncDirectory(directory, windowsPortable);
     }
     return;
   }
@@ -582,7 +585,7 @@ function restoreMarker(destination: string, snapshot: MarkerSnapshot): void {
     fs.closeSync(fd);
     fd = undefined;
     fs.renameSync(temporary, destination);
-    syncDirectory(directory);
+    syncDirectory(directory, windowsPortable);
   } catch (error) {
     if (fd !== undefined) fs.closeSync(fd);
     try { fs.unlinkSync(temporary); } catch { /* preserve the restore failure */ }
@@ -672,6 +675,64 @@ function publishRevisionMarkerWithHandle(
   return marker;
 }
 
+function publishRevisionMarkerPortable(
+  resourceRoot: string,
+  options: {
+    packageVersion: string;
+    packageRevision?: string;
+    configuredExclusions?: string[];
+  },
+): RevisionMarker {
+  if (options.configuredExclusions?.length) {
+    fail('configured exclusions are not supported by revision inspection');
+  }
+  const initialRootStat = fs.lstatSync(resourceRoot);
+  if (initialRootStat.isSymbolicLink() || !initialRootStat.isDirectory()) fail(`resource root is not a real directory: ${resourceRoot}`);
+  const rootIdentity = directoryIdentity(initialRootStat);
+  const assertRoot = () => {
+    const stat = fs.lstatSync(resourceRoot, { throwIfNoEntry: false });
+    if (!stat || stat.isSymbolicLink() || !stat.isDirectory() || directoryIdentity(stat) !== rootIdentity) {
+      fail(`resource root changed during marker publication: ${resourceRoot}`);
+    }
+  };
+  assertRoot();
+  let publicationFd: number | undefined;
+  const marker = buildRevisionMarker({
+    resourceRoot,
+    packageVersion: options.packageVersion,
+    packageRevision: options.packageRevision,
+    resourceDigest: resourceDigest(resourceRoot, options.configuredExclusions),
+  });
+  const bytes = Buffer.from(canonicalJson(marker), 'utf8');
+  const destination = markerPath(resourceRoot);
+  const priorMarker = snapshotMarker(destination);
+  const temporary = path.join(resourceRoot, `.${MARKER_NAME}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
+  try {
+    assertRoot();
+    publicationFd = fs.openSync(temporary, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL, 0o644);
+    fs.writeFileSync(publicationFd, bytes);
+    fs.fsyncSync(publicationFd);
+    fs.closeSync(publicationFd);
+    publicationFd = undefined;
+    assertRoot();
+    fs.renameSync(temporary, destination);
+    syncDirectory(resourceRoot, true);
+    if (!readStableFile(destination).equals(bytes)) fail('published marker verification failed');
+  } catch (error) {
+    if (publicationFd !== undefined) fs.closeSync(publicationFd);
+    try { fs.unlinkSync(temporary); } catch { /* preserve the original failure */ }
+    try {
+      restoreMarker(destination, priorMarker, true);
+    } catch (restoreError) {
+      const recovery = new Error('Resource integrity: recovery-required', { cause: error }) as Error & { restoreError?: unknown };
+      recovery.restoreError = restoreError;
+      throw recovery;
+    }
+    throw new Error('Resource integrity: marker publication failed', { cause: error });
+  }
+  return marker;
+}
+
 export function publishRevisionMarker(options: {
   resourceRoot: string;
   packageVersion: string;
@@ -682,6 +743,7 @@ export function publishRevisionMarker(options: {
     fail('configured exclusions are not supported by revision inspection');
   }
   const resourceRoot = path.resolve(options.resourceRoot);
+  if (usesPortableWindowsFallback()) return publishRevisionMarkerPortable(resourceRoot, options);
   const rootHandle = openAnchoredDirectory(resourceRoot);
   try {
     return publishRevisionMarkerWithHandle(resourceRoot, rootHandle, options);
@@ -931,6 +993,10 @@ function requireDescriptorBase(): string {
   return descriptorBase;
 }
 
+function usesPortableWindowsFallback(): boolean {
+  return process.platform === 'win32' && descriptorDirectoryBase() === null;
+}
+
 function syncDirectoryHandle(fd: number): void {
   try {
     fs.fsyncSync(fd);
@@ -1065,6 +1131,47 @@ function restoreOwnedFileState(baseHandle: OwnedBaseHandle, relativeParts: strin
   });
 }
 
+function capturePortableOwnedFileState(filePath: string): OwnedFileState {
+  try {
+    const stat = fs.lstatSync(filePath, { throwIfNoEntry: false });
+    if (!stat) return { existed: false };
+    if (stat.isSymbolicLink() || !stat.isFile()) fail(`owned file is not a regular file: ${filePath}`);
+    const content = readStableFile(filePath);
+    const after = fs.lstatSync(filePath);
+    if (after.isSymbolicLink() || !after.isFile()) fail(`owned file changed during capture: ${filePath}`);
+    return { existed: true, content, mode: after.mode & 0o777 };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { existed: false };
+    throw error;
+  }
+}
+
+function restorePortableOwnedFileState(filePath: string, state: OwnedFileState): void {
+  if (!state.existed) {
+    try {
+      const stat = fs.lstatSync(filePath, { throwIfNoEntry: false });
+      if (!stat) return;
+      if (stat.isSymbolicLink() || !stat.isFile()) fail(`owned file rollback target is not a regular file: ${filePath}`);
+      fs.unlinkSync(filePath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+      throw error;
+    }
+    return;
+  }
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const stat = fs.lstatSync(filePath, { throwIfNoEntry: false });
+  if (stat?.isSymbolicLink() || (stat && !stat.isFile())) fail(`owned file rollback target is not a regular file: ${filePath}`);
+  const fd = fs.openSync(filePath, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | (fs.constants.O_NOFOLLOW ?? 0), state.mode ?? 0o644);
+  try {
+    fs.writeFileSync(fd, state.content ?? Buffer.alloc(0));
+    if (state.mode !== undefined) fs.fchmodSync(fd, state.mode);
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 type ResourceDirectoryEntryState =
   | { kind: 'directory' }
   | { kind: 'file'; content: Buffer; mode: number }
@@ -1165,7 +1272,66 @@ function captureOpenDirectoryState(fd: number, descriptorBase: string): Resource
   return state;
 }
 
+function capturePortableDirectoryState(rootPath: string): ResourceDirectoryState | null {
+  const rootStat = fs.lstatSync(rootPath, { throwIfNoEntry: false });
+  if (!rootStat) return null;
+  if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) fail(`resource destination is not a real directory: ${rootPath}`);
+  const state: ResourceDirectoryState = new Map();
+  const walk = (dir: string, prefix: string) => {
+    for (const name of fs.readdirSync(dir).sort(utf8Compare)) {
+      const relative = prefix ? `${prefix}/${name}` : name;
+      const absolute = path.join(dir, name);
+      const stat = fs.lstatSync(absolute, { throwIfNoEntry: false });
+      if (!stat) fail(`resource path changed during inspection: ${relative}`);
+      if (stat.isSymbolicLink()) {
+        state.set(relative, { kind: 'symlink', target: fs.readlinkSync(absolute) });
+      } else if (stat.isDirectory()) {
+        state.set(relative, { kind: 'directory' });
+        walk(absolute, relative);
+      } else if (stat.isFile()) {
+        state.set(relative, { kind: 'file', content: readStableFile(absolute), mode: stat.mode & 0o777 });
+      } else {
+        state.set(relative, { kind: 'other', identity: statIdentity(stat) });
+      }
+    }
+  };
+  walk(rootPath, '');
+  return state;
+}
+
+function assertPortablePath(
+  rootPath: string,
+  expectedRootIdentity: string,
+  relativeParts: string[],
+  display: string,
+  requireDirectoryLeaf = false,
+  allowLeafSymlink = false,
+): void {
+  const rootStat = fs.lstatSync(rootPath, { throwIfNoEntry: false });
+  if (!rootStat || rootStat.isSymbolicLink() || !rootStat.isDirectory()
+    || directoryIdentity(rootStat) !== expectedRootIdentity) {
+    fail(`resource root changed during transaction: ${display}`);
+  }
+  let current = rootPath;
+  for (let index = 0; index < relativeParts.length; index++) {
+    current = path.join(current, relativeParts[index]);
+    const stat = fs.lstatSync(current, { throwIfNoEntry: false });
+    if (!stat) return;
+    if (stat.isSymbolicLink()) {
+      if (!(allowLeafSymlink && index === relativeParts.length - 1)) {
+        fail(`resource path is not safely contained: ${display}`);
+      }
+      continue;
+    }
+    if (index < relativeParts.length - 1 && !stat.isDirectory()) fail(`resource path is not a directory: ${display}`);
+    if (index === relativeParts.length - 1 && requireDirectoryLeaf && !stat.isDirectory()) {
+      fail(`resource destination is not a directory: ${display}`);
+    }
+  }
+}
+
 function captureResourceDirectoryState(rootPath: string): ResourceDirectoryState | null {
+  if (usesPortableWindowsFallback()) return capturePortableDirectoryState(rootPath);
   const descriptorBase = requireDescriptorBase();
   const directoryFlags = fs.constants.O_RDONLY | (fs.constants.O_DIRECTORY ?? 0) | (fs.constants.O_NOFOLLOW ?? 0);
   let fd: number;
@@ -1471,6 +1637,7 @@ export function installResourceTransaction(options: {
 }): RevisionMarker | null {
   const resourceRoot = path.resolve(options.resourceRoot);
   const sourceRoot = path.resolve(options.sourceRoot);
+  if (usesPortableWindowsFallback()) return installResourceTransactionPortable(options, resourceRoot, sourceRoot);
   fs.mkdirSync(resourceRoot, { recursive: true });
   const rootStat = fs.lstatSync(resourceRoot);
   if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) fail(`resource root is not a real directory: ${resourceRoot}`);
@@ -1955,6 +2122,391 @@ export function installResourceTransaction(options: {
       try { fs.closeSync(backupFd); } catch { /* bounded descriptor cleanup */ }
     }
     try { fs.closeSync(rootHandle.fd); } catch { /* bounded descriptor cleanup */ }
+  }
+  cleanupBackup();
+  return committedResult;
+}
+
+function installResourceTransactionPortable(
+  options: {
+    resourceRoot: string;
+    sourceRoot: string;
+    resourceDirs: string[];
+    overwrite?: string;
+    packageVersion: string;
+    packageRevision?: string;
+    publishMarker?: boolean;
+    beforeMarker?: () => void;
+    ownedFiles?: string[];
+    hooks?: { beforeOwnedSnapshot?: () => void; beforeOwnedRestore?: () => void };
+  },
+  resourceRoot: string,
+  sourceRoot: string,
+): RevisionMarker | null {
+  fs.mkdirSync(resourceRoot, { recursive: true });
+  const rootStat = fs.lstatSync(resourceRoot);
+  if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) fail(`resource root is not a real directory: ${resourceRoot}`);
+  const rootIdentity = directoryIdentity(rootStat);
+  const backup = path.join(path.dirname(resourceRoot), `.${path.basename(resourceRoot)}-backup-${process.pid}-${crypto.randomBytes(6).toString('hex')}`);
+  const markerDestination = markerPath(resourceRoot);
+  const priorMarker = snapshotMarker(markerDestination);
+  let backupCreated = false;
+  let backupIdentity = '';
+  let retainBackup = false;
+  type PortableDirectorySnapshot = {
+    relativeParts: string[];
+    destination: string;
+    existed: boolean;
+    originalState: ResourceDirectoryState | null;
+    expectedState: ResourceDirectoryState;
+    createdByTransaction: boolean;
+  };
+  const previous = new Map<string, PortableDirectorySnapshot>();
+  type PortableOwnedSnapshot = {
+    target: string;
+    base: string;
+    baseIdentity: string;
+    relativeParts: string[];
+    original: OwnedFileState;
+    touched: boolean;
+    transactionState?: OwnedFileState;
+  };
+  const ownedFileSnapshots = new Map<string, PortableOwnedSnapshot>();
+  let hasPreservedSkipDestination = false;
+  let committedResult: RevisionMarker | null;
+  const cleanupBackup = () => {
+    if (!backupCreated || retainBackup) return;
+    try {
+      const stat = fs.lstatSync(backup, { throwIfNoEntry: false });
+      if (!stat || stat.isSymbolicLink() || !stat.isDirectory() || directoryIdentity(stat) !== backupIdentity) {
+        fail(`backup path changed before cleanup: ${backup}`);
+      }
+      fs.rmSync(backup, { recursive: true, force: false });
+    } catch (cleanupError) {
+      retainBackup = true;
+      const recovery = new Error(`Resource integrity: recovery-required (backup retained at ${backup})`, { cause: cleanupError }) as Error & { rollbackError?: unknown; backupPath?: string };
+      recovery.rollbackError = cleanupError;
+      recovery.backupPath = backup;
+      throw recovery;
+    }
+  };
+  try {
+    fs.mkdirSync(backup, { recursive: false, mode: 0o700 });
+    const backupStat = fs.lstatSync(backup);
+    if (backupStat.isSymbolicLink() || !backupStat.isDirectory()) fail(`backup path is not a real directory: ${backup}`);
+    backupIdentity = directoryIdentity(backupStat);
+    backupCreated = true;
+    const ownedRoot = path.dirname(resourceRoot);
+    const ownedRoots = [ownedRoot];
+    try {
+      const ownedReal = fs.realpathSync(ownedRoot);
+      if (!ownedRoots.includes(ownedReal)) ownedRoots.push(ownedReal);
+    } catch {
+      /* the lexical root check still applies */
+    }
+    const descriptors: Array<{ index: number; target: string; base: string; baseIdentity: string; relativeParts: string[] }> = [];
+    for (const [index, file] of (options.ownedFiles ?? []).entries()) {
+      const target = path.resolve(file);
+      const lexicalBase = ownedRoots.find(rootPath => pathInside(rootPath, target));
+      if (!lexicalBase) fail(`owned file is outside target root: ${file}`);
+      const relativeParts = path.relative(lexicalBase, target).split(path.sep).filter(Boolean);
+      if (relativeParts.length === 0) fail(`owned file is outside target root: ${file}`);
+      const base = fs.realpathSync(lexicalBase);
+      const baseStat = fs.lstatSync(base);
+      if (baseStat.isSymbolicLink() || !baseStat.isDirectory()) fail(`owned file base is not a real directory: ${file}`);
+      const baseIdentity = directoryIdentity(baseStat);
+      const realTarget = path.join(base, ...relativeParts);
+      assertPortablePath(base, baseIdentity, relativeParts, file);
+      const stat = fs.lstatSync(realTarget, { throwIfNoEntry: false });
+      if (stat?.isDirectory()) continue;
+      descriptors.push({ index, target, base, baseIdentity, relativeParts });
+    }
+    options.hooks?.beforeOwnedSnapshot?.();
+    for (const descriptor of descriptors) {
+      assertPortablePath(descriptor.base, descriptor.baseIdentity, descriptor.relativeParts, descriptor.target);
+      const original = capturePortableOwnedFileState(path.join(descriptor.base, ...descriptor.relativeParts));
+      if (original.existed) {
+        const fileBackup = path.join(backup, 'files', `${descriptor.index}`);
+        fs.mkdirSync(path.dirname(fileBackup), { recursive: true });
+        fs.writeFileSync(fileBackup, original.content ?? Buffer.alloc(0));
+        if (original.mode !== undefined) fs.chmodSync(fileBackup, original.mode);
+      }
+      ownedFileSnapshots.set(descriptor.target, {
+        target: descriptor.target,
+        base: descriptor.base,
+        baseIdentity: descriptor.baseIdentity,
+        relativeParts: descriptor.relativeParts,
+        original,
+        touched: false,
+      });
+    }
+    for (const [directoryIndex, directory] of options.resourceDirs.entries()) {
+      const relative = canonicalRelativePath(directory);
+      const relativeParts = relative.split('/');
+      const destination = path.join(resourceRoot, ...relativeParts);
+      const destinationStat = fs.lstatSync(destination, { throwIfNoEntry: false });
+      if (options.overwrite === 'skip' && destinationStat) {
+        assertPortablePath(resourceRoot, rootIdentity, relativeParts, relative, false, true);
+        hasPreservedSkipDestination = true;
+        continue;
+      }
+      assertPortablePath(resourceRoot, rootIdentity, relativeParts, relative);
+      const source = containedPath(sourceRoot, relative);
+      const sourceStat = fs.lstatSync(source);
+      if (sourceStat.isSymbolicLink() || !sourceStat.isDirectory()) fail(`resource source is not a directory: ${relative}`);
+      if (destinationStat?.isSymbolicLink()) fail(`resource destination is a symlink: ${relative}`);
+      const originalState = destinationStat ? capturePortableDirectoryState(destination) : null;
+      const backupPath = path.join(backup, ...relativeParts);
+      if (originalState) {
+        assertPortablePath(resourceRoot, rootIdentity, relativeParts, relative);
+        fs.mkdirSync(path.dirname(backupPath), { recursive: true });
+        fs.cpSync(destination, backupPath, { recursive: true, force: true, verbatimSymlinks: true });
+        if (!sameResourceDirectoryState(originalState, capturePortableDirectoryState(backupPath))) {
+          fail(`resource destination changed during backup: ${relative}`);
+        }
+      }
+      const preserveDesignOverride = options.overwrite !== 'replace' && relative === 'templates'
+        && originalState?.has('ui_governance.md') === true;
+      const force = relative !== 'ui-templates' || options.overwrite === 'replace';
+      const expectedState = deriveExpectedResourceDirectoryState({
+        stageRoot: path.join(backup, 'stages', String(directoryIndex)),
+        source,
+        originalState,
+        preserveDesignOverride,
+        force,
+      });
+      previous.set(relative, {
+        relativeParts,
+        destination,
+        existed: originalState !== null,
+        originalState,
+        expectedState,
+        createdByTransaction: originalState === null,
+      });
+      for (const snapshot of ownedFileSnapshots.values()) {
+        if (!pathInside(destination, snapshot.target)) continue;
+        snapshot.touched = true;
+        const relativeOwned = path.relative(destination, snapshot.target).split(path.sep).join('/');
+        snapshot.transactionState = ownedFileStateFromExpectedDirectoryEntry(expectedState.get(relativeOwned), snapshot.target);
+      }
+      assertPortablePath(resourceRoot, rootIdentity, relativeParts, relative);
+      fs.cpSync(source, destination, {
+        recursive: true,
+        force,
+        filter: sourcePath => !preserveDesignOverride || path.relative(source, sourcePath) !== 'ui_governance.md',
+      });
+      assertPortablePath(resourceRoot, rootIdentity, relativeParts, relative);
+    }
+    if (options.beforeMarker) {
+      const preHookStates = new Map<PortableOwnedSnapshot, OwnedFileState>();
+      for (const snapshot of ownedFileSnapshots.values()) {
+        assertPortablePath(snapshot.base, snapshot.baseIdentity, snapshot.relativeParts, snapshot.target);
+        preHookStates.set(snapshot, capturePortableOwnedFileState(path.join(snapshot.base, ...snapshot.relativeParts)));
+      }
+      let hookFailed = false;
+      let hookError: unknown;
+      try {
+        options.beforeMarker();
+      } catch (error) {
+        hookFailed = true;
+        hookError = error;
+      }
+      for (const [snapshot, before] of preHookStates) {
+        try {
+          assertPortablePath(snapshot.base, snapshot.baseIdentity, snapshot.relativeParts, snapshot.target);
+          const current = capturePortableOwnedFileState(path.join(snapshot.base, ...snapshot.relativeParts));
+          if (!sameOwnedFileState(before, current)) {
+            snapshot.touched = true;
+            snapshot.transactionState = current;
+          }
+        } catch (error) {
+          snapshot.touched = true;
+          if (!hookFailed) {
+            hookFailed = true;
+            hookError = error;
+          }
+        }
+      }
+      if (hookFailed) throw hookError;
+    }
+    assertPortablePath(resourceRoot, rootIdentity, [], resourceRoot);
+    if (options.publishMarker === false) {
+      committedResult = null;
+    } else if (hasPreservedSkipDestination) {
+      console.warn(PRESERVED_RESOURCE_SYMLINK_WARNING);
+      committedResult = null;
+    } else {
+      committedResult = publishRevisionMarkerPortable(resourceRoot, {
+        packageVersion: options.packageVersion,
+        packageRevision: options.packageRevision,
+      });
+    }
+  } catch (error) {
+    let rollbackError: unknown;
+    for (const snapshot of ownedFileSnapshots.values()) {
+      if (!snapshot.touched || snapshot.transactionState !== undefined) continue;
+      try {
+        assertPortablePath(snapshot.base, snapshot.baseIdentity, snapshot.relativeParts, snapshot.target);
+        snapshot.transactionState = capturePortableOwnedFileState(path.join(snapshot.base, ...snapshot.relativeParts));
+      } catch (captureError) {
+        rollbackError = captureError;
+      }
+    }
+    for (const directorySnapshot of previous.values()) {
+      const relative = directorySnapshot.relativeParts.join('/');
+      let skipDirectoryRollback = false;
+      for (const snapshot of ownedFileSnapshots.values()) {
+        if (!snapshot.touched || !pathInside(directorySnapshot.destination, snapshot.target)) continue;
+        try {
+          assertPortablePath(snapshot.base, snapshot.baseIdentity, snapshot.relativeParts, snapshot.target);
+          const current = capturePortableOwnedFileState(path.join(snapshot.base, ...snapshot.relativeParts));
+          if (!sameOwnedFileState(current, snapshot.original)
+            && (!snapshot.transactionState || !sameOwnedFileState(current, snapshot.transactionState))) {
+            rollbackError = new Error(`Resource integrity: owned file changed outside transaction: ${snapshot.target}`);
+            skipDirectoryRollback = true;
+          }
+        } catch (checkError) {
+          rollbackError = checkError;
+          skipDirectoryRollback = true;
+        }
+      }
+      if (skipDirectoryRollback) continue;
+      try {
+        assertPortablePath(resourceRoot, rootIdentity, directorySnapshot.relativeParts, relative);
+        const currentState = capturePortableDirectoryState(directorySnapshot.destination);
+        if (sameResourceDirectoryState(currentState, directorySnapshot.originalState)) continue;
+        const createdPartial = directorySnapshot.createdByTransaction
+          && directorySnapshot.originalState === null
+          && currentState !== null
+          && resourceDirectoryStateMatchesExpectedSubset(currentState, directorySnapshot.expectedState);
+        const existingPartial = !directorySnapshot.createdByTransaction
+          && directorySnapshot.originalState !== null
+          && currentState !== null
+          && resourceDirectoryStateMatchesPartialOverlay(
+            currentState,
+            directorySnapshot.originalState,
+            directorySnapshot.expectedState,
+          );
+        const partial = createdPartial || existingPartial;
+        if (!sameResourceDirectoryState(currentState, directorySnapshot.expectedState) && !partial) {
+          rollbackError = new Error(`Resource integrity: resource directory changed outside transaction: ${relative}`);
+          continue;
+        }
+        const verifiedExpectedState = partial ? currentState! : directorySnapshot.expectedState;
+        const parent = path.dirname(directorySnapshot.destination);
+        const base = path.basename(directorySnapshot.destination);
+        const suffix = `${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
+        const restoreParent = path.join(parent, `.${base}.rollback-restore-${suffix}`);
+        const quarantine = path.join(parent, `.${base}.rollback-old-${suffix}`);
+        let quarantineMoved = false;
+        let restoreParentCreated = false;
+        try {
+          if (directorySnapshot.existed) {
+            fs.mkdirSync(restoreParent, { recursive: false, mode: 0o700 });
+            restoreParentCreated = true;
+            const restoreTemp = path.join(restoreParent, base);
+            assertPortablePath(resourceRoot, rootIdentity, directorySnapshot.relativeParts, relative);
+            fs.cpSync(path.join(backup, ...directorySnapshot.relativeParts), restoreTemp, {
+              recursive: true,
+              force: false,
+              verbatimSymlinks: true,
+            });
+            if (!sameResourceDirectoryState(capturePortableDirectoryState(restoreTemp), directorySnapshot.originalState)) {
+              fail(`resource backup state does not match original: ${relative}`);
+            }
+            const recheckedState = capturePortableDirectoryState(directorySnapshot.destination);
+            if (sameResourceDirectoryState(recheckedState, directorySnapshot.originalState)) continue;
+            if (!sameResourceDirectoryState(recheckedState, verifiedExpectedState)) {
+              rollbackError = new Error(`Resource integrity: resource directory changed outside transaction: ${relative}`);
+              continue;
+            }
+            if (currentState !== null) {
+              fs.renameSync(directorySnapshot.destination, quarantine);
+              quarantineMoved = true;
+              if (!sameResourceDirectoryState(capturePortableDirectoryState(quarantine), verifiedExpectedState)) {
+                rollbackError = new Error(`Resource integrity: resource directory changed outside transaction: ${relative}`);
+                continue;
+              }
+            }
+            if (fs.lstatSync(directorySnapshot.destination, { throwIfNoEntry: false })) {
+              rollbackError = new Error(`Resource integrity: resource directory was recreated outside transaction: ${relative}`);
+              continue;
+            }
+            fs.renameSync(restoreTemp, directorySnapshot.destination);
+          } else if (currentState !== null) {
+            fs.renameSync(directorySnapshot.destination, quarantine);
+            quarantineMoved = true;
+            if (!sameResourceDirectoryState(capturePortableDirectoryState(quarantine), verifiedExpectedState)) {
+              rollbackError = new Error(`Resource integrity: resource directory changed outside transaction: ${relative}`);
+              continue;
+            }
+          }
+          if (quarantineMoved) {
+            if (!sameResourceDirectoryState(capturePortableDirectoryState(quarantine), verifiedExpectedState)) {
+              rollbackError = new Error(`Resource integrity: resource directory changed outside transaction: ${relative}`);
+            } else {
+              fs.rmSync(quarantine, { recursive: true, force: false });
+              quarantineMoved = false;
+            }
+          }
+        } catch (resourceRollbackError) {
+          rollbackError = resourceRollbackError;
+        } finally {
+          if (restoreParentCreated) {
+            try { fs.rmSync(restoreParent, { recursive: true, force: false }); } catch (cleanupError) {
+              rollbackError = rollbackError ?? cleanupError;
+            }
+          }
+          if (quarantineMoved) {
+            try {
+              if (!fs.lstatSync(directorySnapshot.destination, { throwIfNoEntry: false })) {
+                fs.renameSync(quarantine, directorySnapshot.destination);
+              } else {
+                rollbackError = rollbackError ?? new Error(`Resource integrity: quarantined rollback directory retained: ${quarantine}`);
+              }
+            } catch (restoreQuarantineError) {
+              rollbackError = rollbackError ?? restoreQuarantineError;
+            }
+          }
+        }
+      } catch (resourceRollbackError) {
+        rollbackError = resourceRollbackError;
+      }
+    }
+    try {
+      restoreMarker(markerDestination, priorMarker, true);
+    } catch (markerRollbackError) {
+      rollbackError = markerRollbackError;
+    }
+    try {
+      options.hooks?.beforeOwnedRestore?.();
+    } catch (hookError) {
+      rollbackError = hookError;
+    }
+    for (const snapshot of ownedFileSnapshots.values()) {
+      if (!snapshot.touched) continue;
+      try {
+        assertPortablePath(snapshot.base, snapshot.baseIdentity, snapshot.relativeParts, snapshot.target);
+        const current = capturePortableOwnedFileState(path.join(snapshot.base, ...snapshot.relativeParts));
+        if (sameOwnedFileState(current, snapshot.original)) continue;
+        if (!snapshot.transactionState || !sameOwnedFileState(current, snapshot.transactionState)) {
+          fail(`owned file changed outside transaction: ${snapshot.target}`);
+        }
+        assertPortablePath(snapshot.base, snapshot.baseIdentity, snapshot.relativeParts, snapshot.target);
+        restorePortableOwnedFileState(path.join(snapshot.base, ...snapshot.relativeParts), snapshot.original);
+      } catch (fileRollbackError) {
+        rollbackError = fileRollbackError;
+      }
+    }
+    if (rollbackError) {
+      retainBackup = true;
+      const recovery = new Error(`Resource integrity: recovery-required (backup retained at ${backup})`, { cause: error }) as Error & { rollbackError?: unknown; backupPath?: string };
+      recovery.rollbackError = rollbackError;
+      recovery.backupPath = backup;
+      throw recovery;
+    }
+    cleanupBackup();
+    throw error;
   }
   cleanupBackup();
   return committedResult;
