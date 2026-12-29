@@ -21,5 +21,13 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': 'off',
       'no-undef': 'off'
     }
+  },
+  {
+    files: ['e2e/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+      }
+    }
   }
 );

@@ -2,13 +2,19 @@
 function updateThemeIcons(isDark) {
     const iconDesktop = document.getElementById('theme-toggle-icon');
     const iconMobile = document.getElementById('theme-toggle-icon-mobile');
+    const desktopButton = document.getElementById('theme-toggle-btn');
+    const mobileButton = document.getElementById('theme-toggle-btn-mobile');
 
     if (iconDesktop) {
         iconDesktop.className = isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon text-slate-600';
+        iconDesktop.setAttribute('aria-hidden', 'true');
     }
     if (iconMobile) {
         iconMobile.className = isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon text-slate-600';
+        iconMobile.setAttribute('aria-hidden', 'true');
     }
+    if (desktopButton) desktopButton.setAttribute('aria-pressed', String(isDark));
+    if (mobileButton) mobileButton.setAttribute('aria-pressed', String(isDark));
 }
 
 function applyTheme(isDark) {
@@ -52,15 +58,29 @@ if (themeBtnMobile) themeBtnMobile.addEventListener('click', toggleTheme);
 const mobileBtn = document.getElementById('mobile-menu-btn');
 const mobileMenu = document.getElementById('mobile-menu');
 
+function setMobileMenuOpen(open) {
+    if (!mobileBtn || !mobileMenu) return;
+    mobileMenu.classList.toggle('hidden', !open);
+    mobileBtn.setAttribute('aria-expanded', String(open));
+}
+
 if (mobileBtn && mobileMenu) {
     mobileBtn.addEventListener('click', () => {
-        mobileMenu.classList.toggle('hidden');
+        const isHidden = mobileMenu.classList.contains('hidden');
+        setMobileMenuOpen(isHidden);
     });
 
     document.querySelectorAll('#mobile-menu a').forEach(link => {
         link.addEventListener('click', () => {
-            mobileMenu.classList.add('hidden');
+            setMobileMenuOpen(false);
         });
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !mobileMenu.classList.contains('hidden')) {
+            setMobileMenuOpen(false);
+            mobileBtn.focus();
+        }
     });
 }
 

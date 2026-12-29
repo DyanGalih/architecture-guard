@@ -1,5 +1,13 @@
 ## Unreleased
 
+- **Landing professional-portfolio design audit**: Refines the static landing
+  website with shared semantic light/dark tokens, consistent typography and
+  section hierarchy, accessible theme/menu/modal/icon/reduced-motion behavior,
+  responsive overflow handling, and local before/after automated Playwright plus
+  manual verification. Preserves existing content, version, brand palette,
+  zero-build static delivery, runtime dependencies, and CI behavior. Local
+  Playwright E2E tooling requires Node >=20 while the runtime CLI retains
+  Node >=18.
 - **Design Guard initialization and MotionSites attribution**:
   `architecture-guard init` now configures Design Guard interactively or via
   `--design-enhanced`, `--no-design-enhanced`, and `--design-profile <profile>`
