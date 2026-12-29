@@ -5,7 +5,19 @@
   section hierarchy, accessible theme/menu/modal/icon/reduced-motion behavior,
   responsive overflow handling, and local before/after automated Playwright plus
   manual verification. Preserves existing content, version, brand palette,
-  zero-build static delivery, runtime dependencies, and CI behavior.
+  zero-build static delivery, runtime dependencies, and CI behavior. Local
+  Playwright E2E tooling requires Node >=20 while the runtime CLI retains
+  Node >=18.
+- **Design Guard initialization and MotionSites attribution**:
+  `architecture-guard init` now configures Design Guard interactively or via
+  `--design-enhanced`, `--no-design-enhanced`, and `--design-profile <profile>`
+  while preserving Standard as the backward-compatible default, existing valid
+  settings/unrelated configuration, UI-template independence, and non-UI
+  neutrality. Invalid/conflicting input fails before workspace writes, init
+  summary and `validate-setup` report effective mode/profile, and docs add
+  onboarding/profile/upgrade examples. README credits acknowledge MotionSites AI
+  as an external creative design reference without embedding or bundling
+  upstream material or adding a dependency/provider.
 - **Strategy-aware testing lanes**: Existing test, audit, catalog, verification,
   release, and production-boundary owners now carry the shared
   `testing_strategy` contract through independent mechanism gates and
@@ -37,6 +49,40 @@
   honest report/verification reuse. Reuses existing project Playwright baselines
   and report/verification owners without a separate image-diff engine, report
   store, dependency, or CI workflow.
+- **Design Guard initial-baseline approval**: Clarifies that initial visual
+  baselines accept recorded baseline absence plus the proposed capture as
+  approval evidence while baseline updates keep explicit before/after approval
+  and automatic updates, secret-containing captures, and unapproved baseline
+  commits remain refused. Reuses existing project Playwright baselines and
+  report/verification owners without a new dependency, runner, image-diff
+  engine, report store, or CI workflow.
+
+- **Design Guard baseline revision compatibility**: Clarifies that an approved
+  baseline may come from an earlier revision while current-run evidence must
+  match the reviewed revision and other baseline identity fields must remain
+  compatible; incompatible identity or reviewed-revision mismatches are
+  non-comparable and never drift or regression verdicts. Reuses existing
+  project Playwright baselines and report/verification owners without a new
+  dependency, runner, image-diff engine, report store, or CI workflow.
+
+- **Design Guard motion and animation**: Extends the shared `ui_governance`
+  contract with context-aware motion principles covering interaction categories,
+  orchestration, timing, interruption, responsive behavior, reduced-motion
+  alternatives, and no-animation fallbacks while keeping profiles advisory and
+  project constitutions/tokens authoritative. Adds animation technology
+  assessment preferring existing CSS, browser, and framework-native capabilities
+  and refuses mandatory external animation libraries or new dependencies,
+  providers, runners, skills, or templates.
+- **Design Guard UI and motion performance**: Adds UI performance guidance for
+  LCP, CLS, INP where measurable, main-thread work, bundle sizes, animation
+  rendering cost, mobile performance, CPU/GPU/memory use, continuous-animation
+  overhead, layout recalculation, browser compatibility, and compositor-friendly
+  techniques; requires comparable baseline and post-implementation measurements,
+  rejects claims without supporting measurements, and reports missing or
+  unmeasurable evidence as `not measured`/`not verified` without inventing
+  thresholds. Reuses existing `testing_strategy`, `evidence_first`,
+  `performance_review`, report, and verification owners without a separate
+  report store, runner, dependency, or CI workflow.
 
 - **Testing strategy foundation**: Adds the shared `testing_strategy` contract
   covering automated logic, focused automated Playwright E2E, semi-automated

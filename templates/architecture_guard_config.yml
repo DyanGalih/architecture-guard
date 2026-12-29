@@ -65,6 +65,9 @@ context:
 # Optional Design Guard settings. This map is advisory and opt-in; discovery never persists profile suggestions.
 # `profile` accepts a known or custom safe identifier. `enhanced: true` enables enhanced Design Guard behavior
 # only for rendered UI work. Validation is owned by cli/repositories.ts and reported by validate-setup.
+# Configure interactively with `architecture-guard init` or non-interactively with `--design-enhanced`,
+# `--no-design-enhanced`, and `--design-profile <profile>`; Standard remains the default, valid existing settings
+# and unrelated keys/comments are preserved, and UI-template scaffolding stays independent.
 # design:
 #   profile: enterprise-application
 #   enhanced: true

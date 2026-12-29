@@ -5201,7 +5201,7 @@ test('interactive CLI interviews for an optional Codex roster and model', () => 
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-codex-interview-'));
   try {
     const args = ['init', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init'];
-    const result = spawnSync(process.execPath, [installer, ...args], { cwd, input: 'y\nanalyst_creator,code_reviewer\ncustom-model\ny\n', encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [installer, ...args], { cwd, input: '\ny\nanalyst_creator,code_reviewer\ncustom-model\ny\n', encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     const profile = require('yaml').parse(fs.readFileSync(path.join(cwd, '.architecture-guard/codex-agents.yml'), 'utf8'));
     assert.deepEqual(Object.keys(profile.roles), ['analyst_creator', 'code_reviewer']);
@@ -5209,7 +5209,7 @@ test('interactive CLI interviews for an optional Codex roster and model', () => 
     assert.equal(fs.readdirSync(path.join(cwd, '.codex/agents')).length, 2);
     assert.match(result.stdout, /create: .*agteam-analyst-creator\.toml/);
     const original = fs.readFileSync(path.join(cwd, '.architecture-guard/codex-agents.yml'), 'utf8');
-    const again = spawnSync(process.execPath, [installer, ...args], { cwd, input: 'y\ny\n', encoding: 'utf8' });
+    const again = spawnSync(process.execPath, [installer, ...args], { cwd, input: '\ny\ny\n', encoding: 'utf8' });
     assert.equal(again.status, 0, again.stderr);
     assert.equal(fs.readFileSync(path.join(cwd, '.architecture-guard/codex-agents.yml'), 'utf8'), original);
   } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
@@ -5232,12 +5232,12 @@ test('interactive Codex setup previews removals and preflights before profile wr
     runArgs(['init', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init', '--codex-agents'], cwd);
     const dir = path.join(cwd, '.codex/agents');
     const profile = path.join(cwd, '.architecture-guard/codex-agents.yml');
-    const decline = spawnSync(process.execPath, [installer, ...args], { cwd, input: 'y\nanalyst_creator\n\nn\n', encoding: 'utf8' });
+    const decline = spawnSync(process.execPath, [installer, ...args], { cwd, input: '\ny\nanalyst_creator\n\nn\n', encoding: 'utf8' });
     assert.equal(decline.status, 0, decline.stderr);
     assert.match(decline.stdout, /remove: .*agteam-code-reviewer\.toml/);
     assert.equal(fs.existsSync(profile), false);
     assert.equal(fs.readdirSync(dir).length, 7);
-    const accept = spawnSync(process.execPath, [installer, ...args], { cwd, input: 'y\nanalyst_creator\n\ny\n', encoding: 'utf8' });
+    const accept = spawnSync(process.execPath, [installer, ...args], { cwd, input: '\ny\nanalyst_creator\n\ny\n', encoding: 'utf8' });
     assert.equal(accept.status, 0, accept.stderr);
     assert.deepEqual(fs.readdirSync(dir), ['agteam-analyst-creator.toml']);
   } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
@@ -5255,7 +5255,7 @@ test('interactive Codex setup rejects invalid template and output conflict witho
         fs.mkdirSync(path.join(cwd, '.codex/agents'), { recursive: true });
         fs.writeFileSync(path.join(cwd, '.codex/agents/agteam-analyst-creator.toml'), 'user content');
       }
-      const result = spawnSync(process.execPath, [installer, 'init', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init'], { cwd, input: 'y\n', encoding: 'utf8' });
+      const result = spawnSync(process.execPath, [installer, 'init', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init'], { cwd, input: '\ny\n', encoding: 'utf8' });
       assert.notEqual(result.status, 0);
       assert.equal(fs.existsSync(path.join(base, 'codex-agents.yml')), false);
       if (kind === 'conflict') assert.equal(fs.readFileSync(path.join(cwd, '.codex/agents/agteam-analyst-creator.toml'), 'utf8'), 'user content');
@@ -5270,7 +5270,7 @@ test('interactive Codex setup permits a roster that omits a conflicting user-own
     fs.mkdirSync(dir, { recursive: true });
     const conflict = path.join(dir, 'agteam-implementor-fe.toml');
     fs.writeFileSync(conflict, 'user role');
-    const result = spawnSync(process.execPath, [installer, 'init', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init'], { cwd, input: 'y\nanalyst_creator\n\ny\n', encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [installer, 'init', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init'], { cwd, input: '\ny\nanalyst_creator\n\ny\n', encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(fs.readFileSync(conflict, 'utf8'), 'user role');
     assert.ok(fs.existsSync(path.join(dir, 'agteam-analyst-creator.toml')));
@@ -7180,12 +7180,18 @@ test('design guard baselines bind approval and keep regression triage honest', (
   for (const pattern of [
     /Approved visual baselines are explicit evidence/,
     /project\/repository,\s+route\/scenario, viewport\/theme, fixture\/version, browser environment, and app\s+revision/,
-    /Reuse existing\s+project Playwright screenshot baselines or an approved local evidence location/,
+    /explicit approval selection\/date and storage policy recorded/,
+    /Reuse existing\s+project Playwright screenshot baselines or an approved local evidence\s+location/,
     /never add a separate image-diff engine/,
-    /New or updated baselines require\s+explicit approval with before\/after evidence/,
-    /refuse automatic baseline\s+updates, secret-containing captures, and unapproved baseline commits/,
+    /Initial baselines\s+accept recorded baseline absence plus the proposed capture as approval\s+evidence/,
+    /refuse initial-baseline approval missing either/,
+    /updates\s+require\s+explicit approval with before\/after evidence/,
+    /refuse\s+automatic\s+baseline\s+updates,\s+secret-containing captures,\s+and\s+unapproved\s+baseline\s+commits/,
     /Avoid\s+committing binaries or sensitive screenshots to Git by default/,
     /Compare visual captures only when their baseline identity is compatible/,
+    /project\/repository, route\/scenario, viewport\/theme, fixture\/version, and\s+browser environment must match/,
+    /approved baseline may be from an earlier\s+revision while current-run evidence must match the reviewed revision/,
+    /report\s+incompatible identity or reviewed-revision mismatch as non-comparable rather\s+than drift/,
     /expose\s+before\/after evidence and changed areas/,
     /intended approved\s+changes, unintended drift, baseline absence, environment variance, and genuine\s+defects/,
     /never apply blanket masking, hide dynamic\s+content broadly, or auto-pass mismatches/,
@@ -7200,9 +7206,114 @@ test('design guard baselines bind approval and keep regression triage honest', (
   }
   assert.match(read('docs/reference-manual.md'), /visual baseline/i);
   assert.match(read('docs/reference-manual.md'), /no separate image-diff engine/);
+  assert.match(read('docs/reference-manual.md'), /Initial baselines accept recorded baseline absence plus the proposed capture as approval evidence/);
+  assert.match(read('docs/reference-manual.md'), /approved baseline may be from an earlier revision while current-run evidence must match the reviewed revision/);
   assert.match(read('docs/release-notes.md'), /\*\*Design Guard baselines\*\*/);
+  assert.match(read('docs/release-notes.md'), /\*\*Design Guard initial-baseline approval\*\*/);
+  assert.match(read('docs/release-notes.md'), /\*\*Design Guard baseline revision compatibility\*\*/);
   assert.match(read('docs/release-notes.md'), /separate image-diff engine/);
   assert.doesNotMatch(contract, /pixelmatch|looks-same|resemble\.js|odiff/i);
+});
+
+test('design guard motion and animation governance contract', () => {
+  const read = (relative: string) => fs.readFileSync(path.join(repoRoot, relative), 'utf8');
+  const contract = read('templates/ui_governance.md').replace(/\s+/g, ' ');
+  for (const phrase of [
+    'evaluate whether motion is appropriate before adding it',
+    'keep profile expectations advisory',
+    'project constitutions and design tokens remain authoritative (report conflicts instead of overriding them)',
+    'expressive profiles such as `professional-portfolio` and `marketing-website`',
+    'restrained `enterprise-application` and financial contexts',
+    'entrance/exit, element/layout transitions, micro-interactions, scroll/staggered motion, navigation/page and shared-element transitions, loading/progress, gesture/hover/focus movement, ambient background motion, composition/orchestration, timing/duration/easing/spring, interruption/cancellation, responsive motion, reduced-motion alternatives, and content availability without animation',
+    'Never force motion; preserve `prefers-reduced-motion` and a usable experience without animation.',
+    'Apply this section only when the validated workspace configuration has `design.enhanced: true`. Missing, disabled, or invalid configuration preserves the existing contract.',
+    'Non-UI work remains **Not applicable** and needs no design brief, browser work, extra setup, or dependency.',
+  ]) {
+    assert.ok(contract.includes(phrase), phrase);
+  }
+  for (const section of [
+    '## 1. Codebase Discovery',
+    '## 2. Preservation Invariants',
+    '## 3. Applicable State Matrix',
+    '## 4. Accessibility Baseline',
+    '## 5. Rendered Verification',
+    '## 6. Design Guard (Enhanced Mode)',
+    '## Evidence Summary',
+  ]) {
+    assert.ok(contract.includes(section), section);
+  }
+});
+
+test('design guard animation technology assessment', () => {
+  const read = (relative: string) => fs.readFileSync(path.join(repoRoot, relative), 'utf8');
+  const contract = read('templates/ui_governance.md').replace(/\s+/g, ' ');
+  for (const phrase of [
+    'framework compatibility, existing dependencies, implementation complexity, bundle/runtime impact, accessibility, browser support, maintenance, licensing, developer experience, and functional need',
+    'Prefer existing CSS, browser, and framework-native capabilities when they satisfy the need',
+    'do not require an external animation library by default',
+    'refuse mandatory external animation libraries or any new dependency, provider, runner, skill, or template',
+  ]) {
+    assert.ok(contract.includes(phrase), phrase);
+  }
+  assert.doesNotMatch(contract, /(?:^|[^a-z])(?:must|requires?|required|always)\s+(?:use|install|installing|add|depend on)\s+(?:an?\s+)?(?:external\s+)?animation\s+librar/i);
+  const pkg = JSON.parse(read('package.json'));
+  const deps = JSON.stringify({ ...pkg.dependencies, ...pkg.devDependencies });
+  assert.doesNotMatch(deps, /framer-motion|gsap|animejs|@motionone\/|popmotion|lottie/i);
+});
+
+test('design guard UI and motion performance evidence contract', () => {
+  const read = (relative: string) => fs.readFileSync(path.join(repoRoot, relative), 'utf8');
+  const contract = read('templates/ui_governance.md').replace(/\s+/g, ' ');
+  for (const phrase of [
+    'LCP, CLS, INP where measurable, main-thread work, JavaScript and CSS bundle sizes, animation rendering cost, mobile performance, CPU/GPU and memory use, continuous-animation overhead, layout recalculation, and browser compatibility',
+    'compositor-friendly transform and opacity techniques where appropriate and record the trade-off',
+    'comparable baseline and post-implementation measurements for significant motion enhancements and rendered UI performance changes',
+    'Reject performance improvement claims lacking supporting comparable measurements (including static inspection or a single unpaired measurement)',
+    'report missing or unmeasurable evidence as `not measured` or `not verified` without inventing thresholds or metrics',
+    'apply declared project performance constraints',
+    'Reuse existing `testing_strategy`, `evidence_first`, `performance_review`, report, and verification owners without adding a separate report store, runner, dependency, or CI workflow.',
+    '**Motion/animation (when enhanced):**',
+    '**UI/motion performance (when enhanced):**',
+    'Apply this section only when the validated workspace configuration has `design.enhanced: true`. Missing, disabled, or invalid configuration preserves the existing contract.',
+    'Non-UI work remains **Not applicable** and needs no design brief, browser work, extra setup, or dependency.',
+  ]) {
+    assert.ok(contract.includes(phrase), phrase);
+  }
+  assert.doesNotMatch(contract, /(?:^|[^a-z])(?:must|requires?|always)\s+(?:add|create|introduce)\s+(?:a\s+)?(?:new\s+)?(?:separate\s+)?(?:report store|runner|benchmark)/i);
+});
+
+test('design guard motion and performance documentation/release notes', () => {
+  const read = (relative: string) => fs.readFileSync(path.join(repoRoot, relative), 'utf8');
+  const manual = read('docs/reference-manual.md').replace(/\s+/g, ' ');
+  const notes = read('docs/release-notes.md');
+  for (const phrase of [
+    'Enhanced Design Guard motion and animation guidance is context-aware and advisory',
+    'mandatory external animation libraries',
+    'LCP, CLS, INP where measurable',
+    'comparable baseline and post-implementation measurements',
+    'not measured',
+    'not verified',
+    'without inventing thresholds or metrics',
+    'testing_strategy',
+    'performance_review',
+    'no separate report store, runner, dependency, or CI workflow',
+  ]) {
+    assert.ok(manual.includes(phrase), phrase);
+  }
+  const unreleased = notes
+    .slice(notes.indexOf('## Unreleased'), notes.indexOf('\n## ', notes.indexOf('## Unreleased')))
+    .replace(/\s+/g, ' ');
+  for (const phrase of [
+    '**Design Guard motion and animation**',
+    '**Design Guard UI and motion performance**',
+    'refuses mandatory external animation libraries',
+    'Reuses existing `testing_strategy`',
+    '`not measured`/`not verified`',
+    'without a separate report store, runner, dependency, or CI workflow',
+  ]) {
+    assert.ok(unreleased.includes(phrase), phrase);
+  }
+  assert.doesNotMatch(manual + unreleased, /(?:LCP|CLS|INP|bundle|performance)[^.\n]{0,40}(?:improved|reduced|decreased|increased)\s+by\s+\d+/i);
 });
 
 test('vendor mode preserves differing local ui-template overrides', () => {
@@ -7895,7 +8006,7 @@ test('test-catalog target configuration contract', () => {
     const cwd = makeTemp('architecture-guard-targets-');
     const accepted = spawnSync(process.execPath, [installer, ...initArgs], {
       cwd,
-      input: '1\n1\n1\nlocal=http://localhost:3000, dev=https://dev.example.test\ny\n',
+      input: '\n1\n1\n1\nlocal=http://localhost:3000, dev=https://dev.example.test\ny\n',
       encoding: 'utf8',
     });
     assert.equal(accepted.status, 0, accepted.stderr);
@@ -7908,7 +8019,7 @@ test('test-catalog target configuration contract', () => {
     const declinedCwd = makeTemp('architecture-guard-targets-declined-');
     const declined = spawnSync(process.execPath, [installer, ...initArgs], {
       cwd: declinedCwd,
-      input: '1\n1\n1\nlocal=http://localhost:3000\nn\n',
+      input: '\n1\n1\n1\nlocal=http://localhost:3000\nn\n',
       encoding: 'utf8',
     });
     assert.equal(declined.status, 0, declined.stderr);
@@ -7916,7 +8027,7 @@ test('test-catalog target configuration contract', () => {
     assert.equal(Object.prototype.hasOwnProperty.call(configOf(declinedCwd), 'test_targets'), false, 'a declined write stores no targets');
 
     const skippedCwd = makeTemp('architecture-guard-targets-skipped-');
-    const skipped = spawnSync(process.execPath, [installer, ...initArgs], { cwd: skippedCwd, input: '1\n1\n1\n\n', encoding: 'utf8' });
+    const skipped = spawnSync(process.execPath, [installer, ...initArgs], { cwd: skippedCwd, input: '\n1\n1\n1\n\n', encoding: 'utf8' });
     assert.equal(skipped.status, 0, skipped.stderr);
     assert.equal(Object.prototype.hasOwnProperty.call(configOf(skippedCwd), 'test_targets'), false, 'a blank answer skips targets');
 
@@ -8389,4 +8500,307 @@ test('discovery selects testing strategy explicitly, conditionally, reusably, an
   } finally {
     fs.rmSync(markerlessRoot, { recursive: true, force: true });
   }
+});
+
+function designTestConfig(cwd: string) {
+  return require('yaml').parse(fs.readFileSync(path.join(cwd, '.architecture-guard/config.yml'), 'utf8'));
+}
+
+function designTestInteractive(cwd: string, lines: string[]) {
+  return spawnSync(process.execPath, [installer, 'init', '--agent', 'auggie', '--framework', 'openspec', '--commands', 'init'], {
+    cwd,
+    input: `${lines.join('\n')}\n`,
+    encoding: 'utf8',
+  });
+}
+
+test('design guard init fresh non-interactive standard default', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-default-'));
+  const out = runArgs(['init', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init'], cwd);
+  const config = designTestConfig(cwd);
+  assert.equal(Object.prototype.hasOwnProperty.call(config, 'design'), false, 'fresh --yes without design flags leaves design absent');
+  assert.match(out, /Design Guard: standard \(profile: unset\)/);
+  assert.doesNotMatch(out, /Select design governance mode/);
+});
+
+test('design guard init explicit enhanced profile', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-enhanced-'));
+  const out = runArgs(['init', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init', '--design-enhanced', '--design-profile', 'professional-portfolio'], cwd);
+  const config = designTestConfig(cwd);
+  assert.deepEqual(config.design, { profile: 'professional-portfolio', enhanced: true });
+  assert.match(out, /Design Guard: enhanced \(profile: professional-portfolio\)/);
+  const { validateSetup } = require('./cli/validate-setup');
+  assert.ok(validateSetup(cwd).some((c: { level: string; message: string }) => c.level === 'info' && c.message === 'Design: enhanced (profile: professional-portfolio)'));
+});
+
+test('design guard init profile and precedence semantics', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-precedence-'));
+  const base = ['init', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init'];
+  runArgs([...base, '--design-profile', 'team-dashboard'], cwd);
+  assert.deepEqual(designTestConfig(cwd).design, { profile: 'team-dashboard', enhanced: false }, 'profile alone does not activate enhanced');
+  const { validateSetup } = require('./cli/validate-setup');
+  assert.ok(validateSetup(cwd).some((c: { message: string }) => c.message === 'Design: standard (profile: team-dashboard)'));
+
+  runArgs([...base, '--design-enhanced', '--design-profile', 'team-dashboard'], cwd);
+  assert.deepEqual(designTestConfig(cwd).design, { profile: 'team-dashboard', enhanced: true });
+  runArgs([...base, '--no-design-enhanced'], cwd);
+  assert.deepEqual(designTestConfig(cwd).design, { profile: 'team-dashboard', enhanced: false }, 'deactivation retains valid profile');
+  runArgs([...base, '--design-enhanced', '--design-profile', 'first-profile', '--design-profile', 'second-profile'], cwd);
+  assert.deepEqual(designTestConfig(cwd).design, { profile: 'second-profile', enhanced: true }, 'repeated same option uses last value');
+
+  const fresh = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-noprofile-'));
+  const out = runArgs([...base, '--design-enhanced'], fresh);
+  assert.deepEqual(designTestConfig(fresh).design, { enhanced: true }, 'enhanced without profile leaves profile unset');
+  assert.match(out, /Design Guard: enhanced \(profile: unset\)/);
+});
+
+test('design guard init preserves existing configuration', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-preserve-'));
+  const base = ['init', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init'];
+  runArgs(base, cwd);
+  const configPath = path.join(cwd, '.architecture-guard/config.yml');
+  const original = fs.readFileSync(configPath, 'utf8');
+  fs.writeFileSync(configPath, `${original}# preserve top comment\ndesign:\n  # design comment\n  enhanced: true\n  profile: enterprise-application\ncustom_key: kept\n`);
+  runArgs(base, cwd);
+  let config = require('yaml').parse(fs.readFileSync(configPath, 'utf8'));
+  assert.deepEqual(config.design, { enhanced: true, profile: 'enterprise-application' });
+  assert.equal(config.custom_key, 'kept');
+  assert.match(fs.readFileSync(configPath, 'utf8'), /# preserve top comment/);
+  fs.writeFileSync(configPath, `${fs.readFileSync(configPath, 'utf8').replace('enhanced: true', 'enhanced: false')}`);
+  runArgs(base, cwd);
+  config = require('yaml').parse(fs.readFileSync(configPath, 'utf8'));
+  assert.equal(config.design.enhanced, false, 'existing standard configuration preserved');
+  runArgs([...base, '--design-enhanced', '--design-profile', 'professional-portfolio'], cwd);
+  config = require('yaml').parse(fs.readFileSync(configPath, 'utf8'));
+  assert.deepEqual(config.design, { enhanced: true, profile: 'professional-portfolio' });
+  assert.equal(config.custom_key, 'kept');
+});
+
+test('design guard interactive configuration', () => {
+  const fresh = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-interactive-'));
+  let result = designTestInteractive(fresh, ['1']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /No frontend evidence found; recommending Standard\./);
+  assert.deepEqual(designTestConfig(fresh).design, { enhanced: false }, 'explicit interactive standard writes standard');
+
+  const enhanced = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-interactive-enhanced-'));
+  result = designTestInteractive(enhanced, ['2', '4']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(designTestConfig(enhanced).design, { profile: 'professional-portfolio', enhanced: true });
+
+  const custom = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-interactive-custom-'));
+  result = designTestInteractive(custom, ['2', '8', 'team-dashboard']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(designTestConfig(custom).design, { profile: 'team-dashboard', enhanced: true });
+
+  const existing = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-interactive-existing-'));
+  runArgs(['init', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init', '--design-enhanced', '--design-profile', 'enterprise-application'], existing);
+  result = designTestInteractive(existing, ['1']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Existing Design Guard configuration:/);
+  assert.deepEqual(designTestConfig(existing).design, { profile: 'enterprise-application', enhanced: true }, 'interactive keep preserves existing');
+  result = designTestInteractive(existing, ['2', '2', '4']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(designTestConfig(existing).design, { profile: 'professional-portfolio', enhanced: true }, 'interactive change applies explicit selection');
+});
+
+test('design guard validation visibility and non-UI neutrality', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-validation-'));
+  const base = ['init', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init'];
+  let out = runArgs([...base, '--design-enhanced'], cwd);
+  assert.match(out, /Design Guard: enhanced \(profile: unset\)/);
+  const { validateSetup } = require('./cli/validate-setup');
+  assert.ok(validateSetup(cwd).some((c: { message: string }) => c.message === 'Design: enhanced (profile: unset)'));
+  out = runArgs([...base, '--no-design-enhanced', '--design-profile', 'enterprise-application'], cwd);
+  assert.match(out, /Design Guard: standard \(profile: enterprise-application\)/);
+  assert.ok(validateSetup(cwd).some((c: { message: string }) => c.message === 'Design: standard (profile: enterprise-application)'));
+  const contract = fs.readFileSync(path.join(repoRoot, 'templates/ui_governance.md'), 'utf8');
+  assert.match(contract, /Non-UI work remains \*\*Not applicable\*\*/);
+});
+
+test('design guard init and ui-template independence', () => {
+  const enhancedOnly = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-template-a-'));
+  const base = ['init', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init'];
+  runArgs([...base, '--design-enhanced'], enhancedOnly);
+  assert.equal(fs.existsSync(path.join(enhancedOnly, 'openspec', 'layout.md')), false);
+  assert.equal(designTestConfig(enhancedOnly).design.enhanced, true);
+
+  const templateOnly = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-template-b-'));
+  runArgs([...base, '--ui-template', 'ant'], templateOnly);
+  assert.ok(fs.existsSync(path.join(templateOnly, 'openspec', 'layout.md')));
+  assert.equal(Object.prototype.hasOwnProperty.call(designTestConfig(templateOnly), 'design'), false);
+
+  const both = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-template-c-'));
+  runArgs([...base, '--design-enhanced', '--design-profile', 'marketing-website', '--ui-template', 'ant'], both);
+  assert.ok(fs.existsSync(path.join(both, 'openspec', 'layout.md')));
+  assert.deepEqual(designTestConfig(both).design, { profile: 'marketing-website', enhanced: true });
+  fs.writeFileSync(path.join(both, 'openspec', 'layout.md'), '# Custom Layout\nKeep me');
+  runArgs([...base, '--design-enhanced', '--design-profile', 'professional-portfolio', '--ui-template', 'ant'], both);
+  assert.equal(fs.readFileSync(path.join(both, 'openspec', 'layout.md'), 'utf8'), '# Custom Layout\nKeep me');
+});
+
+test('design guard init rejects invalid profile and conflicting flags atomically', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-invalid-'));
+  const base = ['init', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init'];
+  runArgs([...base, '--design-enhanced', '--design-profile', 'professional-portfolio'], cwd);
+  const configPath = path.join(cwd, '.architecture-guard/config.yml');
+  const snapshot = fs.readFileSync(configPath, 'utf8');
+  const invalidArgs = [
+    ['--design-profile', '../outside'],
+    ['--design-profile', 'a/b'],
+    ['--design-profile', ''],
+    ['--design-profile', `safe\u001bforged`],
+    ['--design-profile', 'x'.repeat(65)],
+    ['--design-enhanced', '--no-design-enhanced'],
+  ];
+  for (const args of invalidArgs) {
+    const result = spawnSync(process.execPath, [installer, ...base, ...args], { cwd, encoding: 'utf8' });
+    assert.notEqual(result.status, 0, `expected failure for ${args.join(' ')}`);
+    assert.match(result.stderr, /--design-profile|--design-enhanced|--no-design-enhanced/);
+    assert.equal(result.stderr.includes(String.fromCharCode(27)), false);
+    assert.equal(fs.readFileSync(configPath, 'utf8'), snapshot, `config unchanged for ${args.join(' ')}`);
+  }
+  const unknown = spawnSync(process.execPath, [installer, ...base, '--design-unknown'], { cwd, encoding: 'utf8' });
+  assert.notEqual(unknown.status, 0);
+  assert.equal(fs.readFileSync(configPath, 'utf8'), snapshot);
+  runArgs([...base, '--design-profile', 'valid-custom'], cwd);
+  assert.deepEqual(designTestConfig(cwd).design, { profile: 'valid-custom', enhanced: true });
+
+  const interactiveCwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-invalid-interactive-'));
+  const commandPath = path.join(interactiveCwd, '.augment/commands/ag-init.md');
+  fs.mkdirSync(path.dirname(commandPath), { recursive: true });
+  fs.writeFileSync(commandPath, 'original command');
+  const interactiveInvalid = designTestInteractive(interactiveCwd, ['2', '8', '../bad']);
+  assert.notEqual(interactiveInvalid.status, 0);
+  assert.match(interactiveInvalid.stderr, /Invalid design profile|safe profile identifier/);
+  assert.equal(fs.readFileSync(commandPath, 'utf8'), 'original command', 'invalid interactive profile aborts before command installation writes');
+  assert.equal(fs.existsSync(path.join(interactiveCwd, '.architecture-guard/config.yml')), false, 'invalid interactive profile creates no configuration');
+});
+
+test('design guard init reports invalid existing configuration', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-existing-invalid-'));
+  const base = ['init', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init'];
+  runArgs(base, cwd);
+  const configPath = path.join(cwd, '.architecture-guard/config.yml');
+  fs.writeFileSync(configPath, `${fs.readFileSync(configPath, 'utf8')}design: nope\n`);
+  const snapshot = fs.readFileSync(configPath, 'utf8');
+  const blocked = spawnSync(process.execPath, [installer, ...base], { cwd, encoding: 'utf8' });
+  assert.notEqual(blocked.status, 0);
+  assert.match(blocked.stderr, /Invalid existing Design Guard configuration/);
+  assert.match(blocked.stderr, /design must be a map/);
+  assert.equal(fs.readFileSync(configPath, 'utf8'), snapshot, 'invalid existing config is not silently rewritten');
+  const declineCwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-existing-invalid-decline-'));
+  fs.mkdirSync(path.join(declineCwd, '.architecture-guard'), { recursive: true });
+  fs.writeFileSync(path.join(declineCwd, '.architecture-guard/config.yml'), 'adapter: openspec\ndesign: nope\n');
+  const declineCommand = path.join(declineCwd, '.augment/commands/ag-init.md');
+  fs.mkdirSync(path.dirname(declineCommand), { recursive: true });
+  fs.writeFileSync(declineCommand, 'original command');
+  const declineSnapshot = fs.readFileSync(path.join(declineCwd, '.architecture-guard/config.yml'), 'utf8');
+  const decline = designTestInteractive(declineCwd, ['n']);
+  assert.notEqual(decline.status, 0);
+  assert.equal(fs.readFileSync(path.join(declineCwd, '.architecture-guard/config.yml'), 'utf8'), declineSnapshot, 'declining invalid repair leaves config unchanged');
+  assert.equal(fs.readFileSync(declineCommand, 'utf8'), 'original command', 'declining invalid repair aborts before command installation writes');
+
+  const interactive = designTestInteractive(cwd, ['y', '1']);
+  assert.equal(interactive.status, 0, interactive.stderr);
+  assert.match(interactive.stdout, /Existing Design Guard configuration is invalid/);
+  assert.deepEqual(designTestConfig(cwd).design, { enhanced: false }, 'explicit interactive repair replaces invalid config');
+
+  const mapCwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-existing-map-invalid-'));
+  runArgs(base, mapCwd);
+  const mapConfigPath = path.join(mapCwd, '.architecture-guard/config.yml');
+  fs.writeFileSync(mapConfigPath, `${fs.readFileSync(mapConfigPath, 'utf8')}design:\n  profile: bad/name\n`);
+  runArgs([...base, '--design-enhanced'], mapCwd);
+  assert.deepEqual(designTestConfig(mapCwd).design, { enhanced: true }, 'explicit repair replaces invalid design map without keeping invalid profile');
+});
+
+test('design guard init independence and neutral recommendation', () => {
+  const backend = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-backend-'));
+  fs.writeFileSync(path.join(backend, 'package.json'), JSON.stringify({ dependencies: { express: '^5.0.0' } }));
+  let result = designTestInteractive(backend, []);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /No frontend evidence found; recommending Standard\./);
+  assert.equal(Object.prototype.hasOwnProperty.call(designTestConfig(backend), 'design'), false, 'missing design answer preserves absent config');
+  assert.equal(fs.readFileSync(path.join(backend, 'package.json'), 'utf8'), JSON.stringify({ dependencies: { express: '^5.0.0' } }));
+
+  const frontend = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-frontend-'));
+  fs.writeFileSync(path.join(frontend, 'package.json'), JSON.stringify({ dependencies: { react: '^18.0.0' } }));
+  fs.mkdirSync(path.join(frontend, 'components'));
+  result = designTestInteractive(frontend, []);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Frontend evidence found \(dependency:react, directory:components\); recommending Enhanced with neutral profile guidance\./);
+  assert.equal(Object.prototype.hasOwnProperty.call(designTestConfig(frontend), 'design'), false, 'recommendation does not auto-activate');
+
+  const greenfield = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-greenfield-'));
+  const out = runArgs(['init', '--yes', '--agent', 'codex', '--framework', 'openspec', '--commands', 'init', '--design-enhanced'], greenfield);
+  assert.deepEqual(designTestConfig(greenfield).design, { enhanced: true });
+  assert.match(out, /Design Guard: enhanced \(profile: unset\)/);
+  assert.equal(fs.existsSync(path.join(greenfield, 'node_modules')), false);
+  const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+  assert.equal(JSON.stringify(pkg).includes('motionsites'), false);
+  assert.equal(JSON.stringify(pkg).includes('playwright'), false);
+});
+
+test('design guard initialization documentation and CLI examples', () => {
+  const read = (relative: string) => fs.readFileSync(path.join(repoRoot, relative), 'utf8');
+  const readme = read('README.md');
+  const reference = read('docs/reference-manual.md');
+  const standalone = read('docs/standalone-usage.md');
+  const release = read('docs/release-notes.md');
+  const template = read('templates/architecture_guard_config.yml');
+  const help = spawnSync(process.execPath, [installer, 'init', '--help'], { encoding: 'utf8' });
+  assert.equal(help.status, 0, help.stderr);
+  for (const flag of ['--design-enhanced', '--no-design-enhanced', '--design-profile']) {
+    assert.ok(help.stdout.includes(flag), `help missing ${flag}`);
+    assert.ok(standalone.includes(flag), `standalone usage missing ${flag}`);
+    assert.ok(reference.includes(flag), `reference manual missing ${flag}`);
+  }
+  for (const profile of ['enterprise-application', 'mobile-first-application', 'marketing-website', 'professional-portfolio', 'immersive-experience', 'ecommerce', 'custom']) {
+    assert.ok(reference.includes(profile), `reference manual missing profile ${profile}`);
+  }
+  assert.match(readme, /Design Guard/);
+  assert.match(readme, /Standard \(backward-compatible default\)/);
+  assert.match(reference, /Design Guard is configured through the canonical/);
+  assert.match(reference, /explicit CLI options > explicit interactive selection > existing valid configuration > effective Standard default/);
+  assert.match(reference, /design:\n\s{2}enhanced: true\n\s{2}profile: professional-portfolio/);
+  assert.match(reference, /design:\n\s{2}enhanced: false/);
+  assert.match(standalone, /## Design Guard Configuration/);
+  assert.match(standalone, /--design-enhanced --design-profile professional-portfolio/);
+  assert.match(standalone, /independent from `--ui-template`/);
+  assert.match(release, /\*\*Design Guard initialization and MotionSites attribution\*\*/);
+  assert.match(template, /--design-enhanced/);
+  assert.doesNotMatch(read('docs/beginner-guide.md'), /--design-enhanced/);
+});
+
+test('motion sites attribution and provenance documentation', () => {
+  const read = (relative: string) => fs.readFileSync(path.join(repoRoot, relative), 'utf8');
+  const readme = read('README.md');
+  const reference = read('docs/reference-manual.md');
+  const release = read('docs/release-notes.md');
+  assert.match(readme, /### UI\/UX Design & Visual Engineering/);
+  assert.match(readme, /\[MotionSites Web Builder\]\(https:\/\/github\.com\/Motionsites-AI\/claude-skill\)/);
+  assert.match(readme, /external creative design reference considered during the development of enhanced Design Guard/);
+  assert.match(readme, /implements its own design governance workflow independently/);
+  assert.match(readme, /MotionSites is not a required dependency/);
+  assert.match(readme, /MIT-licensed/);
+  assert.match(readme, /© MotionSites/);
+  assert.match(readme, /no upstream examples, prompts, scripts, or media are bundled or imported/);
+  assert.match(reference, /MotionSites AI is acknowledged in README credits as creative design inspiration only/);
+  assert.match(reference, /no upstream examples, prompts, scripts, assets, or media are imported/);
+  assert.match(release, /MotionSites AI\s+as an external creative design reference/);
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(JSON.stringify({ dependencies: pkg.dependencies, devDependencies: pkg.devDependencies }).toLowerCase().includes('motionsites'), false);
+});
+
+test('design guard agent-init read-only awareness', () => {
+  const read = (relative: string) => fs.readFileSync(path.join(repoRoot, relative), 'utf8');
+  const initPrompt = read('orchestration/init.md');
+  const brownfieldPrompt = read('orchestration/init-brownfield.md');
+  assert.match(initPrompt, /### Design Guard Configuration \(Read-Only Awareness\)/);
+  assert.match(initPrompt, /read any existing validated `design` configuration from `\.architecture-guard\/config\.yml` read-only/);
+  assert.match(initPrompt, /must not duplicate the CLI Design Guard interview or automatically rewrite `design` settings/);
+  assert.match(initPrompt, /UI-template scaffolding remains independent/);
+  assert.match(brownfieldPrompt, /enhanced Design Guard profiles are configured through standalone `architecture-guard init` or `\.architecture-guard\/config\.yml`/);
+  assert.match(brownfieldPrompt, /Do not write or rewrite Design Guard configuration during this read-only review/);
+  assert.doesNotMatch(read('commands/init.md'), /--design-enhanced/);
 });
