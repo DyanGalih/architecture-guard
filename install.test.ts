@@ -9259,3 +9259,120 @@ test('resource transaction restores owned scaffold file when marker publication 
     fs.rmSync(fixture, { recursive: true, force: true });
   }
 });
+
+test('vendor UI template install works through a symlinked target and rejects symlinked layout parents', () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-vendor-symlink-'));
+  try {
+    const realProject = path.join(parent, 'real-project');
+    const linkedProject = path.join(parent, 'linked-project');
+    fs.mkdirSync(realProject);
+    fs.symlinkSync(realProject, linkedProject, 'dir');
+    runArgs(['init', linkedProject, '--vendor', '--yes', '--agent', 'opencode', '--framework', 'none', '--commands', 'init', '--ui-template', 'ant'], parent);
+    assert.ok(fs.existsSync(path.join(realProject, '.architecture-guard/layout.md')));
+
+    const external = path.join(parent, 'external-specify');
+    fs.mkdirSync(path.join(external, 'memory'), { recursive: true });
+    const externalLayout = path.join(external, 'memory', 'layout.md');
+    fs.writeFileSync(externalLayout, 'external');
+    const beforeStat = fs.statSync(externalLayout);
+    const project = path.join(parent, 'symlink-parent');
+    fs.mkdirSync(project);
+    fs.symlinkSync(external, path.join(project, '.specify'), 'dir');
+    const rejected = spawnSync(process.execPath, [installer, 'init', '--vendor', '--overwrite', 'replace', '--yes', '--agent', 'opencode', '--framework', 'spec-kit', '--ui-template', 'ant'], { cwd: project, encoding: 'utf8' });
+    assert.notEqual(rejected.status, 0);
+    assert.match(rejected.stderr, /Symlink role path is not allowed/);
+    assert.equal(fs.statSync(externalLayout).ino, beforeStat.ino);
+    assert.equal(fs.readFileSync(externalLayout, 'utf8'), 'external');
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test('owned mutation restores remaining snapshots after one restore fails', () => {
+  const api = installIntegrityApi();
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-mutation-partial-restore-'));
+  const first = path.join(fixture, 'first.txt');
+  const second = path.join(fixture, 'second.txt');
+  fs.writeFileSync(first, 'first original');
+  fs.writeFileSync(second, 'second original');
+  const manifest = {
+    schema_version: 1,
+    fixture_root: '.',
+    create: ['first.txt', 'second.txt'],
+    replace: [],
+    backup: ['backup/owned.txt'],
+    remove: [],
+    reserved_marker_paths: ['.architecture-guard-revision.json'],
+  };
+  const originalWrite = fs.writeFileSync;
+  try {
+    fs.writeFileSync = ((...args: unknown[]) => {
+      if (String(args[0]) === first) throw new Error('simulated restore failure');
+      return (originalWrite as unknown as (...values: unknown[]) => unknown)(...args);
+    }) as unknown as typeof fs.writeFileSync;
+    const result = api.runOwnedMutation({
+      fixtureRoot: fixture,
+      manifest,
+      hooks: { fail: 'cleanup' },
+      writes: { 'first.txt': 'first new', 'second.txt': 'second new' },
+    });
+    assert.equal(result.status, 'fail');
+    assert.match(String(result.reason), /^recovery-required: failed restore first\.txt$/);
+    assert.equal(fs.readFileSync(first, 'utf8'), 'first new');
+    assert.equal(fs.readFileSync(second, 'utf8'), 'second original');
+  } finally {
+    fs.writeFileSync = originalWrite;
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('resource transaction validates owned-file parents and skips owned restore before hook', () => {
+  const api = require('./cli/resource-integrity') as {
+    installResourceTransaction: (options: Record<string, unknown>) => unknown;
+  };
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-owned-preflight-'));
+  try {
+    const resourceRoot = path.join(fixture, '.architecture-guard');
+    fs.mkdirSync(resourceRoot, { recursive: true });
+    const external = path.join(fixture, 'external');
+    fs.mkdirSync(external);
+    const externalLayout = path.join(external, 'layout.md');
+    fs.writeFileSync(externalLayout, 'external');
+    const externalInode = fs.statSync(externalLayout).ino;
+    const linked = path.join(fixture, 'linked');
+    fs.symlinkSync(external, linked, 'dir');
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: [],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+      ownedFiles: [path.join(linked, 'layout.md')],
+    }), /symlink|outside target/i);
+    assert.equal(fs.statSync(externalLayout).ino, externalInode);
+
+    const layoutPath = path.join(resourceRoot, 'layout.md');
+    fs.writeFileSync(layoutPath, 'old layout');
+    const layoutInode = fs.statSync(layoutPath).ino;
+    let hookCalled = false;
+    assert.throws(() => api.installResourceTransaction({
+      resourceRoot,
+      sourceRoot: repoRoot,
+      resourceDirs: ['missing-resource-dir'],
+      overwrite: 'replace',
+      packageVersion: '3.21.0',
+      publishMarker: false,
+      ownedFiles: [layoutPath],
+      beforeMarker: () => {
+        hookCalled = true;
+        fs.writeFileSync(layoutPath, 'new layout');
+      },
+    }), /ENOENT|missing-resource-dir|no such file/i);
+    assert.equal(hookCalled, false);
+    assert.equal(fs.statSync(layoutPath).ino, layoutInode);
+    assert.equal(fs.readFileSync(layoutPath, 'utf8'), 'old layout');
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});

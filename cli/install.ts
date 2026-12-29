@@ -1707,8 +1707,12 @@ async function finalizeWorkspaceInstall(
     }
   };
   const layoutPath = opts.uiTemplate
-    ? resolveLayoutConstitutionPath(fs.realpathSync(targetDir), adapter)
+    ? resolveLayoutConstitutionPath(targetDir, adapter)
     : undefined;
+  if (opts.uiTemplate) {
+    const realTarget = fs.realpathSync(targetDir);
+    assertRolePath(realTarget, resolveLayoutConstitutionPath(realTarget, adapter));
+  }
   if (isVendor) {
     await installRuntimeResources(runtimeDir, opts, scaffold, layoutPath ? [layoutPath] : undefined);
   } else {

@@ -855,22 +855,24 @@ export function runOwnedMutation(input: {
     return { status: 'pass', reason: 'mutation-complete' };
   } catch (error) {
     if (input.hooks?.fail === 'rollback') return { status: 'fail', reason: 'recovery-required' };
-    try {
-      for (const [relative, snapshot] of snapshots) {
+    const failedRestores: string[] = [];
+    for (const [relative, snapshot] of snapshots) {
+      try {
         const destination = containedPath(root, relative);
         if (snapshot.existed) {
           fs.writeFileSync(destination, snapshot.content ?? Buffer.alloc(0));
           if (snapshot.mode !== undefined) fs.chmodSync(destination, snapshot.mode);
         } else {
-          fs.rmSync(destination, { force: false });
+          fs.rmSync(destination, { force: true });
         }
+      } catch {
+        failedRestores.push(relative);
       }
-      if (input.hooks?.fail === 'cleanup') return { status: 'fail', reason: 'recovery-required' };
-      for (const temp of temporary) fs.rmSync(temp, { force: false });
-      return { status: 'fail', reason: 'recovery-required' };
-    } catch {
-      return { status: 'fail', reason: 'recovery-required' };
     }
+    const reason = failedRestores.length
+      ? `recovery-required: failed restore ${failedRestores.sort(utf8Compare).join(', ')}`
+      : 'recovery-required';
+    return { status: 'fail', reason };
   } finally {
     if (input.hooks?.fail !== 'cleanup') {
       for (const temp of temporary) {
@@ -907,15 +909,30 @@ export function installResourceTransaction(options: {
   let backupCreated = false;
   let hasPreservedSkipDestination = false;
   let retainBackup = false;
+  let mutationHookReached = false;
   const ownedFileSnapshots = new Map<string, { existed: boolean; backupPath: string; mode?: number }>();
   try {
     fs.mkdirSync(backup, { recursive: false });
     backupCreated = true;
+    const ownedRoot = path.dirname(resourceRoot);
+    const ownedRoots = [ownedRoot];
+    try {
+      const ownedReal = fs.realpathSync(ownedRoot);
+      if (!ownedRoots.includes(ownedReal)) ownedRoots.push(ownedReal);
+    } catch {
+      /* the lexical root check still applies */
+    }
     for (const [index, file] of (options.ownedFiles ?? []).entries()) {
       const target = path.resolve(file);
-      if (!pathInside(path.dirname(resourceRoot), target)) fail(`owned file is outside target root: ${file}`);
+      const base = ownedRoots.find(rootPath => pathInside(rootPath, target));
+      if (!base) fail(`owned file is outside target root: ${file}`);
+      let current = base;
+      for (const part of path.relative(base, target).split(path.sep).filter(Boolean)) {
+        current = path.join(current, part);
+        if (fs.lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink()) fail(`owned file path contains a symlink: ${file}`);
+      }
       const stat = fs.lstatSync(target, { throwIfNoEntry: false });
-      if (stat?.isDirectory() || stat?.isSymbolicLink()) continue;
+      if (stat?.isDirectory()) continue;
       const fileBackup = path.join(backup, 'files', `${index}`);
       if (stat) {
         fs.mkdirSync(path.dirname(fileBackup), { recursive: true });
@@ -955,7 +972,10 @@ export function installResourceTransaction(options: {
         filter: sourcePath => !preserveDesignOverride || path.relative(source, sourcePath) !== 'ui_governance.md',
       });
     }
-    options.beforeMarker?.();
+    if (options.beforeMarker) {
+      mutationHookReached = true;
+      options.beforeMarker();
+    }
     if (options.publishMarker === false) return null;
     if (hasPreservedSkipDestination) {
       console.warn(PRESERVED_RESOURCE_SYMLINK_WARNING);
@@ -983,6 +1003,7 @@ export function installResourceTransaction(options: {
       rollbackError = markerRollbackError;
     }
     for (const [target, snapshot] of ownedFileSnapshots) {
+      if (!mutationHookReached) break;
       try {
         const current = fs.lstatSync(target, { throwIfNoEntry: false });
         if (current) {
