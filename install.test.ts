@@ -8965,7 +8965,7 @@ test('vendor upgrade preserves individual design-craft overrides while updating 
     // S6: ui_governance gates Design Craft on enhanced mode & significant UI; zero new runtime deps.
     const uiGov = fs.readFileSync(path.join(cwd, '.architecture-guard', 'templates', 'ui_governance.md'), 'utf8');
     assert.match(uiGov, /Native Design Craft \(selective advisory loading\)/);
-    assert.match(uiGov, /Do not load Design Craft\s+files in Standard mode, for non-UI work, or for minor tweaks/);
+    assert.match(uiGov, /Do not load Design Craft files in Standard mode, for non-UI work, or for\s+minor tweaks/);
     const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')) as { dependencies: Record<string, string> };
     assert.deepEqual(Object.keys(pkg.dependencies).sort(), ['@inquirer/prompts', 'commander', 'smol-toml', 'yaml', 'zod']);
   } finally {
