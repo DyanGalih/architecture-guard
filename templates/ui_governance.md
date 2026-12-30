@@ -257,7 +257,8 @@ For an applicable UI change:
 - **Native Design Craft (selective advisory loading):** When `design.enhanced: true`
   and the change includes **significant** rendered UI scope (beyond a minor
   control or token tweak), selectively resolve `design-craft/core` and
-  `design-craft/profiles` with `architecture-guard resolve template <name>` for
+  `design-craft/profiles` with
+  `architecture-guard resolve template <name> --target <workspace root>` for
   creative direction, profile-specific craft, composition, typography, color,
   surface depth, and media art-direction guidance. Do not load Design Craft
   files in Standard mode, for non-UI work, or for minor tweaks. Creative

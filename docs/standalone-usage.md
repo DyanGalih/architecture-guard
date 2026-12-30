@@ -130,7 +130,7 @@ architecture-guard init . --yes --agent opencode --framework openspec --commands
 ```
 
 With `--yes`:
-- Existing files: **replaced** by default (idempotent CI runs). Set `--overwrite keep-both` to preserve. Exception: `templates/ui_governance.md`, local overrides under `templates/design-craft/`, and differing local UI template overrides are preserved on vendor upgrades unless `--overwrite replace` is explicit.
+- Existing files: **replaced** by default (idempotent CI runs). Set `--overwrite keep-both` to preserve. Exception: `templates/ui_governance.md`, local overrides under `templates/design-craft/`, and differing local UI template overrides are preserved on vendor upgrades unless `--overwrite replace` is explicit. If a vendored project with `design.enhanced: true` preserves an older `templates/ui_governance.md` that predates Native Design Craft, add the Design Craft pointer manually or rerun with `--overwrite replace` (which also replaces local overrides).
 - `AGENTS.md` rules: the managed Architecture Guard section is updated in place; unrelated guidance is preserved.
 
 Flags:
