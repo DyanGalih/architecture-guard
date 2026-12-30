@@ -92,6 +92,8 @@ accessibility tooling cannot run, report each check as **Not verified** with
 the exact blocker; never report an error-page capture or static source review
 as rendered success.
 
+<!-- design-guard:enhanced-only -->
+
 ## 6. Design Guard (Enhanced Mode)
 
 Before applying this section, run `architecture-guard validate-setup <workspace>`

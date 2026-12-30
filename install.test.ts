@@ -10983,3 +10983,46 @@ test('resource transaction validates owned-file parents and skips owned restore 
     fs.rmSync(fixture, { recursive: true, force: true });
   }
 });
+
+test('unified design discovery workflow enforces proportional scope, mode loading, consultation, and handoff', () => {
+  const uiGovernance = fs.readFileSync(path.join(repoRoot, 'templates/ui_governance.md'), 'utf8');
+  const discover = fs.readFileSync(path.join(repoRoot, 'orchestration/governed-discover.md'), 'utf8');
+  const spec = fs.readFileSync(path.join(repoRoot, 'orchestration/governed-spec.md'), 'utf8');
+  const implement = fs.readFileSync(path.join(repoRoot, 'orchestration/governed-implement.md'), 'utf8');
+  const verify = fs.readFileSync(path.join(repoRoot, 'orchestration/verify.md'), 'utf8');
+  const reviewImpl = fs.readFileSync(path.join(repoRoot, 'orchestration/review-implementation.md'), 'utf8');
+
+  // S1/S2: Enhanced-only boundary marker precedes §6 without breaking §1-§6
+  const markerIdx = uiGovernance.indexOf('<!-- design-guard:enhanced-only -->');
+  const sec6Idx = uiGovernance.indexOf('## 6. Design Guard (Enhanced Mode)');
+  assert.ok(markerIdx > 0 && sec6Idx > markerIdx, 'enhanced-only marker must precede section 6');
+
+  // S1/S2/S3/S5/S7: Proportional UI scope classification and mode-selective resource loading
+  assert.match(discover, /\*\*None\*\* \(non-UI\): record UI governance and `## UI Design Direction` as \*\*Not applicable\*\*/);
+  assert.match(discover, /\*\*Minor\*\*.*up to `<!-- design-guard:enhanced-only -->`/);
+  assert.match(discover, /\*\*Significant\*\* \(`significant`, `new-surface`\/`redesign`, `design-system`, or `motion-heavy`\)/);
+  assert.match(discover, /If `design` config is invalid or absent, report the validation error and fall back to Standard behavior without enabling Enhanced mode/);
+  assert.match(discover, /`design-craft\/core` and `design-craft\/profiles` for significant UI, `design-craft\/motion-and-interactions` only when motion is in scope, and `design-craft\/references` only when external references are explicitly authorized/);
+
+  // S4/S6: Foundation reuse, missing layout fallback, and resolver usage
+  assert.match(discover, /Never repeat the CLI init interview or auto-change foundation settings/);
+  assert.match(discover, /If no layout constitution exists, use neutral guidance, record the missing file as an unknown, and do not invent a design foundation/);
+  assert.match(discover, /architecture-guard resolve template/);
+
+  // S8: Analyst-first consultation and deliberate motion decision
+  assert.match(discover, /observed.*inferred.*assumed.*unknown/is);
+  assert.match(discover, /alternatives\/trade-offs, complexity\/risk, and a recommended answer/);
+  assert.match(discover, /Assess motion deliberately \(purpose, trigger, affected elements, behavior, reduced-motion accessibility.*static\/restrained experience/);
+
+  // S9: Single draft section, DESIGN-NN handoff, and visual-critique pointers with Not verified honesty
+  assert.match(discover, /## UI Design Direction/);
+  assert.match(spec, /When the Discovery Summary Draft includes\s+`## UI Design Direction`.*convert approved `DESIGN-NN` candidates\s+into stable `DESIGN-NN` criteria in existing artifacts without creating a\s+parallel design artifact/s);
+  for (const [name, content] of [
+    ['governed-implement.md', implement],
+    ['verify.md', verify],
+    ['review-implementation.md', reviewImpl],
+  ] as const) {
+    assert.match(content, /design-craft\/visual-critique/, `${name} should reference visual-critique`);
+    assert.match(content, /\*\*Not verified\*\*/, `${name} should report unavailable rendered evidence as Not verified`);
+  }
+});
