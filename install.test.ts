@@ -8932,6 +8932,47 @@ test('clean install and upgrade preserve representative Design Guard adapter fix
   }
 });
 
+test('vendor upgrade preserves individual design-craft overrides while updating siblings and respecting replace', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-craft-upgrade-'));
+  try {
+    const baseArgs = [
+      'init', '--yes', '--agent', 'opencode', '--framework', 'openspec', '--commands', 'init',
+      '--design-enhanced', '--design-profile', 'clinic-portal', '--vendor',
+    ];
+    runArgs(baseArgs, cwd);
+
+    const craftDir = path.join(cwd, '.architecture-guard', 'templates', 'design-craft');
+    const corePath = path.join(craftDir, 'core.md');
+    const profilesPath = path.join(craftDir, 'profiles.md');
+    assert.ok(fs.existsSync(corePath), 'bundled core.md vendored');
+    assert.ok(fs.existsSync(profilesPath), 'bundled profiles.md vendored');
+    const bundledCore = fs.readFileSync(corePath, 'utf8');
+    const bundledProfiles = fs.readFileSync(profilesPath, 'utf8');
+
+    // Override core.md and remove profiles.md to verify sibling still refreshes while override stays intact.
+    fs.writeFileSync(corePath, '# Custom Local Design Craft Core');
+    fs.unlinkSync(profilesPath);
+
+    // Default vendor upgrade (overwrite not replace) preserves core.md and restores missing profiles.md.
+    runArgs(baseArgs, cwd);
+    assert.equal(fs.readFileSync(corePath, 'utf8'), '# Custom Local Design Craft Core');
+    assert.equal(fs.readFileSync(profilesPath, 'utf8'), bundledProfiles);
+
+    // Explicit --overwrite replace restores bundled core.md.
+    runArgs([...baseArgs, '--overwrite', 'replace'], cwd);
+    assert.equal(fs.readFileSync(corePath, 'utf8'), bundledCore);
+
+    // S6: ui_governance gates Design Craft on enhanced mode & significant UI; zero new runtime deps.
+    const uiGov = fs.readFileSync(path.join(cwd, '.architecture-guard', 'templates', 'ui_governance.md'), 'utf8');
+    assert.match(uiGov, /Native Design Craft \(selective advisory loading\)/);
+    assert.match(uiGov, /Do not load Design Craft\s+files in Standard mode, for non-UI work, or for minor tweaks/);
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')) as { dependencies: Record<string, string> };
+    assert.deepEqual(Object.keys(pkg.dependencies).sort(), ['@inquirer/prompts', 'commander', 'smol-toml', 'yaml', 'zod']);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
 type InstallIntegrityApi = {
   validateMutationManifest: (manifest: Record<string, unknown>, fixtureRoot?: string) => unknown;
   runOwnedMutation: (input: Record<string, unknown>) => Record<string, unknown>;

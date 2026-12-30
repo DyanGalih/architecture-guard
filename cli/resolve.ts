@@ -329,6 +329,25 @@ export function resolveResource(
   throw new Error(`Resource "${name}" not found in category "${normalizedCategory}" (checked local workspace and bundled resources)`);
 }
 
+function collectCategoryFiles(
+  symlinkBase: string,
+  baseDir: string,
+  currentDir: string,
+  items: Set<string>,
+  allowCategorySymlink = false
+): void {
+  for (const entry of fs.readdirSync(currentDir)) {
+    const entryPath = path.join(currentDir, entry);
+    rejectSymlinks(symlinkBase, entryPath, allowCategorySymlink);
+    const lstat = fs.lstatSync(entryPath);
+    if (lstat.isDirectory()) {
+      collectCategoryFiles(symlinkBase, baseDir, entryPath, items, allowCategorySymlink);
+    } else if (!lstat.isSymbolicLink() ? lstat.isFile() : fs.statSync(entryPath).isFile()) {
+      items.add(path.relative(baseDir, entryPath).split(path.sep).join('/'));
+    }
+  }
+}
+
 export function listCategoryResources(
   rawCategory: string,
   options: ResolveOptions = {}
@@ -351,12 +370,7 @@ export function listCategoryResources(
   const bundledDir = path.join(ROOT_DIR, normalizedCategory);
   rejectSymlinks(ROOT_DIR, bundledDir);
   if (fs.existsSync(bundledDir)) {
-    for (const file of fs.readdirSync(bundledDir)) {
-      rejectSymlinks(ROOT_DIR, path.join(bundledDir, file));
-      if (fs.statSync(path.join(bundledDir, file)).isFile()) {
-        items.add(file);
-      }
-    }
+    collectCategoryFiles(ROOT_DIR, bundledDir, bundledDir, items);
   }
 
   // Local overrides
@@ -368,13 +382,7 @@ export function listCategoryResources(
     if (!fs.existsSync(localDir) && !candidateExistsOrIsSymlink(localDir)) continue;
     rejectSymlinks(targetDir, localDir, true);
     if (fs.existsSync(localDir)) {
-      for (const file of fs.readdirSync(localDir)) {
-        const filePath = path.join(localDir, file);
-        rejectSymlinks(targetDir, filePath, true);
-        if (fs.statSync(filePath).isFile()) {
-          items.add(file);
-        }
-      }
+      collectCategoryFiles(targetDir, localDir, localDir, items, true);
     }
   }
 

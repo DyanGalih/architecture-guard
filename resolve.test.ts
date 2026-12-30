@@ -590,6 +590,55 @@ test('resolves ui_governance with local override precedence', () => {
   }
 });
 
+test('resolves and lists nested design-craft templates with override precedence and traversal guards', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-design-craft-'));
+  try {
+    // S1: bundled nested resolution
+    const core = resolveResource('template', 'design-craft/core', { target: root });
+    assert.strictEqual(core.source, 'bundled');
+    assert.match(core.content, /# Native Design Craft — Core Guidance/);
+    assert.match(core.content, /Creative Direction Methodology/);
+    assert.match(core.content, /Composition & Visual Hierarchy/);
+    assert.match(core.content, /Typography Guidance/);
+    assert.match(core.content, /Color, Surfaces & Visual Depth/);
+    assert.match(core.content, /Media Integration & Art Direction/);
+
+    const profiles = resolveResource('template', 'design-craft/profiles', { target: root });
+    assert.strictEqual(profiles.source, 'bundled');
+    assert.match(profiles.content, /professional-portfolio/);
+    assert.match(profiles.content, /enterprise-application/);
+    assert.match(profiles.content, /marketing-website/);
+    assert.match(profiles.content, /mobile-first-application/);
+    assert.match(profiles.content, /ecommerce/);
+    assert.match(profiles.content, /immersive-experience/);
+    // S7: custom/unknown profile neutral fallback guidance
+    assert.match(profiles.content, /custom.*Unknown Safe Profile Identifiers/i);
+
+    // S2: traversal rejection
+    assert.throws(() => resolveResource('template', '../ui_governance', { target: root }), /path traversal detected/);
+    assert.throws(() => resolveResource('template', 'design-craft/../../secret', { target: root }), /path traversal detected/);
+
+    // S4: missing nested resource fails clearly
+    assert.throws(() => resolveResource('template', 'design-craft/nonexistent', { target: root }), /not found/);
+
+    // S3: local override precedence
+    const localCraftDir = path.join(root, '.architecture-guard', 'templates', 'design-craft');
+    fs.mkdirSync(localCraftDir, { recursive: true });
+    fs.writeFileSync(path.join(localCraftDir, 'core.md'), '# Local Design Craft Core');
+    const overridden = resolveResource('template', 'design-craft/core', { target: root });
+    assert.strictEqual(overridden.source, 'local');
+    assert.strictEqual(overridden.content, '# Local Design Craft Core');
+
+    // S5: recursive listing is sorted and deduplicated
+    const listed = listCategoryResources('template', { target: root });
+    assert.deepStrictEqual(listed, [...new Set(listed)].sort());
+    assert.strictEqual(listed.filter(name => name === 'design-craft/core.md').length, 1);
+    assert.strictEqual(listed.filter(name => name === 'design-craft/profiles.md').length, 1);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 /*
  * Design Guard integrity tests deliberately load the focused owner lazily.  The
  * owner is added by the implementation task; keeping these tests red at runtime
