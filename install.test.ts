@@ -11001,7 +11001,7 @@ test('unified design discovery workflow enforces proportional scope, mode loadin
   assert.match(discover, /\*\*None\*\* \(non-UI\): record UI governance and `## UI Design Direction` as \*\*Not applicable\*\*/);
   assert.match(discover, /\*\*Minor\*\*.*up to `<!-- design-guard:enhanced-only -->`/);
   assert.match(discover, /\*\*Significant\*\* \(`significant`, `new-surface`\/`redesign`, `design-system`, or `motion-heavy`\)/);
-  assert.match(discover, /If `design` config is invalid or absent, report the validation error and fall back to Standard behavior without enabling Enhanced mode/);
+  assert.match(discover, /If `design` config is absent, record Standard mode without reporting an error; if it is invalid, report the validation error and fall back to Standard behavior without enabling Enhanced mode/);
   assert.match(discover, /`design-craft\/core` and `design-craft\/profiles` for significant UI, `design-craft\/motion-and-interactions` only when motion is in scope, and `design-craft\/references` only when external references are explicitly authorized/);
 
   // S4/S6: Foundation reuse, missing layout fallback, and resolver usage
