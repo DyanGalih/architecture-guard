@@ -634,6 +634,27 @@ test('resolves and lists nested design-craft templates with override precedence 
     assert.deepStrictEqual(listed, [...new Set(listed)].sort());
     assert.strictEqual(listed.filter(name => name === 'design-craft/core.md').length, 1);
     assert.strictEqual(listed.filter(name => name === 'design-craft/profiles.md').length, 1);
+    assert.strictEqual(listed.filter(name => name === 'design-craft/motion-and-interactions.md').length, 1);
+    assert.strictEqual(listed.filter(name => name === 'design-craft/references.md').length, 1);
+    assert.strictEqual(listed.filter(name => name === 'design-craft/visual-critique.md').length, 1);
+
+    // P1 templates resolve with key guardrails
+    const motion = resolveResource('template', 'design-craft/motion-and-interactions', { target: root });
+    assert.strictEqual(motion.source, 'bundled');
+    assert.match(motion.content, /Page-Load vs Viewport-Triggered Animations/);
+    assert.match(motion.content, /Signature Interaction Methodology/);
+    assert.match(motion.content, /Visual Storytelling/);
+
+    const refs = resolveResource('template', 'design-craft/references', { target: root });
+    assert.strictEqual(refs.source, 'bundled');
+    assert.match(refs.content, /Creative Reference Selection Steps/);
+    assert.match(refs.content, /offline/i);
+
+    const critique = resolveResource('template', 'design-craft/visual-critique', { target: root });
+    assert.strictEqual(critique.source, 'bundled');
+    assert.match(critique.content, /12-Dimension Creative Visual Review Rubric/);
+    assert.match(critique.content, /MUST NEVER become blocking release gates/);
+    assert.match(critique.content, /Bounded Visual Refinement Loop/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

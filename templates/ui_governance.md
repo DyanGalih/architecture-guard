@@ -256,14 +256,20 @@ For an applicable UI change:
   external mutation; keep the local baseline usable.
 - **Native Design Craft (selective advisory loading):** When `design.enhanced: true`
   and the change includes **significant** rendered UI scope (beyond a minor
-  control or token tweak), selectively resolve `design-craft/core` and
-  `design-craft/profiles` with
-  `architecture-guard resolve template <name> --target <workspace root>` for
-  creative direction, profile-specific craft, composition, typography, color,
-  surface depth, and media art-direction guidance. Do not load Design Craft
-  files in Standard mode, for non-UI work, or for minor tweaks. Creative
-  recommendations remain advisory and subordinate to project tokens,
-  accessibility, security, performance, and approved scope.
+  control or token tweak), selectively resolve only the applicable files with
+  `architecture-guard resolve template <name> --target <workspace root>`:
+  - `design-craft/core` and `design-craft/profiles` — creative direction,
+    profile craft, composition, typography, color, surface depth, and media.
+  - `design-craft/motion-and-interactions` — only when motion, signature
+    interactions, or visual storytelling are in scope.
+  - `design-craft/references` — only when external references are explicitly
+    authorized.
+  - `design-craft/visual-critique` — during rendered review, critique, or
+    bounded refinement (never triggers browser runs on external PR reviews).
+  Do not load Design Craft files in Standard mode, for non-UI work, or for
+  minor tweaks. Creative recommendations remain advisory (subjective scores
+  never block) and subordinate to project tokens, accessibility, security,
+  performance, and approved scope.
 
 ## Evidence Summary
 
