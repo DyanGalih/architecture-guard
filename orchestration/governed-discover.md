@@ -62,20 +62,15 @@ Provide a single command that ensures:
 
 ## Frontend UI Governance
 
-When the idea includes a web frontend or rendered UI surface, resolve and
-apply `ui_governance` with
-`architecture-guard resolve template ui_governance` during discovery. Use its
-codebase discovery checklist and state/accessibility boundaries to shape the
-Discovery Summary Draft. When the idea has no rendered UI, record UI governance
-as **Not applicable** and do not invent frontend scope.
+Classify UI scope proportionally before loading design guidance, reusing the significant-UI notion from `design-craft/core`:
 
-Before applying enhanced rendered UI guidance, run
-`architecture-guard validate-setup <workspace>` and inspect its `Design:`
-result and any design-specific validation errors. When the validated workspace
-configuration has `design.enhanced: true`, apply Design Guard's owner-scoped
-inventory, explicit unknowns, read-only discovery, validated `design`
-configuration, advisory profile suggestions, and untrusted-content rules.
-Never persist a profile suggestion.
+- **None** (non-UI): record UI governance and `## UI Design Direction` as **Not applicable**, load no design or `design-craft/*` resources, and do not invent frontend requirements.
+- **Minor** (single control, state, or token tweak): resolve `ui_governance` through `architecture-guard resolve template ui_governance` and apply only the baseline contract up to `<!-- design-guard:enhanced-only -->` (§1–§5); record a short inventory only and do not run the full design consultation or load `design-craft/*`.
+- **Significant** (`significant`, `new-surface`/`redesign`, `design-system`, or `motion-heavy`): run `architecture-guard validate-setup <workspace>` first and inspect its `Design:` result and any design-specific errors. If `design` config is absent, record Standard mode without reporting an error; if it is invalid, report the validation error and fall back to Standard behavior without enabling Enhanced mode.
+  - **Standard mode**: apply `ui_governance` up to `<!-- design-guard:enhanced-only -->` (§1–§5) and run a lightweight analyst-first design consultation (observed/inferred/assumed/unknown, recommendation with rationale and static-by-default motion decision) without loading `design-craft/*`.
+  - **Enhanced mode** (only when validated `design.enhanced: true`): apply full `ui_governance` (§1–§6) and selectively resolve only applicable `design-craft/*` templates via `architecture-guard resolve template <name> --target <workspace root>`: `design-craft/core` and `design-craft/profiles` for significant UI, `design-craft/motion-and-interactions` only when motion is in scope, and `design-craft/references` only when external references are explicitly authorized.
+
+Preserve existing design foundations (layout constitution, configured `design.profile`, Design Guard mode, UI framework, semantic tokens, design system, accessibility/security/performance constraints). Never repeat the CLI init interview or auto-change foundation settings; if a foundation change is beneficial, propose it with reasoning, consequences, alternatives, and migration implications for explicit approval. If no layout constitution exists, use neutral guidance, record the missing file as an unknown, and do not invent a design foundation. Never persist a profile suggestion during discovery.
 
 ## Testing Strategy Discovery
 
@@ -146,7 +141,7 @@ Enter an interactive Q&A discussion with the user.
 
 1. **Acknowledge and Advise**: Briefly state your understanding of the user's idea and any immediate architectural considerations.
 2. **Warn on Violations**: If the user suggests an idea that conflicts with an architectural constraint (e.g., adding a new database when the constitution mandates a single shared database), you MUST warn them, identify whether the rule is blocking/P0 or non-blocking, and suggest an architecture-compliant alternative.
-3. **Refine**: Ask clarifying questions to flesh out edge cases, UX flows, and technical boundaries. Give your recommended answer and why with each question, as the Ponytail Core Open Questions rule requires. For every `development` change, ask which named failure paths or functional error classes (validation, conflict, not-found, state or business-rule error, failure handling) each testable behavior must handle so its negative scenario can be derived; record "none identified" with the reason when none is named.
+3. **Refine**: Ask clarifying questions to flesh out edge cases, UX flows, and technical boundaries. Give your recommended answer and why with each question, as the Ponytail Core Open Questions rule requires. For significant UI work, run an analyst-first design consultation before asking design questions: analyze project and feature context first, label findings as **observed**, **inferred**, **assumed**, or **unknown**, and give each material recommendation with what, why, objective/foundation fit, alternatives/trade-offs, complexity/risk, and a recommended answer; skip extra questions or alternatives when the appropriate solution is evident. Assess motion deliberately (purpose, trigger, affected elements, behavior, reduced-motion accessibility, preferring existing/native capabilities without adding an animation library or decorative motion by default, or recommend a static/restrained experience when motion adds no benefit). For every `development` change, ask which named failure paths or functional error classes (validation, conflict, not-found, state or business-rule error, failure handling) each testable behavior must handle so its negative scenario can be derived; record "none identified" with the reason when none is named.
 4. **Idea-to-Backlog Decomposition (when requested or multi-item)**: When the user's idea spans multiple stories, bugs, tasks, or spikes, contains more than one user story, or the user asks to break an idea down into a backlog or user stories, resolve and apply the `backlog_item` template with `architecture-guard resolve template backlog_item` and decompose the idea into proposed backlog items (`id`, `type`, `priority`, `size`, `group`, `parent`, `depends_on`, `title`, `description`, `acceptance`, optional `origins`, and optional `criterion_mappings`) conforming to `## Story Items` for the handoff draft. Each story item holds exactly one user story statement with its own acceptance criteria, and items of one feature name that feature as `parent`. Give items the same `group` only when they must ship as one change: they change the same expected files, or one cannot merge without another. Give parts that could merge on their own separate groups, ordered with `depends_on`. A shared parent alone is never a reason to share a group (`backlog_item` `## Grouping`). The Scope Assessment routes by these groups, so state the reason for each group. Keep this decomposition strictly read-only.
 
 *Do not generate a full specification markdown file during this phase. Keep the interaction conversational and focused on alignment.*
@@ -208,6 +203,13 @@ When the discussion is concluded and aligned, the command MUST return:
 ## Implementation Context
 - **Existing Patterns Reviewed**: [Relevant codebase patterns, if reviewed]
 - **Assumptions**: [Assumptions that governed-spec should verify]
+
+## UI Design Direction
+- **UI Scope**: [none (Not applicable) / minor / significant / new-surface / redesign / design-system / motion-heavy]
+- **Foundation Reuse & Unknowns**: [Configured profile, mode, framework, tokens, layout constitution status; missing layout recorded as unknown with neutral guidance; or Not applicable]
+- **Analysis & Recommendations**: [Observed/inferred/assumed/unknown summary and material recommendations with rationale, foundation fit, alternatives, complexity, and risk; or short inventory for minor UI]
+- **Motion Decision**: [Purpose, trigger, elements, behavior, reduced-motion, native-first tech; or static/restrained with reason; or Not applicable]
+- **DESIGN-NN Candidates**: [Candidate criteria for `governed-spec` approval, or None / Not applicable]
 
 ## Source Provenance
 - [Known qualified origins, locators, observation metadata, proposed sanitized criterion mappings, or explicit no external source; no files are written]

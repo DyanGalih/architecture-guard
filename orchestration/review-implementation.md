@@ -198,6 +198,8 @@ rendered evidence. Keep unverified browser or assistive-technology checks
 explicitly unverified. Review stays read-only. For non-UI changes, record
 **Not applicable**.
 
+For enhanced significant UI rendered review, resolve `design-craft/visual-critique` via `architecture-guard resolve template design-craft/visual-critique --target <workspace root>`, keeping subjective suggestions advisory and separate from objective defects, and reporting unavailable rendered evidence as **Not verified** (never run browser checks on external/unknown PRs).
+
 For enhanced UI changes, verify evidenced reuse of tokens, themes, primitives,
 states, and approved exceptions. Flag only evidenced duplicate dependencies,
 hardcoded visual bypasses, or shared-layout drift; do not flag legitimate asset

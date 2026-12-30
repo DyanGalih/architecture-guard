@@ -21,6 +21,8 @@ not duplicate evidence execution, execute code for external/unknown PRs, install
 packages, or report CLI review or verification stubs as design verdicts. For
 non-UI work, record **Not applicable**.
 
+For enhanced significant UI, also resolve `design-craft/visual-critique` via `architecture-guard resolve template design-craft/visual-critique --target <workspace root>` when evaluating rendered evidence (keep subjective suggestions advisory and report unavailable rendered evidence as **Not verified**).
+
 ## Adapter-Bound Artifact Contract
 
 The adapter files are installed under `.architecture-guard/adapters/`. `.architecture-guard/selected-adapter` selects the adapter; it is not a substitute for `.architecture-guard/adapters/resolve.md` or the selected adapter file.
