@@ -86,7 +86,9 @@ component states, preserve tokens and dependencies, and include keyboard,
 motion, zoom/reflow, and rendered-evidence tasks. For non-UI artifacts, record
 **Not applicable**.
 
-For enhanced UI artifacts, trace the approved `DESIGN-NN` criteria, profile,
+For Standard-mode UI artifacts, confirm approved design decisions remain
+reflected in existing acceptance criteria without requiring `DESIGN-NN` or
+enhanced evidence. For enhanced UI artifacts, trace the approved `DESIGN-NN` criteria, profile,
 preservation rules, exceptions, and boundary referrals within the permitted
 artifact scope. Flag missing or contradictory requirements without inspecting
 implementation code, creating non-UI design tasks, duplicating approvals, or

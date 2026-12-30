@@ -87,7 +87,9 @@ verification rules as part of the implementation and self-verification gates.
 Do not add UI dependencies solely for this contract. For non-UI tasks, record
 **Not applicable**.
 
-For enhanced UI work, honor the approved design brief, `DESIGN-NN` criteria,
+For Standard-mode UI work, preserve approved design decisions from existing
+acceptance criteria without adding `DESIGN-NN` or enhanced-evidence
+obligations. For enhanced UI work, honor the approved design brief, `DESIGN-NN` criteria,
 exceptions, existing tokens, themes, primitives, and states. When
 `design.enhanced: true` and rendered UI verification or review runs for
 significant UI, resolve `design-craft/visual-critique` via
