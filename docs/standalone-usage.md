@@ -130,7 +130,7 @@ architecture-guard init . --yes --agent opencode --framework openspec --commands
 ```
 
 With `--yes`:
-- Existing files: **replaced** by default (idempotent CI runs). Set `--overwrite keep-both` to preserve. Exception: `templates/ui_governance.md` and differing local UI template overrides are preserved on vendor upgrades unless `--overwrite replace` is explicit.
+- Existing files: **replaced** by default (idempotent CI runs). Set `--overwrite keep-both` to preserve. Exception: `templates/ui_governance.md`, local overrides under `templates/design-craft/`, and differing local UI template overrides are preserved on vendor upgrades unless `--overwrite replace` is explicit.
 - `AGENTS.md` rules: the managed Architecture Guard section is updated in place; unrelated guidance is preserved.
 
 Flags:
@@ -189,7 +189,7 @@ design:
   profile: professional-portfolio
 ```
 
-Design Guard configuration is independent from `--ui-template` scaffolding and never overwrites an existing layout constitution. Run `architecture-guard validate-setup .` to see `Design: enhanced|standard (profile: <profile-or-unset>)` and the final init summary prints the effective `Design Guard:` value. MotionSites AI is acknowledged in README credits as an external creative design reference only, not a dependency or bundled integration; optional external design references remain read-only under the Reference Manual policy.
+Design Guard configuration is independent from `--ui-template` scaffolding and never overwrites an existing layout constitution. Run `architecture-guard validate-setup .` to see `Design: enhanced|standard (profile: <profile-or-unset>)` and the final init summary prints the effective `Design Guard:` value. When `design.enhanced: true` and significant rendered UI work is in scope, enhanced Design Guard selectively loads native Design Craft guidance (`architecture-guard resolve template design-craft/core` and `design-craft/profiles`); Standard mode, non-UI work, and minor UI tweaks load zero Design Craft resources. MotionSites AI is acknowledged in README credits as an external creative design reference only, not a dependency or bundled integration; optional external design references remain read-only under the Reference Manual policy.
 
 ## 8. SDD Adapter Resolution in Practice
 

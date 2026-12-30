@@ -1586,6 +1586,24 @@ function materializeResourceDirectoryState(rootPath: string, state: ResourceDire
   }
 }
 
+function isDesignOverridePath(relativePath: string): boolean {
+  const normalized = relativePath.split(path.sep).join('/');
+  return normalized === 'ui_governance.md' || normalized.startsWith('design-craft/');
+}
+
+function shouldCopyResourcePath(
+  source: string,
+  sourcePath: string,
+  preserveDesignOverride: boolean,
+  originalState: ResourceDirectoryState | null
+): boolean {
+  if (!preserveDesignOverride || !originalState) return true;
+  const rel = path.relative(source, sourcePath).split(path.sep).join('/');
+  if (!rel || !isDesignOverridePath(rel)) return true;
+  if (!originalState.has(rel)) return true;
+  return fs.statSync(sourcePath).isDirectory();
+}
+
 function deriveExpectedResourceDirectoryState(options: {
   stageRoot: string;
   source: string;
@@ -1604,7 +1622,7 @@ function deriveExpectedResourceDirectoryState(options: {
     fs.cpSync(options.source, stagePath, {
       recursive: true,
       force: options.force,
-      filter: sourcePath => !options.preserveDesignOverride || path.relative(options.source, sourcePath) !== 'ui_governance.md',
+      filter: sourcePath => shouldCopyResourcePath(options.source, sourcePath, options.preserveDesignOverride, options.originalState),
     });
     const expected = captureResourceDirectoryState(stagePath);
     if (!expected) fail(`staged resource directory is missing: ${options.source}`);
@@ -1916,10 +1934,11 @@ export function installResourceTransaction(options: {
         if (destFd !== undefined) {
           originalState = captureOpenDirectoryState(destFd, rootHandle.descriptorBase);
         }
-        // Design Guard's contract is a supported local override; only explicit
-        // replace may overwrite it during an upgrade.
+        // Design Guard's contract and Design Craft files are supported local
+        // overrides; only explicit replace may overwrite them during an upgrade.
         const preserveDesignOverride = options.overwrite !== 'replace' && relative === 'templates'
-          && originalState?.has('ui_governance.md') === true;
+          && originalState !== null
+          && Array.from(originalState.keys()).some(isDesignOverridePath);
         const force = relative !== 'ui-templates' || options.overwrite === 'replace';
         const expectedState = deriveExpectedResourceDirectoryState({
           stageRoot: path.join(backupDescriptorRoot, 'stages', String(directoryIndex)),
@@ -1985,7 +2004,7 @@ export function installResourceTransaction(options: {
         fs.cpSync(source, destinationDescriptorPath, {
           recursive: true,
           force,
-          filter: sourcePath => !preserveDesignOverride || path.relative(source, sourcePath) !== 'ui_governance.md',
+          filter: sourcePath => shouldCopyResourcePath(source, sourcePath, preserveDesignOverride, originalState),
         });
         assertDirectoryPathIdentity(destination, destinationIdentity, relative);
       });
@@ -2385,7 +2404,8 @@ function installResourceTransactionPortable(
         }
       }
       const preserveDesignOverride = options.overwrite !== 'replace' && relative === 'templates'
-        && originalState?.has('ui_governance.md') === true;
+        && originalState !== null
+        && Array.from(originalState.keys()).some(isDesignOverridePath);
       const force = relative !== 'ui-templates' || options.overwrite === 'replace';
       const expectedState = deriveExpectedResourceDirectoryState({
         stageRoot: path.join(backup, 'stages', String(directoryIndex)),
@@ -2412,7 +2432,7 @@ function installResourceTransactionPortable(
       fs.cpSync(source, destination, {
         recursive: true,
         force,
-        filter: sourcePath => !preserveDesignOverride || path.relative(source, sourcePath) !== 'ui_governance.md',
+        filter: sourcePath => shouldCopyResourcePath(source, sourcePath, preserveDesignOverride, originalState),
       });
       assertPortablePath(resourceRoot, rootIdentity, relativeParts, relative);
     }

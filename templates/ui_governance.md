@@ -254,6 +254,15 @@ For an applicable UI change:
   adoption evidence before implementation. If adoption evidence is missing or the
   provider is not installed/requested, do not implement or install it or perform
   external mutation; keep the local baseline usable.
+- **Native Design Craft (selective advisory loading):** When `design.enhanced: true`
+  and the change includes **significant** rendered UI scope (beyond a minor
+  control or token tweak), selectively resolve `design-craft/core` and
+  `design-craft/profiles` with `architecture-guard resolve template <name>` for
+  creative direction, profile-specific craft, composition, typography, color,
+  surface depth, and media art-direction guidance. Do not load Design Craft
+  files in Standard mode, for non-UI work, or for minor tweaks. Creative
+  recommendations remain advisory and subordinate to project tokens,
+  accessibility, security, performance, and approved scope.
 
 ## Evidence Summary
 
