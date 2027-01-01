@@ -65,12 +65,17 @@ specification. Carry forward its discovered project conventions, applicable
 state matrix, accessibility obligations, and rendered-evidence requirements.
 For non-UI work, record the contract as **Not applicable**.
 
+When the Discovery Summary Draft includes `## UI Design Direction`, carry forward
+its approved UI scope, foundation reuse, design recommendations, and motion
+decision into the specification in **both** modes so approved design decisions
+are never dropped: in **Standard mode**, preserve them through existing
+acceptance criteria without imposing `DESIGN-NN` identifiers or enhanced
+evidence; in **Enhanced mode**, also convert approved `DESIGN-NN` candidates
+into stable `DESIGN-NN` criteria inside existing artifacts without creating a
+parallel design artifact or approval mechanism.
+
 For enhanced UI work, keep the approved design brief in the existing discovery
-and specification artifacts. When the Discovery Summary Draft includes
-`## UI Design Direction`, carry forward its UI scope, foundation reuse,
-recommendations, motion decision, and convert approved `DESIGN-NN` candidates
-into stable `DESIGN-NN` criteria in existing artifacts without creating a
-parallel design artifact or approval mechanism. Carry stable `DESIGN-NN` criteria, Source
+and specification artifacts. Carry stable `DESIGN-NN` criteria, Source
 Provenance, approval/decline behavior, stale-dependent handling, unmet
 references, and rejection of unsupported or fabricated claims forward without
 creating an unapproved artifact path.

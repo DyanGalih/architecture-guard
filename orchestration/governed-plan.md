@@ -64,7 +64,9 @@ Provide a single command that ensures:
 When the plan includes a web frontend or rendered UI, resolve and apply
 `ui_governance` with `architecture-guard resolve template ui_governance`.
 Carry approved `DESIGN-NN` criteria into scoped implementation and verification
-mapping, or record a reasoned **Not applicable** decision. For non-UI plans,
+mapping (Enhanced mode), or preserve approved Standard-mode design decisions
+through existing acceptance criteria without requiring `DESIGN-NN` or enhanced
+evidence, or record a reasoned **Not applicable** decision. For non-UI plans,
 record **Not applicable** and use adapter-resolved paths only.
 
 ## Orchestration Flow

@@ -11013,7 +11013,8 @@ test('unified design discovery workflow enforces proportional scope, mode loadin
   assert.match(discover, /\*\*Minor\*\*.*up to `<!-- design-guard:enhanced-only -->`/);
   assert.match(discover, /\*\*Significant\*\* \(`significant`, `new-surface`\/`redesign`, `design-system`, or `motion-heavy`\)/);
   assert.match(discover, /If `design` config is absent, record Standard mode without reporting an error; if it is invalid, report the validation error and fall back to Standard behavior without enabling Enhanced mode/);
-  assert.match(discover, /`design-craft\/core` and `design-craft\/profiles` for significant UI, `design-craft\/motion-and-interactions` only when motion is in scope, and `design-craft\/references` only when external references are explicitly authorized/);
+  assert.match(discover, /`design-craft\/core` and `design-craft\/profiles` for significant UI, `design-craft\/motion-and-interactions` when motion is explicitly requested by the user, required by an approved design decision, or identified as a meaningful opportunity during design analysis/);
+  assert.match(discover, /identifying an opportunity and loading guidance never authorizes animation implementation, dependency installation, or scope expansion/);
 
   // S4/S6: Foundation reuse, missing layout fallback, and resolver usage
   assert.match(discover, /Never repeat the CLI init interview or auto-change foundation settings/);
@@ -11025,9 +11026,20 @@ test('unified design discovery workflow enforces proportional scope, mode loadin
   assert.match(discover, /alternatives\/trade-offs, complexity\/risk, and a recommended answer/);
   assert.match(discover, /Assess motion deliberately \(purpose, trigger, affected elements, behavior, reduced-motion accessibility.*static\/restrained experience/);
 
-  // S9: Single draft section, DESIGN-NN handoff, and visual-critique pointers with Not verified honesty
+  // S9: Single draft section, Standard & Enhanced continuity, visual-critique pointers, and evaluation scenarios
   assert.match(discover, /## UI Design Direction/);
-  assert.match(spec, /When the Discovery Summary Draft includes\s+`## UI Design Direction`.*convert approved `DESIGN-NN` candidates\s+into stable `DESIGN-NN` criteria in existing artifacts without creating a\s+parallel design artifact/s);
+  assert.match(spec, /When the Discovery Summary Draft includes `## UI Design Direction`.*in \*\*Standard mode\*\*.*acceptance criteria.*in \*\*Enhanced mode\*\*.*DESIGN-NN/s);
+  for (const rel of [
+    'orchestration/governed-plan.md',
+    'orchestration/governed-tasks.md',
+    'orchestration/governed-implement.md',
+    'orchestration/review-artifacts.md',
+    'orchestration/review-implementation.md',
+    'orchestration/verify.md',
+  ]) {
+    const content = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
+    assert.match(content, /Standard-mode.*acceptance criteria/s, `${rel} should preserve Standard-mode approved design decisions`);
+  }
   for (const [name, content] of [
     ['governed-implement.md', implement],
     ['verify.md', verify],
@@ -11035,5 +11047,12 @@ test('unified design discovery workflow enforces proportional scope, mode loadin
   ] as const) {
     assert.match(content, /design-craft\/visual-critique/, `${name} should reference visual-critique`);
     assert.match(content, /\*\*Not verified\*\*/, `${name} should report unavailable rendered evidence as Not verified`);
+  }
+  const evalDoc = fs.readFileSync(path.join(repoRoot, 'docs/design-intelligence-evaluation.md'), 'utf8');
+  assert.match(evalDoc, /\*\*Recorded live runs\*\*: `0`/);
+  assert.match(evalDoc, /Deterministic instruction-contract tests/);
+  assert.match(evalDoc, /Probabilistic agent-behavior evaluations/);
+  for (let i = 1; i <= 13; i++) {
+    assert.match(evalDoc, new RegExp(`\`DI-${String(i).padStart(2, '0')}\``), `missing DI-${String(i).padStart(2, '0')}`);
   }
 });

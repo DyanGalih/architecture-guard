@@ -13,7 +13,8 @@ Resolve the project root as the directory containing `.architecture-guard/` (nor
 When the implementation includes a web frontend or rendered UI, resolve and
 apply `ui_governance` with
 `architecture-guard resolve template ui_governance --target <workspace root>`.
-Trace each approved `DESIGN-NN` criterion to verification evidence or a reasoned
+For Standard-mode UI work, verify approved design decisions from existing
+acceptance criteria without requiring `DESIGN-NN` or enhanced evidence. Trace each approved `DESIGN-NN` criterion to verification evidence or a reasoned
 **Not applicable** decision. Reuse matching design evidence for changed files
 and approved revisions without launching a second browser run; report stale or
 degraded coverage and keep security/source-alignment verdicts independent. Do
