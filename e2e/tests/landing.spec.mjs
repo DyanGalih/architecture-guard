@@ -222,13 +222,13 @@ test('S3 typography hierarchy, section differentiation, and content preservation
     assert.ok(typography.icons.length > 0, `${route} should render existing iconography`);
     assert.equal(typography.icons.filter((icon) => icon.hidden !== 'true').length, 0, `${route} has decorative icons without aria-hidden="true"`);
     assert.ok(typography.logoAlt.length > 0, `${route} logo needs descriptive alt text`);
-    assert.match(typography.bodyText, /v3\.21\.0/, `${route} should preserve version reference`);
+    assert.match(typography.bodyText, /v3\.23\.0/, `${route} should preserve version reference`);
     assert.match(typography.bodyText, /Architecture Guard/, `${route} should preserve project identity`);
   }
 
   await page.goto('/');
   await waitForSharedLayout(page);
-  await expect(page.getByText('Latest Release v3.21.0: Senior Tester, Release & Repository Operations')).toBeVisible();
+  await expect(page.getByText('Latest Release v3.23.0: Senior Tester, Release & Repository Operations')).toBeVisible();
   await expect(page.locator('body')).toContainText('Whole-Codebase Audit');
   await expect(page.locator('body')).toContainText('ag-governed-test');
 });

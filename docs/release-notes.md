@@ -154,6 +154,13 @@
 - **Autopilot**: Human assistance, exploration charters, and prerequisite
   installs in the test lane always stop for the user.
 
+## 3.23.0
+
+- **Design Guard & Design Craft** (`#133`, `#135`–`#146`): adds the unified AI-first design intelligence workflow, native Design Craft foundation (motion, storytelling, reference selection, visual critique), evidence/baseline contracts, motion performance guidance, `init` configuration flags (`--design-enhanced`, `--design-profile`), MotionSites attribution, and resource integrity/package validation.
+- **Strategy-aware testing & modern Playwright** (`#130`–`#132`, `#134`): adds the `testing_strategy` contract, discovery selection, independent mechanism gates, modern Playwright/SPA navigation rules, per-run dynamic data, and bounded 1–2 step recovery with discovered bug tracking.
+- **Landing design, accessibility, and verification** (`#138`): updates the static landing site with semantic light/dark tokens, accessibility/reduced-motion improvements, and local Playwright E2E tooling (`test:e2e`, `@playwright/test` in `devDependencies`).
+- **Release test fix** (`#148`): scopes the Design Guard motion `package.json` dependency assertions to runtime dependencies (`dependencies`, `optionalDependencies`, `peerDependencies`) and `devDependencies` (animation libs only).
+
 ## 3.21.0
 
 - **Managed test catalog** (`ag-test-catalog`): adds the managed test catalog capability with validated non-production target handling and governed reruns.
