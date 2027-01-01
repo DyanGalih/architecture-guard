@@ -8893,9 +8893,16 @@ test('Design Guard motion behavior reuses native capability, refuses unjustified
   ]) assert.match(`${contract} ${reference}`, expected);
   const packageJson = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')) as {
     dependencies?: Record<string, string>;
+    optionalDependencies?: Record<string, string>;
+    peerDependencies?: Record<string, string>;
     devDependencies?: Record<string, string>;
   };
-  assert.doesNotMatch(JSON.stringify(packageJson.dependencies ?? {}), /(?:framer-motion|gsap|animejs|@motionone|popmotion|lottie|playwright|puppeteer)/i);
+  const runtimeDependencies = {
+    ...packageJson.dependencies,
+    ...packageJson.optionalDependencies,
+    ...packageJson.peerDependencies,
+  };
+  assert.doesNotMatch(JSON.stringify(runtimeDependencies), /(?:framer-motion|gsap|animejs|@motionone|popmotion|lottie|playwright|puppeteer)/i);
   assert.doesNotMatch(JSON.stringify(packageJson.devDependencies ?? {}), /(?:framer-motion|gsap|animejs|@motionone|popmotion|lottie)/i);
 });
 
