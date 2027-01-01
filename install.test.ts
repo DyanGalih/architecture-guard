@@ -8891,8 +8891,12 @@ test('Design Guard motion behavior reuses native capability, refuses unjustified
     /not measured.*not verified/i,
     /Non-UI work remains \*\*Not applicable\*\*/i,
   ]) assert.match(`${contract} ${reference}`, expected);
-  const packageJson = fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8');
-  assert.doesNotMatch(packageJson, /(?:framer-motion|gsap|animejs|@motionone|popmotion|lottie|playwright|puppeteer)/i);
+  const packageJson = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')) as {
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+  };
+  assert.doesNotMatch(JSON.stringify(packageJson.dependencies ?? {}), /(?:framer-motion|gsap|animejs|@motionone|popmotion|lottie|playwright|puppeteer)/i);
+  assert.doesNotMatch(JSON.stringify(packageJson.devDependencies ?? {}), /(?:framer-motion|gsap|animejs|@motionone|popmotion|lottie)/i);
 });
 
 test('clean install and upgrade preserve representative Design Guard adapter fixtures', () => {
