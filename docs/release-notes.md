@@ -154,6 +154,10 @@
 - **Autopilot**: Human assistance, exploration charters, and prerequisite
   installs in the test lane always stop for the user.
 
+## 3.24.0
+
+- **Design workflow continuity and behavioral evals** (`#147`): strengthens Standard/Enhanced Design Guard continuity across discovery, spec, plan, tasks, implementation, review, and verification; adds analysis-driven activation guidance and the behavioral evaluation matrix in `docs/design-intelligence-evaluation.md`.
+
 ## 3.23.0
 
 - **Design Guard & Design Craft** (`#133`, `#135`–`#146`): adds the unified AI-first design intelligence workflow, native Design Craft foundation (motion, storytelling, reference selection, visual critique), evidence/baseline contracts, motion performance guidance, `init` configuration flags (`--design-enhanced`, `--design-profile`), MotionSites attribution, and resource integrity/package validation.

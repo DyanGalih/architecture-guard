@@ -47,7 +47,7 @@
                     <span class="font-bold text-base sm:text-lg tracking-tight text-strong flex items-center gap-1.5">
                         Architecture <span class="accent-text">Guard</span>
                     </span>
-                    <span class="text-[10px] accent-text font-mono tracking-wider uppercase -mt-1 font-semibold">v3.23.0 Governance</span>
+                    <span class="text-[10px] accent-text font-mono tracking-wider uppercase -mt-1 font-semibold">v3.24.0 Governance</span>
                 </div>
             </a>
 
@@ -117,7 +117,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-6">
             <div class="flex items-center gap-3">
                 <i class="fa-solid fa-shield-halved accent-text text-base" aria-hidden="true"></i>
-                <span>Architecture Guard v3.23.0 under the <a href="https://opensource.org/licenses/MIT" target="_blank" rel="noopener" class="text-strong hover:text-cyan-600 dark:hover:text-cyan-400 underline underline-offset-2">MIT License</a> · Built for <a href="https://github.com/Fission-AI/OpenSpec" target="_blank" rel="noopener noreferrer" class="text-strong hover:text-cyan-600 dark:hover:text-cyan-400 underline underline-offset-2">OpenSpec</a> &amp; <a href="https://github.com/github/spec-kit" target="_blank" rel="noopener noreferrer" class="text-strong hover:text-cyan-600 dark:hover:text-cyan-400 underline underline-offset-2">Spec Kit</a> · Inspired by <a href="https://github.com/DietrichGebert/ponytail" target="_blank" rel="noopener noreferrer" class="text-strong hover:text-cyan-600 dark:hover:text-cyan-400 underline underline-offset-2">Ponytail</a></span>
+                <span>Architecture Guard v3.24.0 under the <a href="https://opensource.org/licenses/MIT" target="_blank" rel="noopener" class="text-strong hover:text-cyan-600 dark:hover:text-cyan-400 underline underline-offset-2">MIT License</a> · Built for <a href="https://github.com/Fission-AI/OpenSpec" target="_blank" rel="noopener noreferrer" class="text-strong hover:text-cyan-600 dark:hover:text-cyan-400 underline underline-offset-2">OpenSpec</a> &amp; <a href="https://github.com/github/spec-kit" target="_blank" rel="noopener noreferrer" class="text-strong hover:text-cyan-600 dark:hover:text-cyan-400 underline underline-offset-2">Spec Kit</a> · Inspired by <a href="https://github.com/DietrichGebert/ponytail" target="_blank" rel="noopener noreferrer" class="text-strong hover:text-cyan-600 dark:hover:text-cyan-400 underline underline-offset-2">Ponytail</a></span>
             </div>
 
             <div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-medium">
